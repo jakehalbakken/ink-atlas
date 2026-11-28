@@ -55,7 +55,7 @@ const CSS = `
 #wrapStudio header h2{font-size:19px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wsTabs{display:flex;gap:4px;padding:0 12px 6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}
 #wsTabs .btn{flex:1 0 auto;min-width:96px}
-#wsTabs .btn[aria-selected=true]{background:var(--stencil);color:var(--on-accent);border-color:var(--stencil)}
+#wsTabs .btn[aria-selected=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #wsInsp{margin:0 12px 6px;padding:6px 10px;border-radius:var(--r-md);background:var(--fill-soft);font-size:13px;line-height:1.35;color:var(--muted)}
 #wsInsp b{color:var(--text);font-weight:600}
 .qthumb img{display:block;width:64px;height:64px;object-fit:contain;border-radius:var(--r-md);background:var(--fill-soft)}
@@ -66,14 +66,14 @@ const CSS = `
 #wsFlat canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #wsViews{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 16px)}
 #wsViews .btn{min-height:44px;padding:0 10px;font-size:13px;background:var(--surface)}
-#wsViews .btn[aria-pressed=true]{background:var(--stencil);color:var(--on-accent);border-color:var(--stencil)}
+#wsViews .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #wsFlatHint{position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;text-align:center;color:var(--text);pointer-events:none;text-shadow:0 1px 2px var(--surface-solid)}
 #wsSide{flex:1 1 45%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 16px;display:flex;flex-direction:column;gap:12px;touch-action:pan-y}
 @media (min-aspect-ratio:5/4){#wsSide{flex:0 0 330px}}
 #wsSide .shHead{margin:4px 2px -4px}
 #wsSide .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #wsSide .row .btn{flex:1 1 auto}
-#wsSide .seg .btn[aria-pressed=true]{background:var(--stencil);color:var(--on-accent);border-color:var(--stencil)}
+#wsSide .seg .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #wsPaper .btn{padding:0 6px;min-width:44px} /* five paper sizes share the narrow column, each as wide as its name needs */
 #wsSide label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 120px;min-width:0}
 #wsSide input[type=text],#wsSide input[type=number],#wsSide select{min-height:44px;font:16px var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 12px;width:100%;-webkit-user-select:text;user-select:text}

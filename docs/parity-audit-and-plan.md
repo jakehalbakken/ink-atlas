@@ -730,6 +730,14 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - The Preview menu takes a finger scroll (`data-scroll` on `#lookMenu`). Check: t123.
 - Full suite: 236 pass. t38 (painted 3D model) times out here and on the live build alike in headless swiftshader; t27 fails on the live build too. Not checked on an iPad yet.
 
+## 2026-11-28 QA batch 39 (built, not live)
+
+- Text contrast sweep of every panel in the dark and light looks. White words on a picked purple button (Share, Done, a picked Light, Pose, Clothes or Aging, the filled side of On my skin or Planned, the Layers pick bar) were 3.55 to 1 in the dark look: those fills now use `--accent-fill` (#6f5ef0 in dark, the same purple as before in light), 4.63 to 1. The purple for lines, rings and handles is unchanged.
+- The skin tone + was dark on a wheel half dark brown: it now sits on a light disc in the middle.
+- The light look's red (`--danger`) is #bd342c, so Remove reads at 4.78 to 1 on the panel.
+- The picked Layers view's count was grey on grey in the dark look: it takes the text colour.
+- Checks: t216 (fails on batch 38). New to try: clearText.
+
 ## 2026-11-28 QA batch 38 (built, not live)
 
 - Escape with a keyboard works like Done: with no menu open it closes the tool bar in use (a comment being read, Bend and warp, Tape measure, Pain map, Open skin, How I see it, Comments), one a press, then lets go of the selected tattoo (`escapeStepsDown` in `app.js`). A menu or popover still closes first with the tattoo kept; nothing happens while typing in a box, drawing on the skin or fitting a scan. The ? key list says so.

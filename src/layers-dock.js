@@ -117,7 +117,7 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 .ld-st{display:inline-flex;align-items:center;gap:4px;vertical-align:-2px}.ld-st svg{flex:none}.ld-st.skin{color:var(--text)}
 .ld-stseg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border-radius:var(--r-md,14px);background:var(--fill);width:100%;box-sizing:border-box}
 .ld-acts .ld-stseg .btn{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;color:var(--muted);box-shadow:none;padding:0 6px;border-radius:calc(var(--r-md,14px) - 3px);font-weight:600}
-.ld-acts .ld-stseg .btn[aria-pressed=true]{background:var(--stencil);color:var(--on-accent);--st-tick:var(--stencil)}
+.ld-acts .ld-stseg .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);--st-tick:var(--stencil)}
 .ld-acts .ld-stseg svg{width:16px;height:16px}
 #layersDock.rail .ld-cap{white-space:normal;line-height:1.1;text-align:center}
 #layersDock .ld-row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -129,14 +129,14 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 #layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4b4e5a);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--stencil)}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-accent,#fff)}
 #layersDock .ld-pickzone{position:absolute;z-index:0;top:0;left:0;bottom:0;width:96px;display:flex;align-items:center;padding-left:18px;background:var(--stencil-soft);color:var(--stencil)}
 #layersDock .ld-row.picked .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
-#layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--stencil);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
+#layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--accent-fill);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
 #layersDock .ld-pickbar{position:sticky;top:-6px;z-index:3;margin:-6px -8px 6px;padding:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--surface-solid);border-bottom:1px solid var(--line)}
 #layersDock .ld-pickbar b{flex:1 1 100%;font-weight:650;padding:0 4px}#layersDock .ld-pickbar .btn{min-height:44px;font-size:14px;padding:0 12px}
 #layersDock .ld-acts .ld-name{flex:1 1 100%;min-height:44px;font:500 16px/1.2 var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md,14px);padding:0 12px}
 #layersDock .ld-row.ld-drag{position:relative;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.35);background:var(--surface-solid);opacity:.96}
 #layersDock .ld-row.ld-pinch .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
 #layersDock .ld-drop{position:absolute;left:12px;right:12px;height:3px;border-radius:2px;background:var(--stencil);pointer-events:none;z-index:4}
-#layersDock .ld-hint{position:absolute;left:50%;top:132px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:999px;background:var(--stencil);color:var(--on-accent);font:600 14px/1.2 var(--body);pointer-events:none;white-space:nowrap}
+#layersDock .ld-hint{position:absolute;left:50%;top:132px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:999px;background:var(--accent-fill);color:var(--on-accent);font:600 14px/1.2 var(--body);pointer-events:none;white-space:nowrap}
 #layersDock.open .ld-list{position:relative}
 body.comment-only #layersDock .ld-swipe,body.comment-only #layersDock .ld-pickbar,body.comment-only #layersDock #ldSelect{display:none!important}
 #layersDock.open .ld-kinds{display:none}#layersDock.rail .ld-view{display:none}
@@ -144,13 +144,14 @@ body.comment-only #layersDock .ld-swipe,body.comment-only #layersDock .ld-pickba
 #layersDock .ld-view button{flex:1;min-height:44px;min-width:44px;border:0;border-radius:calc(var(--r-md,14px) - 2px);background:transparent;color:var(--text);font:600 14px/1.1 var(--body);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;white-space:nowrap}
 #layersDock .ld-view button[aria-pressed=true]{background:var(--seg-on,var(--surface-solid));box-shadow:0 1px 4px rgba(0,0,0,.25)}
 #layersDock .ld-view .ld-n{color:var(--muted);font-weight:500}
+#layersDock .ld-view button[aria-pressed=true] .ld-n{color:var(--text)}
 #layersDock .ld-view-note{margin:-4px 14px 8px;font-size:13px;color:var(--muted)}
 #layersDock .ld-pk.off{background:transparent;border:2px solid var(--muted);box-shadow:0 0 0 2px var(--surface-solid,#222)}
 #layersDock .ld-pickbar .ld-pbhead{flex:1 1 100%;display:flex;align-items:center;gap:6px}#layersDock .ld-pickbar .ld-pbhead b{flex:1;padding:0 4px}
 #layersDock .ld-pickbar .btn.link{background:transparent;border-color:transparent;color:var(--stencil);padding:0 8px}
 #layersDock .ld-tiles{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #layersDock .ld-tiles button{min-height:56px;min-width:44px;border:1px solid var(--line);border-radius:var(--r-md,14px);background:var(--fill);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);cursor:pointer;padding:4px 2px}
-#layersDock .ld-tiles button:disabled{opacity:.4;cursor:default}#layersDock .ld-tiles button.primary{background:var(--stencil);border-color:var(--stencil);color:var(--on-accent)}#layersDock .ld-tiles button.danger{color:var(--danger)}
+#layersDock .ld-tiles button:disabled{opacity:.4;cursor:default}#layersDock .ld-tiles button.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}#layersDock .ld-tiles button.danger{color:var(--danger)}
 #layersDock .ld-ask{flex:1 1 100%;margin:0 4px;font-weight:600}#layersDock .ld-pickbar .btn.danger-fill{background:var(--danger-fill,var(--danger));border-color:transparent;color:var(--on-accent,#fff)}
 @media (prefers-reduced-motion:no-preference){#layersDock .ld-line.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}#layersDock .ld-row.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}}`;
 
