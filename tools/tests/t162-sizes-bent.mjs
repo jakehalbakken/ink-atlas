@@ -51,7 +51,8 @@ export default async function (p) {
   const html = await p.evaluate(() => window.__ink.approval().html);
   const f = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString());
   assert(html.includes(`${f(wIn)} x ${f(hIn)} in`), `the approval page gives the bent size ${f(wIn)} x ${f(hIn)}`);
-  await p.keyboard.press('Escape'); await wait(400);
+  // the page is saved as a file, so nothing is left open (Escape here would let the tattoo go)
+  await wait(400);
 
   // the everyday size and the time to tattoo follow the smaller piece
   const bent = await p.evaluate((i) => ({ like: window.__ink.like(i).text, est: window.__ink.estimate(i) }), id);

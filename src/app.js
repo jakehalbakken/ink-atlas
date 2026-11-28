@@ -2259,7 +2259,7 @@ function keyMove(t, dx, dy) {
   const h = surfaceAt(new V3(...t.pos).add(dir).addScaledVector(n, 0.03), n.clone().negate()); if (!h) return false;
   keyStep('move'); t.pos = h.pos; t.normal = h.normal; commit(); return true;
 }
-const KEYS_HELP = 'Keys for the selected tattoo: arrows move it (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes. Cmd+Z undoes, Shift+Cmd+Z redoes.';
+const KEYS_HELP = 'Keys for the selected tattoo: arrows move it (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes, Escape puts the tool in use away and then lets the tattoo go. Cmd+Z undoes, Shift+Cmd+Z redoes.';
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.defaultPrevented || modalUp()) return;
   const tgt = e.target; if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable],ink-slider')) return;
@@ -3756,7 +3756,7 @@ const SHOW = {
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
   centre: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#snapLabel', 'Drag a tattoo on your chest, stomach or back across the middle and a line shows down the centre of the body. Turn on snapping here and it sits right on it.']; },
-  keys: () => { if (!needTattoo()) return null; return [null, 'With a keyboard: the arrows move the selected tattoo (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes. Undo puts any of it back.']; },
+  keys: () => { if (!needTattoo()) return null; return [null, 'With a keyboard: the arrows move the selected tattoo (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes, and Escape puts the tool in use away, then lets the tattoo go. Undo puts any of it back.']; },
   like: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#likeLine', 'This line says the size as an everyday thing, like about the size of a credit card, so the numbers are easy to picture.']; },
   sitWear: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls says what to wear to the sitting.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return [$('#sitWear').hidden ? '#sitBox' : '#sitWear', 'Under the sittings, a line says what to wear so the spot is open without undressing more than you need to.']; },
   reads: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; readRender(t); return [$('#readRow').hidden ? '#estRow' : '#readRow', 'This line says who the tattoo reads the right way up for: others, or you looking down at it. The button turns it round in one step you can undo.']; },
@@ -6379,7 +6379,21 @@ $('#openProjects').addEventListener('click', oneAtATime(async () => {
 }));
 $('#shareBtn').addEventListener('click', () => { toggle('#share', true); paletteReady = buildPalette(); });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { toggle('#' + b.dataset.close, false); }));
-document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); } });
+// Escape with a keyboard, the way Done works (QA batch 38): with a menu or popover open it closes that
+// as before; with none open it closes the tool bar in use (a comment being read, Bend and warp, Tape
+// measure, Pain map, Open skin, How I see it, Comments), one a press, and then lets go of the selected
+// tattoo. Never while typing in a field or drawing on the skin, whose Cancel asks first.
+const ESC_POPS = ['#skinPick', '#tryOn', '#posePop', '#clothesPop', '#agePop', '#lightPop', '#spotPop', '#newPop', '#findPop', '#planMenu', '#pcMenu', '#share', '#preview', '#recover', '#bodyPop', '#lookMenu', '#inkLook', '#realSize'];
+const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeBar', '#tapeDone'], ['#painBar', '#painDone'], ['#roomBar', '#roomDone'], ['#selfBar', '#selfDone'], ['#pinBar', '#pinsDone']];
+function escapeStepsDown(e) {
+  if (ESC_POPS.some((s) => { const n = $(s); return n && shown(n); }) || !$('#pointTip').hidden) return false;
+  const tgt = e.target; if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable]')) return false;
+  if (shown($('#drawBar')) || shown($('#scanBar'))) return false;
+  for (const [bar, done] of ESC_BARS) { const b = $(bar), d = $(done); if (b && d && shown(b) && shown(d)) { e.preventDefault(); d.click(); markTried('escSteps'); return true; } }
+  if (sel() && shown($('#bDone'))) { e.preventDefault(); $('#bDone').click(); markTried('escSteps'); return true; }
+  return false;
+}
+document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); } });
 
 /* ---------- export (share sheet / download → src/share.js) ---------- */
 function shot(hideInk) {
