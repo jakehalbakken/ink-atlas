@@ -730,6 +730,12 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - The Preview menu takes a finger scroll (`data-scroll` on `#lookMenu`). Check: t123.
 - Full suite: 236 pass. t38 (painted 3D model) times out here and on the live build alike in headless swiftshader; t27 fails on the live build too. Not checked on an iPad yet.
 
+## 2026-11-28 QA batch 37 (built, not live)
+
+- Show me on a box taller than its panel: on an iPad on its side the edit sheet under Layers is about 400 px tall and the Sittings box about 450, so Show me left the box half under the sheet's edge and the ring ran off the bottom of the screen. A box taller than the room now shows from its top, and the ring is drawn round the part that shows (`shownPart` in `app.js`).
+
+Checks: t214 (fails on batch 36). New to try: showTall.
+
 ## 2026-11-28 QA batch 36 (built, not live)
 
 Ran Find any tool through 25 searches at four iPad sizes, tapping each of the first three lines, and checked what the ring landed on.

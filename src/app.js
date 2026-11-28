@@ -3861,8 +3861,22 @@ function clearOfSticky(n) {
     if (c === n || c.contains(n) || getComputedStyle(c).position !== 'sticky' || !c.getClientRects().length) continue;
     const cr = c.getBoundingClientRect(); if (cr.top <= sr.top + cr.height / 2) top = Math.max(top || -Infinity, cr.bottom); else bot = Math.min(bot || Infinity, cr.top);
   }
-  if (top && r.top < top + 6) sc.scrollTop -= top + 6 - r.top;
+  // a box taller than the room left (Sittings in a short edit sheet) shows from its top
+  const room = (bot || sr.bottom) - (top || sr.top);
+  if (r.height > room - 12 && Math.abs(r.top - (top || sr.top) - 6) > 1) sc.scrollTop += r.top - (top || sr.top) - 6;
+  else if (top && r.top < top + 6) sc.scrollTop -= top + 6 - r.top;
   else if (bot && r.bottom > bot - 6 && r.height < bot - (top || sr.top) - 12) sc.scrollTop += r.bottom - (bot - 6);
+}
+// the part of a control its scrolling panels and the screen show, so a ring round a box taller than
+// its panel stays on screen
+function shownPart(n) {
+  const r = n.getBoundingClientRect(); let l = r.left, t = r.top, rt = r.right, bt = r.bottom;
+  for (let p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY; if (o !== 'auto' && o !== 'scroll' && o !== 'hidden') continue;
+    const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); bt = Math.min(bt, q.bottom);
+  }
+  l = Math.max(l, 0); t = Math.max(t, 0); rt = Math.min(rt, innerWidth); bt = Math.min(bt, innerHeight);
+  return rt - l > 8 && bt - t > 8 ? { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t } : r;
 }
 function coach(target, text) {
   { const n0 = typeof target === 'string' ? document.querySelector(target) : target; if (n0 && n0.isConnected && n0.closest('#sheet, #bodyPop, #lookMenu, #planMenu, #share, #pcMenu')) unfoldTo(n0); }
@@ -3879,7 +3893,7 @@ function coach(target, text) {
     // scrolled into view, and again if lines filling in above it push it off screen
     if (vis && scrolled < 6) { const r = n.getBoundingClientRect(); if (!scrolled || r.top < 0 || r.bottom > innerHeight) { n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); clearOfSticky(n); scrolled++; } }
     if (vis) {
-      const b = n.getBoundingClientRect(), pad = 6; ring.hidden = false;
+      const b = shownPart(n), pad = 6; ring.hidden = false;
       Object.assign(ring.style, { left: b.left - pad + 'px', top: b.top - pad + 'px', width: b.width + pad * 2 + 'px', height: b.height + pad * 2 + 'px' });
       const tw = tip.offsetWidth, th = tip.offsetHeight, below = b.bottom + pad + 12 + th < innerHeight - 8;
       tip.style.left = Math.max(16, Math.min(innerWidth - tw - 16, b.left + b.width / 2 - tw / 2)) + 'px';
