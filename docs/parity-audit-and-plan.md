@@ -736,8 +736,9 @@ Re-tested At the shop at eight iPad sizes and two phone sizes with a long name, 
 
 - Held upright with a long note, Real size on screen and Stencil ran past the bottom of the screen's card and showed half cut off until it was scrolled. The two pictures now give up height first (down to 260 px), so on every iPad size everything fits with nothing to scroll; a phone still scrolls.
 - The shop's top bar shared the id `spTop` with the skin-tone photo picker's bar, so it took that bar's padding and sat 2 px from the pictures. It is `#shopTop` now, and no id on the page is used twice.
+- Every save made the top row jump on an 11 inch iPad on its side (1180 and 1194 wide): "Saving" is narrower than "Saved on this device", so the row reflowed each save, Full body flipped between its label and its icon, and the toolbar ran past the right edge for a frame. While a tattoo is moved that is about once a second. It also let go of a held Undo before Go back to opened (why t109 failed on the live build). The save line now keeps the widest width its everyday lines have had (`setSaved`); an error line lets go of it.
 
-Checks: t211. New to try: shopFits.
+Checks: t211, t212 (t109 passes again). New to try: shopFits.
 
 ## 2026-11-27 QA batch 34 (built, not live)
 

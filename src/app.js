@@ -1065,7 +1065,15 @@ let guardSave = false, holdBlank = false;
 // onTap: the line under Ink Atlas is a button while the account copy needs fixing (account.js)
 let savedTap = null;
 function setSaved(text, bad, onTap) {
-  const n = $('#saved'); n.textContent = text; n.classList.toggle('bad', !!bad);
+  // the everyday lines (Saving, Saved on this device, Saving to your account...) keep the widest
+  // width they have had, so a save never narrows the line: a narrower one let the top row reflow
+  // every save on an 11 inch iPad on its side, Full body flipping between its label and its icon
+  // and the toolbar jumping off the right edge for a frame, which also let go of a held Undo
+  // (2026-11-28); any other line lets go of the kept width
+  const n = $('#saved'), routine = !bad && /^Sav(ing|ed)\b/.test(text) && !/Tap to/.test(text);
+  n.style.minWidth = routine && n.dataset.routine ? Math.ceil(n.getBoundingClientRect().width) + 'px' : '';
+  if (routine) n.dataset.routine = '1'; else delete n.dataset.routine;
+  n.textContent = text; n.classList.toggle('bad', !!bad);
   savedTap = typeof onTap === 'function' ? onTap : null;
   const b = n.parentElement; if (!b) return;
   b.classList.toggle('tap', !!savedTap);
