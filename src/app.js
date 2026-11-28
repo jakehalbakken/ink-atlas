@@ -3849,6 +3849,21 @@ function showMe(f) {
 // a control inside a folded section (More controls, Precise placement, a heading's fold) is shown
 // by opening every fold round it first
 function unfoldTo(n) { for (let d = n && n.parentElement && n.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!d.open) d.open = true; }
+// after scrolling a control into view, move its panel on so a sticky heading or foot does not sit
+// over it (2026-11-28: Show me and Find any tool ringed Body's heading, not Skin tone)
+function clearOfSticky(n) {
+  let sc = n.parentElement;
+  for (; sc && sc !== document.body; sc = sc.parentElement) { const o = getComputedStyle(sc).overflowY; if ((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight + 1) break; }
+  if (!sc || sc === document.body) return;
+  const r = n.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+  let top = 0, bot = 0; // where a sticky heading ends and a sticky foot starts, if there is one
+  for (const c of sc.querySelectorAll(':scope > *, :scope > * > .np-foot')) {
+    if (c === n || c.contains(n) || getComputedStyle(c).position !== 'sticky' || !c.getClientRects().length) continue;
+    const cr = c.getBoundingClientRect(); if (cr.top <= sr.top + cr.height / 2) top = Math.max(top || -Infinity, cr.bottom); else bot = Math.min(bot || Infinity, cr.top);
+  }
+  if (top && r.top < top + 6) sc.scrollTop -= top + 6 - r.top;
+  else if (bot && r.bottom > bot - 6 && r.height < bot - (top || sr.top) - 12) sc.scrollTop += r.bottom - (bot - 6);
+}
 function coach(target, text) {
   { const n0 = typeof target === 'string' ? document.querySelector(target) : target; if (n0 && n0.isConnected && n0.closest('#sheet, #bodyPop, #lookMenu, #planMenu, #share, #pcMenu')) unfoldTo(n0); }
   const ring = $('#pointRing'), tip = $('#pointTip');
@@ -3862,7 +3877,7 @@ function coach(target, text) {
     if (shown > 8000) return endCoach();
     const n = target && (typeof target === 'string' ? document.querySelector(target) : target), vis = n && n.isConnected && n.getClientRects().length && !n.hidden;
     // scrolled into view, and again if lines filling in above it push it off screen
-    if (vis && scrolled < 6) { const r = n.getBoundingClientRect(); if (!scrolled || r.top < 0 || r.bottom > innerHeight) { n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); scrolled++; } }
+    if (vis && scrolled < 6) { const r = n.getBoundingClientRect(); if (!scrolled || r.top < 0 || r.bottom > innerHeight) { n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); clearOfSticky(n); scrolled++; } }
     if (vis) {
       const b = n.getBoundingClientRect(), pad = 6; ring.hidden = false;
       Object.assign(ring.style, { left: b.left - pad + 'px', top: b.top - pad + 'px', width: b.width + pad * 2 + 'px', height: b.height + pad * 2 + 'px' });
@@ -3896,6 +3911,8 @@ const FIND_AREAS = [
 ];
 const findLabel = (n) => {
   if (n.matches('.card')) { const b = n.querySelector('b'); return (b ? b.textContent : n.textContent).trim(); }
+  // a fold's heading line holds its name and a summary of what is inside; the name is the label
+  if (n.matches('summary')) { const h = n.querySelector('h3,h4,h5,b'); return (h ? h.textContent : n.textContent).replace(/\s+/g, ' ').trim(); }
   let t = (n.getAttribute('aria-label') || '').trim();
   if (!t || n.matches('button') && n.textContent.trim() && n.textContent.trim().length < 48) t = n.textContent.trim() || t;
   t = t.replace(/\s+/g, ' ');
@@ -3938,7 +3955,7 @@ function openFind(on = true) {
   else $('#findQ').blur();
 }
 function findGo(r) {
-  openFind(false); markTried('findTool');
+  openFind(false); markTried('findTool'); markTried('findLands');
   if (r.tattoo) { const t = state.tattoos.find((x) => x.id === r.tattoo); if (t) { if (t.hidden) toast(`${t.name} is hidden. Tap its eye in Layers to show it.`); select(t.id, true); layersDock.setOpen(true, true); } return; }
   closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false);
   infoQuietUntil = performance.now() + 1000;

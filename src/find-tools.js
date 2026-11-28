@@ -14,7 +14,7 @@ export const EXTRA_WORDS = {
   size: 'bigger smaller width inches resize scale', width: 'size bigger smaller inches resize scale',
   turn: 'rotate angle', warp: 'distort curve transform perspective', bend: 'distort curve transform',
   mirror: 'flip reverse', blend: 'colour color hue tint recolour recolor multiply mode', colour: 'color hue tint recolor',
-  share: 'send export', back: 'backup restore', undo: 'back history', camera: 'ar live',
+  share: 'send export', undo: 'back history', camera: 'ar live',
   photo: 'picture image', picture: 'photo image', pose: 'arms move position posture', hair: 'haircut',
   tape: 'measure ruler length distance', pain: 'hurt sore painful', aging: 'heal healed fade age old',
   procreate: 'draw drawing paint ipad', draw: 'pencil sketch paint', layers: 'list order',
@@ -34,6 +34,8 @@ export function score(item, query) {
   for (const w of q) {
     let best = 0;
     for (const t of label) { if (t === w) best = Math.max(best, 4); else if (t.startsWith(w)) best = Math.max(best, 3); else if (w.length >= 3 && t.includes(w)) best = Math.max(best, 2); }
+    // a word typed without its space (backup for Back up, cutout for Cut out) still finds it
+    if (!best && w.length >= 4 && lab.replace(/ /g, '').includes(w)) best = 3;
     if (best < 2) for (const t of more) { if (t === w || t.startsWith(w)) best = Math.max(best, 1); }
     if (!best) return 0;
     s += best;

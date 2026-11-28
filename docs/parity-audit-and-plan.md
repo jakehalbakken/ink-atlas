@@ -730,6 +730,16 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - The Preview menu takes a finger scroll (`data-scroll` on `#lookMenu`). Check: t123.
 - Full suite: 236 pass. t38 (painted 3D model) times out here and on the live build alike in headless swiftshader; t27 fails on the live build too. Not checked on an iPad yet.
 
+## 2026-11-28 QA batch 36 (built, not live)
+
+Ran Find any tool through 25 searches at four iPad sizes, tapping each of the first three lines, and checked what the ring landed on.
+
+- In Body and Share the ring sat on the panel's sticky heading, not on Skin tone, Height, Measure me, At the shop or On a photo of you: the panel scrolled the control only just into view, which left it under the heading. Show me and Find now scroll on until the control is clear of any sticky heading or foot (`clearOfSticky` in `app.js`).
+- A fold of More controls came up as its heading and its summary run together ("Copy and arrangeother side, stencil for your artist"), in the list and in the tip. It is named by its heading alone now.
+- backup offered the Back view and Back muscle, because the word list gave every label starting with Back the extra word backup. That entry is gone, and a word typed without its space (backup, cutout) now finds the label with the space (Back up, Cut out).
+
+Checks: t213 (fails on batch 35), `find-tools-unit.mjs`. New to try: findLands.
+
 ## 2026-11-28 QA batch 35 (built, not live)
 
 Re-tested At the shop at eight iPad sizes and two phone sizes with a long name, a long note and references on every piece, and looked for any id used twice on the page with every top-bar panel open.
