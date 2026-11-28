@@ -730,6 +730,15 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - The Preview menu takes a finger scroll (`data-scroll` on `#lookMenu`). Check: t123.
 - Full suite: 236 pass. t38 (painted 3D model) times out here and on the live build alike in headless swiftshader; t27 fails on the live build too. Not checked on an iPad yet.
 
+## 2026-11-28 QA batch 35 (built, not live)
+
+Re-tested At the shop at eight iPad sizes and two phone sizes with a long name, a long note and references on every piece, and looked for any id used twice on the page with every top-bar panel open.
+
+- Held upright with a long note, Real size on screen and Stencil ran past the bottom of the screen's card and showed half cut off until it was scrolled. The two pictures now give up height first (down to 260 px), so on every iPad size everything fits with nothing to scroll; a phone still scrolls.
+- The shop's top bar shared the id `spTop` with the skin-tone photo picker's bar, so it took that bar's padding and sat 2 px from the pictures. It is `#shopTop` now, and no id on the page is used twice.
+
+Checks: t211. New to try: shopFits.
+
 ## 2026-11-27 QA batch 34 (built, not live)
 
 Re-tested Layers (a line's options, Select with every line picked, folders), More controls and every top-bar panel (Body, Preview, Plan, Share, New) at six iPad sizes and a phone: no small, clipped or covered controls.
