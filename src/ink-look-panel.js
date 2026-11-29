@@ -35,6 +35,7 @@ const SWATCHES = ['#b0413e', '#c9822b', '#d8b23c', '#3f7d4e', '#2f6c8f', '#4b3f8
 const CSS = `#inkLook{position:fixed;z-index:5;left:calc(12px + env(safe-area-inset-left,0px));top:var(--below,64px);width:340px;max-width:calc(100vw - 24px);display:block;color:var(--text);font:500 15px/1.3 var(--body);border-radius:20px;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 #inkLook *{box-sizing:border-box}#inkLook[hidden]{display:none!important}
 #inkLook button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+#inkLook .btn.primary{color:var(--on-accent,#fff)}
 #inkLook .lk-head{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 16px;min-height:60px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1;background:var(--surface-solid);border-radius:20px 20px 0 0}
 #inkLook .lk-title{flex:1;min-width:0}#inkLook .lk-title h2{margin:0;font:700 17px/1.2 var(--body);letter-spacing:-.01em}#inkLook .lk-title small{display:block;color:var(--muted);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #inkLook .lk-body{padding:4px 14px 16px}
@@ -43,8 +44,8 @@ const CSS = `#inkLook{position:fixed;z-index:5;left:calc(12px + env(safe-area-in
 #inkLook .lk-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #inkLook .lk-mode{min-height:44px;padding:0 10px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--fill);text-align:left;cursor:pointer;font-size:14.5px;font-weight:600}
 #inkLook .lk-mode[aria-pressed=true]{background:var(--stencil-soft);border-color:var(--stencil)}
-#inkLook .lk-mode i{font-style:normal;flex:none;min-width:26px;height:22px;padding:0 4px;border-radius:6px;background:var(--fill-strong,var(--fill));color:var(--muted);font:700 11px/22px var(--body);text-align:center}
-#inkLook .lk-mode[aria-pressed=true] i{background:var(--stencil);color:var(--on-accent,#fff)}
+#inkLook .lk-mode i{font-style:normal;flex:none;min-width:26px;height:22px;padding:0 4px;border-radius:6px;background:var(--fill-strong,var(--fill));color:var(--text);font:700 11px/22px var(--body);text-align:center}
+#inkLook .lk-mode[aria-pressed=true] i{background:var(--accent-fill,var(--stencil));color:var(--on-accent,#fff)}
 #inkLook .lk-tip{margin:8px 2px 0;color:var(--muted);font-size:13px;min-height:2.6em}
 #inkLook .lk-row{display:grid;grid-template-columns:96px minmax(0,1fr) 52px;align-items:center;gap:8px;min-height:48px}
 #inkLook .lk-row label{font-weight:600;font-size:14.5px}#inkLook .lk-row output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13.5px}

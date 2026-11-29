@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'toolWords', date: '2026-11-29', title: 'Clearer words in Blend and colour and Clean up', how: 'Select a tattoo and open Blend and colour: Done and the mode letters read clearly in both looks, and the button keeps its words inside it however long the mode line under it gets. Done in Clean up and Duplicate when you swipe a Layers line sit on the deeper purple too.', show: 'blendModes' },
   { id: 'editLight', date: '2026-11-29', title: 'Editing a big project keeps the page open', how: 'Open a project with lots of layers, tap one tattoo after another and change them. Layers now shows each line with a small copy of its picture instead of the whole picture, and small pieces hold a smaller picture on the body, so the iPad keeps far more memory free and the page stays open while you edit.', show: 'layersDock' },
   { id: 'whichVersion', date: '2026-11-29', title: 'See which version you have', how: 'Open Plan and look under Help. Which version this is says when your copy was made. Tap it to look for a newer one; if there is, it says so and Reload opens it.', show: 'whichVersion' },
   { id: 'clearText', date: '2026-11-28', title: 'Words that are easier to read', how: 'In the dark look, the white words on a purple button you picked, like Share, Done or a picked Light, sit on a deeper purple. The + for your own skin tone has a light disc behind it, and in the light look Remove is a deeper red.', show: 'skinTone' },

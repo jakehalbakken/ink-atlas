@@ -127,7 +127,7 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 #layersDock .ld-track.ld-swiped .ld-line{background:var(--surface-solid)}#layersDock .ld-row.on .ld-track.ld-swiped .ld-line{background:linear-gradient(var(--stencil-soft),var(--stencil-soft)),var(--surface-solid)}
 #layersDock .ld-swipe{position:absolute;z-index:0;top:0;right:0;bottom:0;display:flex}
 #layersDock .ld-swipe button{width:72px;min-height:44px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);color:var(--on-accent,#fff);cursor:pointer;padding:0}
-#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4b4e5a);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--stencil)}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-accent,#fff)}
+#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4b4e5a);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--accent-fill,var(--stencil))}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-accent,#fff)}
 #layersDock .ld-pickzone{position:absolute;z-index:0;top:0;left:0;bottom:0;width:96px;display:flex;align-items:center;padding-left:18px;background:var(--stencil-soft);color:var(--stencil)}
 #layersDock .ld-row.picked .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
 #layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--accent-fill);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}

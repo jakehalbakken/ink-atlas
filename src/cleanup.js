@@ -167,7 +167,7 @@ const STYLE = `
 #ink-cleanup button:disabled{opacity:.32;cursor:default}
 #ink-cleanup button.ic-plain{background:transparent}
 #ink-cleanup button.ic-icon{padding:0;width:44px}
-#ink-cleanup button.ic-primary{background:var(--ic-accent);color:var(--on-accent,#fff);min-width:84px}
+#ink-cleanup button.ic-primary{background:var(--accent-fill,var(--ic-accent));color:var(--on-accent,#fff);min-width:84px}
 #ink-cleanup button.ic-danger{color:var(--ic-danger)}
 #ink-cleanup button[aria-pressed=true].ic-icon{background:var(--stencil-soft,rgba(132,116,255,.22));color:var(--ic-text)}
 #ink-cleanup .ic-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:56px;position:relative;grid-column:1/-1}
