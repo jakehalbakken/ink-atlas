@@ -36,7 +36,7 @@ export default async function (p) {
   await p.waitForFunction(() => Object.keys(window.saved).some((k) => /sleeve.*\.psd$/.test(k)), { timeout: 120000 });
   const info = await p.evaluate(async (id) => {
     const P = await window.__ink.psd(), name = Object.keys(window.saved).find((k) => /sleeve.*\.psd$/.test(k)), buf = new Uint8Array(await window.saved[name]);
-    window.sleeveBuf = buf; const r = P.readPsd(buf, { merged: false }), last = window.__ink.sleeve();
+    window.sleeveBuf = buf; const r = P.readPsd(buf, { merged: false }), last = window.__ink.sleeveCanvas();
     return { name, W: r.width, H: r.height, ppi: r.ppi, layers: r.layers.map((l) => ({ name: l.name, locked: l.locked, blend: l.blend, box: [l.left, l.top, l.right, l.bottom] })), last };
   }, id);
   assert.equal(info.ppi, info.last.ppi, 'real resolution in the file');
@@ -78,7 +78,7 @@ export default async function (p) {
   await back(`(L) => {
     if (L.name === 'Arm square') { for (let i = 0; i < L.rgba.length; i += 4) if (L.rgba[i + 3] > 20) { L.rgba[i] = 220; L.rgba[i + 1] = 30; L.rgba[i + 2] = 30; } return L; }
     if (L.name === 'Draw new pieces here') {
-      const sq = window.__ink.sleeve().layers.find((x) => x.name === 'Arm square').box, s = 80, left = Math.round((sq.left + sq.right) / 2 - s / 2), top = sq.bottom + 60;
+      const sq = window.__ink.sleeveCanvas().layers.find((x) => x.name === 'Arm square').box, s = 80, left = Math.round((sq.left + sq.right) / 2 - s / 2), top = sq.bottom + 60;
       const rgba = new Uint8ClampedArray(s * s * 4); for (let i = 0; i < s * s; i++) rgba.set([20, 60, 200, 255], i * 4);
       return { ...L, box: { left, top, right: left + s, bottom: top + s }, rgba };
     }
