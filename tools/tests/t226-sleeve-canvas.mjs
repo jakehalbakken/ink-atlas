@@ -37,7 +37,9 @@ export default async function (p) {
   const info = await p.evaluate(async (id) => {
     const P = await window.__ink.psd(), name = Object.keys(window.saved).find((k) => /sleeve.*\.psd$/.test(k)), buf = new Uint8Array(await window.saved[name]);
     window.sleeveBuf = buf; const r = P.readPsd(buf, { merged: false }), last = window.__ink.sleeveCanvas();
-    return { name, W: r.width, H: r.height, ppi: r.ppi, layers: r.layers.map((l) => ({ name: l.name, locked: l.locked, blend: l.blend, box: [l.left, l.top, l.right, l.bottom] })), last };
+    // ink pixels a layer holds: the square's area on the canvas, whichever way it is turned there
+    const inkPx = (l) => { const a = l.pixels && l.pixels[-1]; if (!a) return 0; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] >= 128) n++; return n; };
+    return { name, W: r.width, H: r.height, ppi: r.ppi, layers: r.layers.map((l) => ({ name: l.name, locked: l.locked, blend: l.blend, box: [l.left, l.top, l.right, l.bottom], ink: inkPx(l) })), last };
   }, id);
   assert.equal(info.ppi, info.last.ppi, 'real resolution in the file');
   assert.ok(Math.abs(info.W / info.ppi - (info.last.widthIn + 1)) < 0.2, 'canvas width is the limb at real size plus margins');
@@ -45,7 +47,9 @@ export default async function (p) {
   assert.match(info.layers[0].name, /^Skin, Ink Atlas sleeve [A-Z2-9]{4}$/); assert.ok(info.layers[0].locked, 'skin locked');
   assert.ok(info.layers.some((l) => /^Guides/.test(l.name) && l.locked), 'guides');
   const sq = info.layers.find((l) => l.name === 'Arm square'); assert.ok(sq && !sq.locked && sq.blend === 'mul ', 'the piece is its own multiply layer');
-  const sqW = (sq.box[2] - sq.box[0]) / info.ppi * 2.54, wantCm = 0.06 * 0.92 * (140 / 200) * 100 * (s0.heightCm || 175) / 175; // 6 cm file, square is 70% of the art
+  // the square is 70% of a 6 cm file; with no turn a tattoo stands upright in the world, so on the
+  // slanting upper arm it sits turned on the canvas, and its side is measured from its area
+  const sqW = Math.sqrt(sq.ink) / info.ppi * 2.54, wantCm = 0.06 * 0.92 * (140 / 200) * 100 * (s0.heightCm || 175) / 175;
   assert.ok(Math.abs(sqW - wantCm) < 0.6, `the piece is at real size on the canvas: ${sqW.toFixed(2)} cm vs ${wantCm.toFixed(2)}`);
   assert.equal(info.layers[info.layers.length - 1].name, 'Draw new pieces here');
 
@@ -91,7 +95,7 @@ export default async function (p) {
   assert.ok(Math.hypot(...before.c.map((v, i) => v - after.c[i])) < 0.006, 'ink stays on the same skin');
   assert.equal(added.length, 1, 'one new piece: ' + await p.evaluate(() => window.toasts.join(' | ')));
   assert.match(added[0].name, /^Sleeve piece/); assert.notEqual(added[0].status, 'existing');
-  const d = Math.hypot(...added[0].pos.map((v, i) => v - t0.pos[i])), want = (0.06 * 0.92 * 0.7 / 2) + (60 + 40) / (info.last.ppi / 2.54) / 100 * 175 / (s0.heightCm || 175);
+  const d = Math.hypot(...added[0].pos.map((v, i) => v - t0.pos[i])), want = ((sq.box[3] - sq.box[1]) / 2 + 60 + 40) / (info.last.ppi / 2.54) / 100 * 175 / (s0.heightCm || 175); // from the square's middle: half its box, the gap, half the mark
   assert.ok(Math.abs(d - want) < 0.025, `new piece lands under the square on the skin: ${d.toFixed(3)} vs ${want.toFixed(3)}`);
   assert.ok(Math.abs(added[0].width * 0.92 - 80 / (info.last.ppi / 2.54) / 100 * 175 / (s0.heightCm || 175)) < 0.006, 'and at the size it was drawn');
   assert.equal(await p.evaluate(() => window.__ink.undoLen()), undo0 + 1, 'one undo step');
