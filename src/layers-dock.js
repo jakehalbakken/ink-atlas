@@ -12,6 +12,7 @@
 // Delete, swipe it right to pick it (a bar then offers Merge, Group and Delete for the picked ones),
 // pinch lines together to merge them, press and hold to drag a line to a new place, and tap the
 // selected line for its options (name, Duplicate, Merge down, Lock, Blend and colour, Zoom to it...).
+import { thumbImg } from './thumbs.js';
 import { reorderTattoo, changeSelected, assignGroup } from './layers.js';
 import { SWIPE, swipeKind, pinchMerges, rangeBetween, displayOrder, lineBelow, mergePlan } from './layer-ops.js';
 import { sortPlan, sortIntoAreas, soloFolder, unfolder, renameFolder } from './body-areas.js';
@@ -223,7 +224,7 @@ export function createLayersDock(o) {
     const offByKind = !kindShown(t, o.kinds), row = el('div', 'ld-row' + (t.id === selId ? ' on' : '') + (t.hidden || offByKind ? ' dim' : '') + (picked.has(t.id) ? ' picked' : '')), line = el('div', 'ld-line');
     row.dataset.id = t.id; row.setAttribute('role', 'listitem');
     const pick = el('button', 'ld-pick'); pick.type = 'button';
-    const thumb = el('span', 'ld-thumb'); const src = images[t.img]; if (typeof src === 'string' && src) { thumb.classList.add('art'); const im = el('img'); im.src = src; im.alt = ''; thumb.append(im); }
+    const thumb = el('span', 'ld-thumb'); const src = images[t.img]; if (typeof src === 'string' && src) { thumb.classList.add('art'); thumb.append(thumbImg(t.img, src)); }
     const mark = o.badges?.(t) || {};
     const onSkin = t.status === 'existing', bits = [onSkin ? 'On my skin' : 'Planned']; if (t.locked && t.status !== 'existing') bits.push('Locked'); if (t.hidden) bits.push('Hidden'); else if (offByKind) bits.push('Off for now');
     if (mark.peer) { const p = el('b', 'peer', mark.peer.letter); p.title = mark.peer.names + ' looking'; thumb.append(p); }

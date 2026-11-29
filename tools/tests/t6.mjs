@@ -104,7 +104,7 @@ export default async function (p) {
 
   // 8. an unreadable save: fall back to the newest copy, keep the unreadable one
   const good = await ids();
-  await p.evaluate(() => window.__ink.store().addRecovery(window.__ink.state(), Object.fromEntries(window.__ink.state().tattoos.map((t) => [t.img, document.querySelector('#ldList .ld-thumb img').src])), 'Test copy'));
+  await p.evaluate(() => window.__ink.store().addRecovery(window.__ink.state(), Object.fromEntries(window.__ink.state().tattoos.map((t) => [t.img, window.__ink.imageOf(t.img)])), 'Test copy'));
   await p.evaluate(() => window.__idb.put('project', { format: 2, state: { tattoos: 'garbage' }, imageKeys: [] })); await reload();
   const fb = await p.evaluate(async () => ({ ids: window.__ink.state().tattoos.map((t) => t.id).join(','), q: (await window.__idb.keys()).filter((k) => String(k).startsWith('quarantine:')).length }));
   check('unreadable save: opens the newest copy and keeps the unreadable one', fb.ids === good && fb.q >= 1, JSON.stringify(fb) + ' | ' + await toastText());

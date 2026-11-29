@@ -27,6 +27,7 @@ import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
 import { openPlanning } from './planning.js';
 import { openLayers } from './layers.js';
+import { thumbImg, thumbStats, thumbsIdle } from './thumbs.js';
 import { createLayersDock, kindShown, WIDE as LD_WIDE } from './layers-dock.js';
 import { duplicateTattoo, copyName, mergePlan, applyMerge, affineFor, grow, inkFromDarkening, doubled, darkBox, moveLine } from './layer-ops.js';
 import { createInkLook } from './ink-look-panel.js';
@@ -583,9 +584,18 @@ function asDrawn(t, max = 2048) {
 // skin colour and stored as how much darker or lighter each texel makes the skin (src/ink-look.js).
 // enc: 'screen' (the body on screen), 'raw' (plain multiply of the adjusted ink, for files that
 // carry their own blend mode, like the PSD), 'linear' (for skin pictures baked in linear light).
+// The long side of a piece's picture on screen, in three steps so a resize remakes it at most twice.
+function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)); return longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; }
 function inkTexture(t, enc = 'screen') {
   const wa = imgEls[t.img] ? warpArt(t) : null, im = wa ? wa.canvas : imgEls[t.img], aspect = wa ? wa.aspect : t.aspect, topDown = wa ? true : t.imageTopDown; const c = document.createElement('canvas');
-  const W = Math.min(lookDraft === t.id || warpDraft === t.id ? 384 : 1024, Math.max(64, im ? (im.naturalWidth || im.width) : 256)); c.width = W; c.height = Math.max(8, Math.round(W / aspect));
+  // On screen a piece gets about 16 texels a millimetre of skin (512 at least, 1024 at most) along its
+  // long side, never more than its own picture has: a 4 cm piece needs 640, not 1024, and a tall one is
+  // no longer 4096 high. Each picture is held twice (the canvas and the GPU copy), so with 87 layers the
+  // fixed 1024 held most of a gigabyte and Chrome on the iPad closed the page (2026-11-29). Files keep 1024.
+  const draft = lookDraft === t.id || warpDraft === t.id, artW = Math.max(64, im ? (im.naturalWidth || im.width) : 256);
+  const cap = draft ? 384 : enc === 'screen' ? inkCap(t, aspect) : 1024;
+  let W = Math.min(cap, artW); if (enc === 'screen' && aspect < 1) W = Math.min(W, Math.max(64, Math.round(cap * aspect)));
+  c.width = W; c.height = Math.max(8, Math.round(W / aspect));
   let g = c.getContext('2d', { willReadFrequently: true }); const mode = blendOf(t), strength = t.opacity ?? 0.92, mx = UV_MARGIN * c.width, my = UV_MARGIN * c.height;
   const drawArt = (alpha) => { g.save(); g.globalAlpha = alpha; if (t.flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(im, mx, my, c.width - 2 * mx, c.height - 2 * my); g.restore(); };
   const ratio = !!im && mode !== DEFAULT_BLEND && enc !== 'raw' && enc !== 'alpha';
@@ -879,7 +889,7 @@ let agingYears = healedLook ? 1 : 0; // view only: how the ink looks after this 
 // Files for Procreate and the bring-back that reads them use the ink as drawn, never aged or
 // healed, so a drawing that comes back is never the softened copy.
 async function withFreshInk(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
-function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + (t.width * (state.heightCm || 175)).toFixed(2) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t))].join('|'); }
+function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + (t.width * (state.heightCm || 175)).toFixed(2) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), inkCap(t)].join('|'); }
 // A tattoo that is selected is always drawn: one added, duplicated, switched between On my skin and
 // Planned or picked in Layers while the view shows only the other kind brings that kind back into
 // view (2026-11-23: a picture added under On my skin was selected with its handles but drew nothing).
@@ -1817,7 +1827,7 @@ function renderVersions(t) {
   $('#verBox').hidden = list.length < 2; if (list.length < 2) return;
   const on = peek ? peek.v.name : list.find((v) => v.now).name;
   $('#verList').replaceChildren(...list.map((v) => el('button', { type: 'button', 'aria-pressed': String(v.name === on), 'aria-label': v.name + (v.now ? ', in use' : ''), onclick: () => peekVersion(v) },
-    el('img', { src: images[v.img] || '', alt: '' }), el('span', { text: v.now ? v.name + ' now' : v.name }))));
+    thumbImg(v.img, images[v.img]), el('span', { text: v.now ? v.name + ' now' : v.name }))));
   $('#verActs').hidden = !peek;
   $('#verText').textContent = peek ? `Showing ${peek.v.name} on the body. Nothing changes until you tap Use this one.` : `${list.length} versions. The one in use is marked now.`;
 }
@@ -3687,6 +3697,7 @@ const SHOW = {
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
+  whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
   dblFull: () => { toggle('#planMenu', true); return ['#dblFull', dblFull ? 'Double-tap for the full body is on. Tap it here to turn it off, so a stray double tap never moves the view. Full body at the top always works.' : 'Double-tap for the full body is off, so a stray double tap never moves the view. Tap it here to turn it back on. Full body at the top always works.']; },
   viewLock: () => ['#viewLock', 'Tap the lock to keep this view. Dragging, pinching, double-tap and the view buttons leave the camera where it is until you tap the lock again. Taps still pick tattoos.'],
   trimInk: () => { const t = needTattoo(); if (!t) return null; return !$('#trimRow').hidden ? ['#bTrimInk', 'This picture has empty space round its ink, so its size reads bigger than the tattoo. Trim to the ink cuts the picture to the ink and keeps the ink where it is.'] : ['#bCleanup', 'Clean up trims the empty space round the ink when you tap Done, so the size you see is the size of the ink.']; },
@@ -4421,7 +4432,7 @@ function renderRefs() {
   for (const r of list) {
     const on = r.tattooId && state.tattoos.find((x) => x.id === r.tattooId);
     grid.append(el('button', { class: 'refTile', type: 'button', 'aria-label': 'Open picture' + (r.note ? ': ' + r.note : ''), onclick: () => { refsUi.open = r.id; renderRefs(); } },
-      el('img', { src: images[r.img] || '', alt: '' }), el('span', { text: r.note || (on ? on.name : 'Whole project') })));
+      thumbImg(r.img, images[r.img]), el('span', { text: r.note || (on ? on.name : 'Whole project') })));
   }
   $('#refsNote').textContent = list.length ? '' : t ? `No pictures for ${t.name || 'this tattoo'} yet. Add photos of styles, linework or placement you like.` : 'No reference pictures yet. Add photos of styles, linework or placement you like.';
   $('#refsAdd').textContent = t ? `Add pictures for ${t.name || 'this tattoo'}` : 'Add pictures';
@@ -6182,7 +6193,23 @@ addEventListener('vite:preloadError', (e) => {
   toast('Ink Atlas was updated while it was open. Reload to use this.', 'Reload', () => { updateReady = true; reloadForUpdate(); }, 12000);
 });
 if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) onUpdateReady(); }); }
-try { $('#buildStamp').textContent = 'This copy is from ' + new Date(__BUILD_TIME__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '. A newer one loads on its own.'; } catch {}
+const builtAt = (() => { try { return new Date(__BUILD_TIME__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } })();
+try { $('#buildStamp').textContent = 'This copy is from ' + builtAt + '. A newer one loads on its own.'; } catch {}
+// Plan > Help says which copy is open and looks for a newer one on a tap, so a crash can be told
+// apart from an old copy still being used (2026-11-29).
+function versionWord(extra) { const w = $('#versionWord'); if (w) w.textContent = (builtAt ? 'This copy is from ' + builtAt + '. ' : '') + (extra || 'Tap to look for a newer one.'); }
+versionWord();
+$('#checkVersion').addEventListener('click', async () => {
+  markTried('whichVersion');
+  if (updateReady) { versionWord('A newer one is ready.'); toast('A newer version is ready.', 'Reload', reloadForUpdate, 15000); return; }
+  if (!('serviceWorker' in navigator)) { versionWord('This is the version on the site.'); return; }
+  versionWord('Looking for a newer one...');
+  let r = null; try { r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) { r = null; }
+  if (!r) { versionWord('Could not look just now. Try again in a moment.'); return; }
+  await new Promise((res) => setTimeout(res, 1500));
+  if (updateReady || r.installing || r.waiting) { versionWord('A newer one is loading.'); toast('A newer version is loading. It opens next time you leave the app, or tap Reload.', 'Reload', () => { updateReady = true; reloadForUpdate(); }, 15000); }
+  else versionWord('This is the newest version.');
+});
 // Look for a new version whenever the app comes back to the screen and every 15 minutes while
 // it is open. A home-screen app on the iPad is often only resumed, never loaded again, so the
 // browser's own check (on loading the page) can leave it on an old version for days.
@@ -8068,6 +8095,7 @@ window.__ink = {
   onPhoto: () => onPhoto.state(), onPhotoLayer: () => { const im = onPhoto.layerPixels(); return im && { w: im.width, h: im.height, data: im.data }; },
   gpu: () => ({ ...renderer.info.memory, programs: renderer.info.programs?.length || 0 }),
   backupSame: async () => { const d = new Date(); return (await backupBlob(d).text()) === JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: d.toISOString(), state, images: usedImages() }); },
+  thumbs: () => thumbStats(), thumbsIdle: () => thumbsIdle(), inkCaps: () => Object.fromEntries(state.tattoos.filter((t) => decals[t.id] && decals[t.id].tex && decals[t.id].tex.image).map((t) => [t.id, Math.max(decals[t.id].tex.image.width, decals[t.id].tex.image.height)])),
   inkTex: () => { const held = Object.values(decals).filter((d) => d.tex && d.tex.image); return { count: held.length, mb: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576) }; }, // canvas plus GPU copy with its smaller sizes
   self: () => ({ mode: selfV.mode, yaw: selfV.yaw, pitch: selfV.pitch, fov: camera.fov, near: camera.near, cam: camera.position.toArray(), look: new V3(0, 0, -1).applyQuaternion(camera.quaternion).toArray(), eye: selfV.mode ? selfFrame().eye : null, flip: canvas.style.transform, text: $('#selfText').textContent, best: selfV.best, base: selfV.bestBase, hand: selfV.mode === 'mirror' ? selfHand() : null, share: (id) => { const t = state.tattoos.find((x) => x.id === id); return t ? selfShare(t) : null; }, washOn: !!(selfV.mesh && selfV.mesh.visible), phone: !!(selfV.phone && selfV.phone.visible) }), selfDrag: (dx, dy) => selfDrag(dx, dy), selfPinch: (r) => selfPinch(r), selfTap: (x, y) => selfTap(x, y), selfiePicture: () => selfiePicture(),
   shownIds: () => state.tattoos.filter((t) => decals[t.id] && decals[t.id].mesh.visible).map((t) => t.id), kinds: () => ({ ...kindOff }), layersDock: () => layersDock,

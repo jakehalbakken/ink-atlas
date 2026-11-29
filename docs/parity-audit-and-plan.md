@@ -1077,7 +1077,17 @@ Jake: "when I try to like pull a design that I want to wrap up like my armpit an
 - Kept as main lays it (after QA found t68's flat chest Sunburst drawn differently): `buildDecal` first runs the old unfolding (`stencilUnfold`) and keeps its result unless it left more than 0.2% of the picture bare after dropping a triangle, or stretched a tenth of its skin by more than a quarter; only then `stencilFlat` lays it again. The Sunburst and every other piece the old walk laid whole are byte for byte the same as main; the armpit numbers above are unchanged or within a few triangles (bare 117 in 39).
 - Not yet run: the browser checks that lay ink (t7, t7b, t115, t116, t124, t133, t134, t155) need the QA machine with Chrome. Not yet on the iPad.
 
-## A big project crashing and "Not saved: storage problem" (2026-11-27, built, not live)
+## Still crashing while editing a big project (2026-11-29, built, not live)
+
+Jake, after the 2026-11-27 fix went live: "The webpage is still crashing a ton ... when I'm trying to make an edit."
+
+- Cause: every Layers line showed its 48 px picture from the whole artwork, so WebKit decoded each picture at its full size (up to 1600 px, about 10 MB) to draw a thumbnail, close to 900 MB with 87 layers. The list is drawn again on every pick, rename, hide or blend, so the first tap of any edit decoded them all again. Layers and groups, versions, the reference board and the artwork library did the same.
+- Fix: `thumbs.js` makes a 160 px copy of each picture once, one at a time, kept as an object URL; every list uses it.
+- Also: a piece's ink picture on screen is 512, 768 or 1024 on its long side by its real size (`inkCap`, about 16 texels a mm), and a tall picture is capped on its long side instead of its width; files still use 1024.
+- Plan > Help > Which version this is says when the open copy was built and looks for a newer one, so an old copy can be ruled out.
+- Checked in t217. Not checked on the iPad yet.
+
+## A big project crashing and "Not saved: storage problem" (2026-11-27, live 2026-11-29)
 
 Jake, with 87 layers (10 on my skin, 77 planned, most hidden): the page still closes often and keeps saying "Not saved: storage problem".
 
