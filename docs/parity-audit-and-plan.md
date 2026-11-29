@@ -736,7 +736,7 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - Clean up made four working pictures each time it opened (three at full size, about 7 MB each for a 1600 px picture) and left them for the browser to tidy, and the last session's stayed held after it closed (about 30 MB). Every canvas a session makes is now noted weakly and emptied as it closes (`madeHere`, `emptyAll` in `cleanup.js`), along with the stage's own canvases; the check canvases made when an earlier session is reopened are emptied at once.
 - Every layer kept a dashed selection outline picture (384 px wide), about 25 MB in 60 layers, for a box that shows on one. The outline's picture is now made only for the selected tattoo and let go when another is picked, and it follows the tattoo's shape when that changes.
 - Small scratch canvases (reading a picture's ink, its ink box) are emptied as soon as they are read.
-- Check: t220 (fails on batch 40). New to try: editMemory.
+- Check: t222 (fails on batch 40). New to try: editMemory.
 
 ## 2026-11-29 QA batch 40 (live 2026-11-29 04:28 UTC)
 

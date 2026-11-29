@@ -34,7 +34,7 @@ export default async function (p) {
   assert.ok(o.shows.includes('m3'), 'and its outline shows');
   await p.evaluate(() => window.__ink.select('m9')); await wait(400);
   o = await outlines(); assert.deepEqual(o.held, ['m9'], 'picking another lets the first one go');
-  await p.screenshot({ path: 'shots/t220-outline.png' });
+  await p.screenshot({ path: 'shots/t222-outline.png' });
   // Clean up opened and closed again and again keeps nothing of its own
   const cv = await p.createCDPSession(); await cv.send('HeapProfiler.enable');
   const held = async () => { await cv.send('HeapProfiler.collectGarbage'); await wait(300); return p.evaluate(() => window.__cvHeld()); };
@@ -63,5 +63,5 @@ export default async function (p) {
   const t5 = await p.evaluate(() => { const t = window.__ink.state().tattoos.find((q) => q.id === 'm5'); return { img: t.img, shown: window.__ink.shownIds().includes('m5') }; });
   assert.notEqual(t5.img, imgBefore, 'Done gave the tattoo its cleaned picture');
   assert.ok(t5.shown, 'and it still shows on the body');
-  console.log('PASS t220 Clean up lets go of its pictures as it closes, and only the selected tattoo has an outline picture');
+  console.log('PASS t222 Clean up lets go of its pictures as it closes, and only the selected tattoo has an outline picture');
 }
