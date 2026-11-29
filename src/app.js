@@ -22,6 +22,7 @@ import { readDraft, clearDraft, draftFits } from './cleanup-draft.js';
 import { inkBounds } from './cleanup-select.js';
 import { applyArtworkRevision } from './cleanup-links.js';
 import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage, normalisePicture } from './procreate-edit.js';
+import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-paste.js';
 import { openShelf, openProjectShelf } from './shelf.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
@@ -3053,9 +3054,18 @@ $('#procreateFile').addEventListener('change', (e) => { const f = e.target.files
 $('#pcCancel').addEventListener('click', () => { writePending(null); renderProcreateBar(); });
 // a keyboard paste works too while a tattoo is out in Procreate
 document.addEventListener('paste', (e) => {
-  if (!procreatePending() || e.target.closest?.('input,textarea,[contenteditable]')) return;
-  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
-  if (f) { e.preventDefault(); bringBackFromProcreate(f).catch((err) => toast(err.message)); }
+  if (e.defaultPrevented || e.target.closest?.('input,textarea,[contenteditable]')) return;
+  if (procreatePending()) {
+    const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); bringBackFromProcreate(f).catch((err) => toast(err.message)); }
+    return;
+  }
+  // a keyboard paste on the body view: a copied picture comes in as a new tattoo (a full-screen
+  // workspace, the drawing bar and dialogs keep their own paste)
+  if (skinDraw || paint || modalUp() || ['#tryOn', '#wrapStudio', '#measurePad', '#inkLook'].some((q) => shown(document.querySelector(q)))) return;
+  const got = fromPasteData(e.clipboardData);
+  if (!got.blob && !got.url) return; // text on the clipboard: nothing to do here
+  e.preventDefault(); pasteArt(got, 'keys');
 });
 $('#bCleanup').addEventListener('click',()=>cleanupSelected(false).catch(e=>toast('Could not clean up artwork: '+e.message)));
 $('#bCleanupLinked').addEventListener('click',()=>cleanupSelected(true).catch(e=>toast('Could not clean up artwork: '+e.message)));
@@ -3882,6 +3892,7 @@ const SHOW = {
   straightArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=straightDown]', 'Tap Arms straight down, Arms straight out or Palms forward. The elbows go fully straight and your arm tattoos go with the skin. Standing puts you back.']; },
   drawNew: () => ['#drawNew', 'Tap Procreate, then Draw on a spot you paint.'],
   drawSkin: () => { layersDock.setOpen(true, true); return ['#drawSkin', 'Tap the brush, paint a spot of skin, then tap Draw here.']; },
+  paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In ChatGPT, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   paint3d: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dSend', 'Send the 3D body, paint it in Procreate, then bring back your drawing.']; },
@@ -5780,14 +5791,42 @@ $('#file').addEventListener('change', async (e) => {
   if (last) {
     // written straight away, not after the usual short wait: a new picture is the work most at risk
     selectedId = last.id; commit(); flushSave(); userFocus(last);
-    // one picture with several designs on it: offer to split it
-    if (files.length === 1) flashOf(last).then((f) => {
-      if (sel() !== last) return;
-      if (f) { toast(`This picture has ${f.boxes.length} separate designs.`, 'Split them', () => splitFlash(last.id)); return; }
-      // a photo, or art on tinted paper, shows its background on the skin: offer the cleanup straight away
-      const edge = backgroundOf(last); if (edge === 'paper' || edge === 'opaque') toast(edge === 'paper' ? 'This picture is on paper, which shows on the skin.' : 'This picture has a background, which shows on the skin.', 'Clean it up', () => { if (sel() === last) cleanupSelected(false).catch((e) => toast('Could not clean up artwork: ' + e.message)); });
-    });
+    if (files.length === 1) offerAfterAdd(last);
   } else commit();
+});
+// One new picture: a flash sheet with several designs is offered Split them; a photo, or art on
+// tinted paper, shows its background on the skin, so it is offered the cleanup straight away.
+function offerAfterAdd(last) {
+  return flashOf(last).then((f) => {
+    if (sel() !== last) return;
+    if (f) { toast(`This picture has ${f.boxes.length} separate designs.`, 'Split them', () => splitFlash(last.id)); return; }
+    const edge = backgroundOf(last); if (edge === 'paper' || edge === 'opaque') toast(edge === 'paper' ? 'This picture is on paper, which shows on the skin.' : 'This picture has a background, which shows on the skin.', 'Clean it up', () => { if (sel() === last) cleanupSelected(false).catch((e) => toast('Could not clean up artwork: ' + e.message)); });
+  });
+}
+/* ---------- paste a picture (2026-11-29, Jake: pictures made in ChatGPT, often a flash sheet) ----------
+   Copy it in ChatGPT (press and hold, Copy), then the Paste button at the top of Layers, or Command V
+   with a keyboard. It comes in as a planned tattoo where the view is looking, like Add tattoo, and a
+   sheet of several designs is offered Split them. */
+async function pasteArt(got, how = 'button') {
+  if (got && got.url && !got.blob) { const b = await fetchImage(got.url); got = b ? { blob: b } : { reason: 'link' }; }
+  const blob = got && got.blob;
+  if (!blob) { toast(pasteProblem(got && got.reason)); return null; }
+  if (blob.size > 40 * 1024 * 1024) { toast('That picture is too big to paste. Save it to Photos, then use Add tattoo.'); return null; }
+  let url;
+  try { url = (await normalisePicture(blob)).dataUrl; } catch (e) { toast(e.message || 'That picture could not be opened.'); return null; }
+  if (commentOnly) return addImage(url); // says why, adds nothing
+  snapshot();
+  const t = await addImage(url, 'Pasted picture', viewCenterSpot());
+  if (!t) { undoStack.pop(); refreshUndo(); return null; }
+  selectedId = t.id; commit(); flushSave(); userFocus(t); markTried('paste');
+  if (how === 'keys') toast('Pasted as a planned tattoo.');
+  offerAfterAdd(t);
+  return t;
+}
+$('#pasteArt').addEventListener('click', async () => {
+  if (procreatePending()) { $('#pcPaste')?.click(); return; } // a drawing on its way back from Procreate takes the paste, as before
+  const got = await fromClipboard(navigator.clipboard?.read ? () => navigator.clipboard.read() : null);
+  await pasteArt(got);
 });
 function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
 $('#bodyBtn').addEventListener('click', () => { const kept = measuredFor && measuredFor.key === shapeSig(state) + '|' + (state.heightCm || 175) && measuredFor.so === scanOffsets(state); showLook(false); toggle('#bodyPop'); if (kept && !$('#bodyPop').hidden) markTried('bodyQuick'); });
@@ -6427,7 +6466,7 @@ $('#openLayers').addEventListener('click',openLayersSheet);
 // The Layers panel at the right: folded to a slim rail or open the full height of the screen
 layersDock=createLayersDock({getState:()=>state,getImages:()=>images,selectedId:()=>selectedId,kinds:kindOff,
   pick:id=>{const t=state.tattoos.find(x=>x.id===id);if(!t)return;if(innerWidth>=700)markTried('layersRoom');if(t.id===selectedId){if(!viewLocked)focusTattoo(t);}else select(t.id,true);},
-  adds:[$('#add'),$('#drawSkin'),$('#drawNew')],badges:t=>tatBadges(t),sheetShown:()=>!$('#sheet').hidden,
+  adds:[$('#add'),$('#pasteArt'),$('#drawSkin'),$('#drawNew')],badges:t=>tatBadges(t),sheetShown:()=>!$('#sheet').hidden,
   change:fn=>{snapshot();fn(state);commit();},openSheet:openLayersSheet,onPaint:()=>openPaintPop(),openLook:id=>openInkLook(id),
   onStatus:()=>markTried('statusSwitch'),
   duplicate:id=>duplicateLayer(id),remove:ids=>removeLayers(ids),merge:ids=>mergeLayers(ids),

@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'paste', date: '2026-11-29', title: 'Paste a picture straight from ChatGPT', how: 'In ChatGPT, press and hold a picture you made and tap Copy. Come back to Ink Atlas and tap the clipboard at the top of Layers (or press Command V with a keyboard), then tap the small Paste the iPad shows. The picture comes in as a planned tattoo where you are looking, and a flash sheet of several designs offers Split them, so each idea is its own tattoo.', show: 'paste' },
   { id: 'readTime', date: '2026-12-01', title: 'Longer messages stay up long enough to read', how: 'A message with more to say, like the one after Ask for approval in Share, now stays on screen longer instead of going after five seconds. Short ones are unchanged.', show: 'approval' },
   { id: 'keysList', date: '2026-12-01', title: 'The ? key lists every shortcut', how: 'With a keyboard on the iPad, press ? (Shift and /). The list now includes / or Cmd+K to find any tool, says Shift makes turning and sizing bigger too, and stays up long enough to read.', show: 'keys' },
   { id: 'findMore', date: '2026-12-01', title: 'Find any tool understands more ways of asking', how: 'Tap the magnifier at the top right and type opacity, blur, new project, undo, or a word spelt a letter off like stencel. Each leads to its control, small words like how and to are left out, and buttons with a count beside them read plainly, like Hide planned.', show: 'findTool' },
