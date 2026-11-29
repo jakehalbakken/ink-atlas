@@ -735,7 +735,7 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - Audits at iPad mini upright, 11 inch and 13 inch on its side: every control has a name a screen reader can say, nothing you tap is under 44 points, and no words are cut off, in the main panels and the deeper tools (Blend and colour, Bend and warp, Tape measure, Pain map, Open skin, Try other spots, At the shop, Find my saves, Measure me, Plan, Clean up).
 - The one cut-off: Blend and colour and References shared their row evenly, so "Blend and colour" ran 19 px past its share into the button's edge. The row's buttons now take the width of their words (`flex:1 1 auto`), and the mode line under Blend and colour no longer widens it (`contain:inline-size`), it ends in … instead.
 - Contrast in the deeper tools, which keep their own styles and so missed batch 39's deeper purple: Blend and colour's Done took the ordinary text colour on purple (an id rule, `#inkLook button{color:inherit}`, beat the primary button's white), its picked mode letter and Clean up's Done were white on the lighter purple, Layers' swipe Duplicate too, and the comment pin's and Match a photo's filled buttons used `--accent`. All take `--accent-fill` now. The unpicked mode letters take the text colour (4.0 to 1 before). The light look's grey (`--muted`) is #545867, so a Layers count or a line's Planned reads at 5 to 1 and more.
-- Checks: t217 and t218 (both fail on batch 39). New to try: toolWords.
+- Checks: t219 and t218 (both fail on batch 39). New to try: toolWords.
 
 ## 2026-11-28 QA batch 39 (built, not live)
 

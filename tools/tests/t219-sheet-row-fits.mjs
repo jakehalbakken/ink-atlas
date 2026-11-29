@@ -58,5 +58,5 @@ export default async function (p) {
     const widths = await p.evaluate(() => ['bLook', 'bRefs'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
     console.log(`${w}x${h} ok, widths ${widths.join(' and ')}, invert ${inv}, mode "${mode}"`);
   }
-  console.log('PASS t217 Blend and colour and References keep their words inside their buttons, with and without a mode line, at four sizes');
+  console.log('PASS t219 Blend and colour and References keep their words inside their buttons, with and without a mode line, at four sizes');
 }
