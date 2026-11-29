@@ -28,6 +28,15 @@ export default async function (p) {
   });
   await wait(3000);
   const start = await measure('87 layers');
+  // a hidden layer keeps no opened picture: what shows, plus a spare or two, and nothing more
+  assert.ok(start.mem.decoded <= 20, `only showing layers keep an opened picture (${start.mem.decoded} of ${start.mem.images})`);
+  // showing a hidden layer opens its picture again and its ink comes back; hiding it lets go again
+  await p.evaluate(() => { window.__ink.state().tattoos.find((q) => q.id === 'soak50').hidden = false; window.__ink.commitTest(); });
+  await p.waitForFunction(() => !!(window.__ink.inkCaps() || {}).soak50, { timeout: 8000 });
+  await p.evaluate(() => { window.__ink.state().tattoos.find((q) => q.id === 'soak50').hidden = true; window.__ink.commitTest(); });
+  await wait(2800);
+  const back = await p.evaluate(() => window.__ink.mem().decoded);
+  assert.ok(back <= start.mem.decoded, `hiding it again lets the picture go (${back})`);
   // place a new picture the way the app's Add tattoo does
   const pic = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 1000; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1400, 1000); g.fillStyle = '#1a1a1a'; g.beginPath(); g.ellipse(700, 500, 500, 300, 0.4, 0, 6.28); g.fill(); const u = c.toDataURL('image/png'); c.width = c.height = 0; return u; });
   await p.evaluate(async (a) => { const b = await (await fetch(a)).blob(), dt = new DataTransfer(); dt.items.add(new File([b], 'new piece.png', { type: 'image/png' })); const f = document.querySelector('#file'); f.files = dt.files; f.dispatchEvent(new Event('change', { bubbles: true })); }, pic);
@@ -61,5 +70,5 @@ export default async function (p) {
   assert.ok(r3.gpu.textures - r1.gpu.textures <= 2, `graphics textures stay flat (${r1.gpu.textures} then ${r3.gpu.textures})`);
   assert.ok(r3.gpu.geometries - r1.gpu.geometries <= 4, `graphics shapes stay flat (${r1.gpu.geometries} then ${r3.gpu.geometries})`);
   assert.ok(r3.mem.imageMB - r1.mem.imageMB <= 1, 'no pictures are added by moving, sizing and turning');
-  console.log('PASS t220 placing and editing keeps memory flat', JSON.stringify({ start: start.heap, r1: r1.heap, r2: r2.heap, r3: r3.heap }));
+  console.log('PASS t220 placing and editing keeps memory flat, hidden layers hold no opened picture', JSON.stringify({ start: start.heap, r1: r1.heap, r2: r2.heap, r3: r3.heap }));
 }

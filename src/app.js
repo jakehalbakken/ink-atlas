@@ -532,6 +532,36 @@ function loadImg(keyName) {
   if (imgEls[keyName]) return Promise.resolve(imgEls[keyName]);
   return new Promise((res) => { const im = new Image(); im.onload = () => { imgEls[keyName] = im; res(im); }; im.onerror = () => res(null); im.src = images[keyName]; });
 }
+// A hidden layer keeps no opened picture (2026-11-29, Jake: "randomly refreshing while I'm trying to
+// place a tattoo"): 87 layers held every picture open at full size, about 7 MB each and 640 MB in all,
+// with only 17 showing, and an iPad closes a page that holds that much. What is showing, the tattoo
+// that is picked, a version being looked at and the paint keep theirs; the rest is let go a couple of
+// seconds after it is hidden and opened again (from the saved picture, nothing lost) when it shows.
+const decodeWait = new Set(), decodeFailed = new Set(); let releaseTimer = 0, decodeFreed = 0, decodeGot = false;
+function decodedWanted() {
+  const want = new Set();
+  for (const t of state.tattoos) if (!t.hidden || t.id === selectedId) want.add(t.img);
+  if (peek && peek.v) want.add(peek.v.img);
+  if (state.paint && state.paint.img) want.add(state.paint.img);
+  return want;
+}
+function keepDecodedRight() {
+  const want = decodedWanted();
+  for (const k of want) {
+    if (imgEls[k] || decodeWait.has(k) || decodeFailed.has(k) || typeof images[k] !== 'string') continue;
+    decodeWait.add(k);
+    loadImg(k).then((im) => {
+      decodeWait.delete(k); if (im) decodeGot = true; else decodeFailed.add(k); // one that will not open is not tried again and again
+      if (!decodeWait.size && decodeGot) { decodeGot = false; syncDecals(); renderUI(); }
+    });
+  }
+  clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000);
+}
+function releaseDecoded(now) {
+  if (!now && (merging || exporting || skinDraw)) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
+  const want = decodedWanted(), tattooKeys = new Set(state.tattoos.map((t) => t.img));
+  for (const k of Object.keys(imgEls)) if (tattooKeys.has(k) && !want.has(k) && typeof images[k] === 'string') { delete imgEls[k]; decodeFreed++; }
+}
 /* ---------- warped artwork (src/ink-warp.js) ---------- */
 // A warped tattoo's picture is its artwork bent into the warp's shape, drawn upright (as it looks
 // before mirroring) over the box the shape fills. The decal lays that box on the skin, so everything
@@ -939,6 +969,7 @@ function syncDecals() {
   syncPaint();
   needsRender = true;
   warmInkSoon();
+  keepDecodedRight();
 }
 // The first pick in a big project used to work out every tattoo's ink points at once (for the gap to
 // the nearest one), about a third of a second with 60 tattoos (2026-11-24). Once the ink stops
@@ -1172,15 +1203,24 @@ async function openProject(rawState, imgs) {
   imgs = imgs && typeof imgs === 'object' ? imgs : {};
   const c = cleanState(rawState, (k) => typeof imgs[k] === 'string' && imgs[k].startsWith('data:image'));
   for (const k of imageKeysFor(c.state)) if (!images[k] && typeof imgs[k]==='string' && imgs[k].startsWith('data:image/')) images[k] = imgs[k];
-  await Promise.all(c.state.tattoos.map((t) => loadImg(t.img)));
+  // opened a few at a time, and a picture only hidden layers use is checked and let go straight away,
+  // so a big project never holds every picture open at once (2026-11-29: 87 layers, about 640 MB)
+  const shownKeys = new Set(c.state.tattoos.filter((t) => !t.hidden).map((t) => t.img)), opened = new Set(), aspects = {};
+  const openOne = async (k) => {
+    if (opened.has(k)) return; opened.add(k);
+    const had = !!imgEls[k], im = await loadImg(k);
+    if (im) { aspects[k] = im.naturalWidth / im.naturalHeight || 1; if (!had && !shownKeys.has(k)) delete imgEls[k]; }
+  };
+  const keys = [...new Set(c.state.tattoos.map((t) => t.img))];
+  for (let i = 0; i < keys.length; i += 4) await Promise.all(keys.slice(i, i + 4).map(openOne));
   // a picture that is there but did not open at the first go (an iPad short of memory while it opens
   // many at once) gets one more try on its own before its piece is left out
-  for (const t of c.state.tattoos) if (!imgEls[t.img] && typeof images[t.img] === 'string') await loadImg(t.img);
-  const usable = c.state.tattoos.filter((t) => imgEls[t.img]);
+  for (const k of keys) if (!aspects[k] && typeof images[k] === 'string') { opened.delete(k); await openOne(k); }
+  const usable = c.state.tattoos.filter((t) => aspects[t.img]);
   const dropped = c.dropped + c.state.tattoos.length - usable.length;
   if (!usable.length && rawState.tattoos.length) throw new Error('No usable artwork'); // never swap a real project for an empty one
   c.state.tattoos = usable;
-  for (const t of usable) if (!t.aspect) t.aspect = imgEls[t.img].naturalWidth / imgEls[t.img].naturalHeight || 1;
+  for (const t of usable) if (!t.aspect) t.aspect = aspects[t.img];
   state = c.state; selectedId = null; skinMat.color.set(skinColor()); adoptState();
   for (const id of c.replace) { const t = state.tattoos.find((x) => x.id === id); if (t) { const h = nextSlot(); t.pos = h.pos; t.normal = h.normal; } }
   return { dropped, replaced: c.replace.length };
@@ -8136,6 +8176,7 @@ window.__ink = {
   putImage: (dataUrl) => { const k = uid(); images[k] = dataUrl; return k; }, loadImage: (k) => loadImg(k).then(Boolean),
   thumbs: () => thumbStats(), thumbsIdle: () => thumbsIdle(), inkCaps: () => Object.fromEntries(state.tattoos.filter((t) => decals[t.id] && decals[t.id].tex && decals[t.id].tex.image).map((t) => [t.id, Math.max(decals[t.id].tex.image.width, decals[t.id].tex.image.height)])),
   // what the page holds, for the memory checks (2026-11-29): pictures as text, decoded pictures, ink pictures, undo
+releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   mem: () => { const strs = Object.values(images).filter((v) => typeof v === 'string'), els = Object.values(imgEls).filter(Boolean), held = Object.values(decals).filter((d) => d.tex && d.tex.image);
     return { images: strs.length, imageMB: Math.round(strs.reduce((a, v) => a + v.length, 0) / 1048576), decoded: els.length, decodedMB: Math.round(els.reduce((a, im) => a + (im.naturalWidth || 0) * (im.naturalHeight || 0) * 4, 0) / 1048576), inkTex: held.length, inkMB: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576), undo: undoStack.length, undoMB: +(undoStack.reduce((a, j) => a + j.length, 0) / 1048576).toFixed(1), warpSrc: warpSrcCache.size, warpArt: warpArtCache.size, artInk: artInkByKey.size, decals: Object.keys(decals).length }; },
   inkTex: () => { const held = Object.values(decals).filter((d) => d.tex && d.tex.image); return { count: held.length, mb: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576) }; }, // canvas plus GPU copy with its smaller sizes
