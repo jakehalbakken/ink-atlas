@@ -730,7 +730,15 @@ Jake: "I try to extend it and it makes it smaller... everything's upside down or
 - The Preview menu takes a finger scroll (`data-scroll` on `#lookMenu`). Check: t123.
 - Full suite: 236 pass. t38 (painted 3D model) times out here and on the live build alike in headless swiftshader; t27 fails on the live build too. Not checked on an iPad yet.
 
-## 2026-11-29 QA batch 40 (built, not live)
+## 2026-11-29 QA batch 41 (built, not live)
+
+- Memory over many edits on a 60-layer project (pick, move with keys, undo, redo, duplicate and delete, Blend and colour, Bend and warp, Clean up, hide), measured headless with every canvas tracked. The page's own memory stays flat (11 to 14 MB) and the ink pictures stay as crash fix 3 left them. Two things held pictures the iPad counts against its limit until it next tidies up:
+- Clean up made four working pictures each time it opened (three at full size, about 7 MB each for a 1600 px picture) and left them for the browser to tidy, and the last session's stayed held after it closed (about 30 MB). Every canvas a session makes is now noted weakly and emptied as it closes (`madeHere`, `emptyAll` in `cleanup.js`), along with the stage's own canvases; the check canvases made when an earlier session is reopened are emptied at once.
+- Every layer kept a dashed selection outline picture (384 px wide), about 25 MB in 60 layers, for a box that shows on one. The outline's picture is now made only for the selected tattoo and let go when another is picked, and it follows the tattoo's shape when that changes.
+- Small scratch canvases (reading a picture's ink, its ink box) are emptied as soon as they are read.
+- Check: t220 (fails on batch 40). New to try: editMemory.
+
+## 2026-11-29 QA batch 40 (live 2026-11-29 04:28 UTC)
 
 - Audits at iPad mini upright, 11 inch and 13 inch on its side: every control has a name a screen reader can say, nothing you tap is under 44 points, and no words are cut off, in the main panels and the deeper tools (Blend and colour, Bend and warp, Tape measure, Pain map, Open skin, Try other spots, At the shop, Find my saves, Measure me, Plan, Clean up).
 - The one cut-off: Blend and colour and References shared their row evenly, so "Blend and colour" ran 19 px past its share into the button's edge. The row's buttons now take the width of their words (`flex:1 1 auto`), and the mode line under Blend and colour no longer widens it (`contain:inline-size`), it ends in … instead.

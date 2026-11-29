@@ -68,7 +68,12 @@ export function validateCleanupSession(value){
 }
 async function fingerprint(text){const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');}
 const picture = src => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error('Could not open this picture')); image.src = src; });
-const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Every canvas a Clean up session makes is noted (weakly, so a finished stroke's scratch canvas can still
+// go early) and emptied when the session ends. Until then the iPad counted them all, three full-size
+// pictures each time Clean up opened, and the last session's stayed held after it closed (2026-11-29).
+let madeHere = null;
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; if (madeHere) madeHere.push(new WeakRef(c)); return c; };
+const emptyAll = (refs, keep) => { for (const r of refs) { const c = r.deref(); if (c && !keep.has(c)) c.width = c.height = 0; } refs.length = 0; };
 // Counts every change to a canvas (anything drawn on it, or its size set, which clears it), so an undo
 // step can tell whether the picture it would copy is the same as the one the step before already holds.
 const changes = new WeakMap();
@@ -277,7 +282,8 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
   if (session) {
     const c = session.crop; if (current.naturalWidth !== c.w || current.naturalHeight !== c.h) throw new Error('Cleanup crop does not match the edited image dimensions');
     const a = canvasOf(c.w, c.h), b = canvasOf(c.w, c.h), ac = a.getContext('2d'), bc = b.getContext('2d'); ac.drawImage(fullImage, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h); bc.drawImage(current, 0, 0); const x = ac.getImageData(0, 0, c.w, c.h).data, y = bc.getImageData(0, 0, c.w, c.h).data;
-    if (x.some((v, i) => v !== y[i])) throw new Error('Cleanup working pixels do not match the edited image');
+    const same = !x.some((v, i) => v !== y[i]); a.width = a.height = b.width = b.height = 0;
+    if (!same) throw new Error('Cleanup working pixels do not match the edited image');
   }
   // A Clean up that the iPad closed part way (options.draft, from src/cleanup-draft.js) comes back only
   // onto the same original and the same picture it was opened on, so nothing else is ever overwritten.
@@ -288,6 +294,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
   const linkedCount = Math.max(0, Math.floor(+options.linkedCount || 0));
 
   return new Promise(resolve => {
+    const made = madeHere = [];
     const previousFocus = document.activeElement;
     const host = document.createElement('div'); host.id = 'ink-cleanup'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-labelledby', 'ic-title');
     const keyOf = m => Object.keys(TOOL_KEYS).find(k => TOOL_KEYS[k] === m)?.toUpperCase();
@@ -906,7 +913,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const onHide = () => { if (document.hidden) saveDraft(); };
     if (options.keep) { draftTimer = setInterval(draftTick, 1500); document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', onHide); }
     const stopDrafting = (thrownAway) => { clearInterval(draftTimer); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onHide); if (thrownAway && ownDraft) clearDraft(); };
-    const finish = result => { if (settled) return; settled = true; stopDrafting(result == null); if (livePending) cancelAnimationFrame(livePending); document.removeEventListener('keydown', keyOutside, true); document.removeEventListener('paste', onPaste, true); window.removeEventListener('blur', cancelStroke); observer.disconnect(); host.remove(); previousFocus?.focus?.(); resolve(result); };
+    const finish = result => { if (settled) return; settled = true; stopDrafting(result == null); if (livePending) cancelAnimationFrame(livePending); document.removeEventListener('keydown', keyOutside, true); document.removeEventListener('paste', onPaste, true); window.removeEventListener('blur', cancelStroke); observer.disconnect(); host.remove(); previousFocus?.focus?.(); resolve(result); emptyAll(made, new Set()); for (const c of host.querySelectorAll('canvas')) c.width = c.height = 0; if (madeHere === made) madeHere = null; };
     const askCancel = () => { if (!dirty()) return finish(null); confirmBox.hidden = false; button('keep').focus(); };
 
     // Pointers: one finger or the Pencil uses the tool, two fingers pinch and pan in every tool.

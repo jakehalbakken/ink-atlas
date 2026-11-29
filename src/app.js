@@ -812,6 +812,7 @@ function readArtInk(d, src, W) {
   const H = Math.max(8, Math.round(W * src.height / src.width));
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, W, H);
   const px = g.getImageData(0, 0, W, H).data, flipped = d.tex.flipY;
+  c.width = c.height = 0;
   return (u, v) => { const x = Math.min(W - 1, Math.max(0, Math.floor(u * W))), y = Math.min(H - 1, Math.max(0, Math.floor((flipped ? 1 - v : v) * H))), o = (y * W + x) * 4; return 255 - Math.min(px[o], px[o + 1], px[o + 2]) > 70; };
 }
 // Where a tattoo actually has ink, as points on the body: each decal triangle is sampled on a
@@ -945,7 +946,7 @@ function syncDecals() {
     let d = decals[t.id];
     if (!d) {
       const mat = new THREE.MeshBasicMaterial({ blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
-      const omat = new THREE.MeshBasicMaterial({ map: outlineTexture(t.aspect), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, toneMapped: false });
+      const omat = new THREE.MeshBasicMaterial({ map: null, visible: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, toneMapped: false });
       d = decals[t.id] = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), mat), outline: new THREE.Mesh(new THREE.BufferGeometry(), omat), tex: null, texKey: '', geoKey: '' };
       decalGroup.add(d.mesh, d.outline);
     }
@@ -965,6 +966,12 @@ function syncDecals() {
     } else if (d.geoKey !== gk) { geoBuilds++; d.mesh.geometry.dispose(); const g = decalGeometry(t); d.mesh.geometry = g; d.outline.geometry = g; d.geoKey = gk; d.sk = sk; }
     d.mesh.renderOrder = 10 + i; d.outline.renderOrder = 500;
     d.mesh.visible = !!d.tex && ((!t.hidden && viewShows(t)) || (!!skinDraw && skinDraw.id === t.id)); d.outline.visible = t.id === selectedId && d.mesh.visible && !exporting && !(warpPanel && warpPanel.isOpen()); // the warp grid is the outline then
+    // The dashed outline's picture is made only for the selected tattoo and let go when it is not: one
+    // for every layer held about 25 MB in a 60-layer project for a box that shows on one (2026-11-29).
+    { const om = d.outline.material, want = t.id === selectedId, asp = Math.round((t.aspect || 1) * 1000);
+      if (want && (!om.map || d.oAspect !== asp)) { freeTexture(om.map); om.map = outlineTexture(t.aspect || 1); d.oAspect = asp; om.needsUpdate = true; }
+      else if (!want && om.map) { freeTexture(om.map); om.map = null; om.needsUpdate = true; }
+      om.visible = !!om.map; }
   });
   syncPaint();
   needsRender = true;
@@ -2426,6 +2433,7 @@ function inkShareOf(t) {
   const k = Math.min(1, 320 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
   let b = null; try { b = inkBounds(g.getImageData(0, 0, w, h).data, w, h); } catch { /* unreadable */ }
+  c.width = c.height = 0; // let the iPad have the memory back now, not when it next tidies up
   // a box within a pixel of the edge on the small copy counts as the edge
   const share = b ? { x: b.x / w, y: b.y / h, w: Math.min(1, (b.w + 1) / w), h: Math.min(1, (b.h + 1) / h) } : null;
   inkBoxCache.set(t.img, share); return share;
@@ -8179,6 +8187,7 @@ window.__ink = {
 releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   mem: () => { const strs = Object.values(images).filter((v) => typeof v === 'string'), els = Object.values(imgEls).filter(Boolean), held = Object.values(decals).filter((d) => d.tex && d.tex.image);
     return { images: strs.length, imageMB: Math.round(strs.reduce((a, v) => a + v.length, 0) / 1048576), decoded: els.length, decodedMB: Math.round(els.reduce((a, im) => a + (im.naturalWidth || 0) * (im.naturalHeight || 0) * 4, 0) / 1048576), inkTex: held.length, inkMB: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576), undo: undoStack.length, undoMB: +(undoStack.reduce((a, j) => a + j.length, 0) / 1048576).toFixed(1), warpSrc: warpSrcCache.size, warpArt: warpArtCache.size, artInk: artInkByKey.size, decals: Object.keys(decals).length }; },
+  outlines: () => ({ held: Object.entries(decals).filter(([, d]) => d.outline.material.map).map(([id]) => id), shows: Object.entries(decals).filter(([, d]) => d.outline.visible && d.outline.material.visible).map(([id]) => id) }),
   inkTex: () => { const held = Object.values(decals).filter((d) => d.tex && d.tex.image); return { count: held.length, mb: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576) }; }, // canvas plus GPU copy with its smaller sizes
   self: () => ({ mode: selfV.mode, yaw: selfV.yaw, pitch: selfV.pitch, fov: camera.fov, near: camera.near, cam: camera.position.toArray(), look: new V3(0, 0, -1).applyQuaternion(camera.quaternion).toArray(), eye: selfV.mode ? selfFrame().eye : null, flip: canvas.style.transform, text: $('#selfText').textContent, best: selfV.best, base: selfV.bestBase, hand: selfV.mode === 'mirror' ? selfHand() : null, share: (id) => { const t = state.tattoos.find((x) => x.id === id); return t ? selfShare(t) : null; }, washOn: !!(selfV.mesh && selfV.mesh.visible), phone: !!(selfV.phone && selfV.phone.visible) }), selfDrag: (dx, dy) => selfDrag(dx, dy), selfPinch: (r) => selfPinch(r), selfTap: (x, y) => selfTap(x, y), selfiePicture: () => selfiePicture(),
   shownIds: () => state.tattoos.filter((t) => decals[t.id] && decals[t.id].mesh.visible).map((t) => t.id), kinds: () => ({ ...kindOff }), layersDock: () => layersDock,
