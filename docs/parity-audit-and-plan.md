@@ -1126,3 +1126,11 @@ Jake on 2026-11-27: "Yes all also send me link", to the eight ranked in the Nov 
 - Known failing before this round and still failing: t134's ribs drag ("side of ribs, Left view: still on the ink after a drag of -30,0"), the same on the live commit 519cf96.
 - Not yet on the iPad.
 
+## Getting pictures in and planning a whole sleeve (2026-11-29, built, not live)
+
+Jake: pictures made in ChatGPT, often a flash sheet, then into Ink Atlas, cropped, then into Procreate with another piece, for a sleeve of several pieces: "hard to keep it all connected". He said "Build both".
+
+1. Paste a picture: built. The clipboard button at the top of Layers and Command V bring a copied picture in as a planned tattoo, Split them offered for a sheet. `clip-paste-unit.mjs` passes; t225 written for the screen run.
+2. Plan a whole sleeve: built. One arm or leg goes to Procreate as one flat PSD at real size, every tattoo on it its own layer in place; painted layers come back as new artwork on the same skin and new drawings as new tattoos, one undo step. `sleeve-canvas-unit.mjs` passes; t226 written for the screen run.
+- Not run in a browser here (no Chrome on this machine), not checked on a real Procreate file, not on the iPad.
+

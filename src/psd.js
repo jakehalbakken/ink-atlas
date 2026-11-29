@@ -158,11 +158,12 @@ export function readPsd(buf, opts = {}) {
   for (const L of layers) {
     const w = L.right - L.left, h = L.bottom - L.top; L.pixels = {};
     const skipL = opts.want && !opts.want(L);
-    for (const c of L.ch) { if (skipL) { p += c.len; continue; } const end = p + c.len, comp = u16(); if (comp === 1 && w && h) { const rows = []; for (let y = 0; y < h; y++) rows.push(u16()); L.pixels[c.id] = unpack(h, w, rows); } p = end; }
+    for (const c of L.ch) { if (skipL) { p += c.len; continue; } const end = p + c.len, comp = u16(); if (comp === 1 && w && h) { const rows = []; for (let y = 0; y < h; y++) rows.push(u16()); L.pixels[c.id] = unpack(h, w, rows); } else if (comp === 0 && w && h) L.pixels[c.id] = u.slice(p, p + w * h); p = end; }
   }
   p = lmEnd;
   if (opts.merged === false) return { width, height, depth, mode, channels, layers, merged: [], infoEnd, ppi };
   const comp = u16(), merged = [];
   if (comp === 1) { const rows = []; for (let k = 0; k < channels * height; k++) rows.push(u16()); for (let c = 0; c < channels; c++) merged.push(unpack(height, width, rows.slice(c * height, (c + 1) * height))); }
+  else if (comp === 0) for (let c = 0; c < channels; c++) { merged.push(u.slice(p, p + width * height)); p += width * height; } // raw, the way some apps write it
   return { width, height, depth, mode, channels, layers, merged, infoEnd, ppi };
 }
