@@ -83,7 +83,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock.open .ld-badge,#layersDock.open .ld-cap{display:none}
 #layersDock .ld-head{display:flex;align-items:center;gap:4px}
 #layersDock.open .ld-head{padding:8px 8px 6px 16px;min-height:60px}
-#layersDock .ld-title{flex:1;min-width:0}#layersDock .ld-title h2{margin:0;font:700 17px/1.2 var(--body);letter-spacing:-.01em}#layersDock .ld-title small{display:block;color:var(--muted);font-size:13px;margin-top:1px}
+#layersDock .ld-title{flex:1;min-width:0}#layersDock .ld-title h2{margin:0;font:700 17px/1.2 var(--body);letter-spacing:-.01em}#layersDock .ld-title small{display:block;color:var(--muted);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #layersDock .ld-kinds{display:flex;gap:6px}
 #layersDock.open .ld-kinds{padding:0 12px 10px;border-bottom:1px solid var(--line)}
 #layersDock .ld-kind{flex:1;min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;border:1px solid var(--line);border-radius:var(--r-md,14px);background:var(--fill);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -291,7 +291,7 @@ export function createLayersDock(o) {
       state.tattoos.map((t) => [t.id, t.name, t.hidden, t.status, t.locked, t.group, t.img, !!images[t.img], t.blend || '', t.adjust || null, o.badges?.(t) || null])]);
     if (key === lastKey) return; lastKey = key;
     const all = state.tattoos, planned = all.filter((t) => kindOf(t) === 'planned').length, existing = all.length - planned;
-    $('#ldCount').textContent = all.length ? `${all.length} on the body` + (k.planned || k.existing ? ', some hidden' : '') : 'Nothing placed yet';
+    $('#ldCount').textContent = all.length ? `${all.length} on the body` + (k.planned || k.existing ? ', some hidden' : '') : 'Nothing placed yet'; $('#ldCount').title = $('#ldCount').textContent;
     const tg = $('#ldToggle'); tg.innerHTML = open ? FOLD : STACK + (all.length ? `<span class="ld-badge">${all.length}</span>` : '');
     tg.setAttribute('aria-label', open ? 'Fold the layers away' : `Show layers, ${all.length} ${all.length === 1 ? 'tattoo' : 'tattoos'}`); tg.setAttribute('aria-expanded', String(open)); tg.title = open ? 'Fold away' : 'Layers';
     for (const [b, kind, n, word] of [[$('#ldPlanned'), 'planned', planned, 'planned'], [$('#ldExisting'), 'existing', existing, 'on my skin']]) {

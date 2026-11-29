@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'paste', date: '2026-11-29', title: 'Paste a picture straight from ChatGPT', how: 'In ChatGPT, press and hold a picture you made and tap Copy. Come back to Ink Atlas and tap the clipboard at the top of Layers (or press Command V with a keyboard), then tap the small Paste the iPad shows. The picture comes in as a planned tattoo where you are looking, and a flash sheet of several designs offers Split them, so each idea is its own tattoo.', show: 'paste' },
   { id: 'hairWorking', date: '2026-12-02', title: 'Hair says when it is growing', how: 'In Body, tap Long or Medium hair, or a Full beard. The button now shows it is working while the hair grows, instead of the screen looking stuck, and going back and forth between Medium and Long is instant after the first time.', show: 'hairLong' },
   { id: 'cardWorking', date: '2026-12-02', title: 'Share pictures say they are being made', how: 'In Share, tap a picture like How it ages or As you move. The card now says Making the picture while it works, instead of looking stuck, and a second tap no longer makes a second copy.', show: 'agingSheet' },
   { id: 'readTime', date: '2026-12-01', title: 'Longer messages stay up long enough to read', how: 'A message with more to say, like the one after Ask for approval in Share, now stays on screen longer instead of going after five seconds. Short ones are unchanged.', show: 'approval' },
