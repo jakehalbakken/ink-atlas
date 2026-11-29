@@ -8545,7 +8545,7 @@ $('#openWrap').addEventListener('click', () => { toggle('#planMenu', false); wra
 
 window.__ink = {
   toastTime: (msg, action, ms) => toastTime(msg, action, ms),
-  psd: () => import('./psd.js'), sleeve: () => window.__lastSleeve || null, sleeveBack: () => window.__lastSleeveBack || null,
+  psd: () => import('./psd.js'), sleeveCanvas: () => window.__lastSleeve || null, sleeveBack: () => window.__lastSleeveBack || null,
   bvh: (on) => { noBvh = !on; }, follow: (on) => { noFollow = !on; },
   rayBody: (o, d) => { ray.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); const h = ray.intersectObject(body, false); return h.map((x) => [x.faceIndex, +x.distance.toFixed(6)]); },
   redraw: () => { needsRender = true; },
