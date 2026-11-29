@@ -14,11 +14,17 @@ export default async function(p){
  await wait(1200);
  assert.equal(await p.evaluate(()=>window.__marker),2,'touched app is not reloaded under the user');
  assert.ok(await p.$eval('#toast',t=>!t.hidden&&/new version/i.test(t.textContent)&&!!t.querySelector('button')),'Reload offer shown');
- // 3. Leaving the screen applies it, after the save is on disk.
- await p.evaluate(()=>{const s=window.__ink.state();s.tattoos[0].name='Edited a moment before leaving';window.__ink.commitTest();});
- await Promise.all([p.waitForNavigation({waitUntil:'load',timeout:15000}),p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));})]);
+ // 3. A short trip off the screen (the Dock, Control Centre, a notification) never reloads it.
+ const hide=(on)=>p.evaluate((on)=>{if(on)Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});else delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));},on);
+ await hide(true);await wait(600);await hide(false);await wait(1200);
+ assert.equal(await p.evaluate(()=>window.__marker),2,'a moment off the screen does not reload the page');
+ // 4. Back after a long time away, it is put in place, after the save is on disk.
+ await p.evaluate(()=>{const s=window.__ink.state();s.tattoos[0].name='Edited a moment before leaving';window.__ink.commitTest();window.__ink.awayForUpdate(300);});
+ await hide(true);await wait(700);
+ assert.equal(await p.evaluate(()=>window.__marker),2,'it does not reload while it is away');
+ await Promise.all([p.waitForNavigation({waitUntil:'load',timeout:15000}),hide(false)]);
  await p.waitForFunction(()=>window.__ink?.ready(),{timeout:15000});
- assert.equal(await p.evaluate(()=>window.__marker),undefined,'hidden app reloads for the update');
+ assert.equal(await p.evaluate(()=>window.__marker),undefined,'back after a long time away, the update is put in place');
  assert.equal(await p.evaluate(()=>window.__ink.state().tattoos[0].name),'Edited a moment before leaving','pending edit was saved before the reload');
- console.log('PASS t34 update reload: immediate when untouched, offered after touch, applied on leaving the screen with the save flushed first');
+ console.log('PASS t34 update reload: immediate when untouched, offered after touch, never on a moment off the screen, applied on coming back after a long time away with the save flushed first');
 }

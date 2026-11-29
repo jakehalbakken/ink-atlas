@@ -6158,13 +6158,38 @@ function busyEditing() {
   if ([...document.querySelectorAll('[aria-modal=true]')].some(shown)) return true;
   return ['#tryOn', '#wrapStudio', '#measurePad', '#inkLook'].some((s) => shown(document.querySelector(s)));
 }
-let updateWait = 0;
 async function reloadForUpdate() {
-  if (busyEditing()) { clearTimeout(updateWait); updateWait = setTimeout(() => { if (document.hidden) reloadForUpdate(); }, 60000); return; } // try again next time the app leaves the screen
+  if (busyEditing()) return; // asked again when he taps Reload or comes back after a long time away
   for (let i = 0; i < 100 && (saving || dirty); i++) { if (!saving) await flushSave(); else await new Promise((r) => setTimeout(r, 50)); }
   if (dirty || saving) return; // the save is failing: keep the page (and the work) rather than reload
   if (busyEditing()) return;
+  noteHere('update');
   location.reload();
+}
+// Where he was in this tab (sessionStorage, never the project): the tattoo picked and the view. A page
+// the iPad closed for memory opens again on the same tattoo and view, and says what happened, instead of
+// looking like it refreshed at random and threw him back to the full body (2026-11-29). The save itself
+// is already written about once a second while a finger moves a tattoo (saveAsYouGo).
+const HERE_KEY = 'ia-here', CRASH_KEY = 'ia-crashes';
+let leavingFor = '';
+function noteHere(why) {
+  if (why) leavingFor = why;
+  try { sessionStorage.setItem(HERE_KEY, JSON.stringify({ at: Date.now(), sel: selectedId || null, cam: [cur.theta, cur.phi, cur.roll || 0, cur.r, cur.tx, cur.ty, cur.tz], why: leavingFor })); } catch { /* private mode: nothing to pick up */ }
+}
+addEventListener('pagehide', () => noteHere(leavingFor || 'closed'));
+addEventListener('pageshow', () => { leavingFor = ''; });
+setInterval(() => { if (booted && !document.hidden && !leavingFor) noteHere(''); }, 2000);
+function pickUpWhereYouWere() {
+  let h = null; try { h = JSON.parse(sessionStorage.getItem(HERE_KEY) || 'null'); } catch { h = null; }
+  leavingFor = '';
+  if (!h || !Number.isFinite(h.at) || Date.now() - h.at > 6 * 3600 * 1000 || (h.why && h.why !== 'update')) return; // a reload he made himself opens as it always has
+  const t = h.sel ? state.tattoos.find((q) => q.id === h.sel) : null;
+  if (!viewLocked && Array.isArray(h.cam) && h.cam.length === 7 && h.cam.every(Number.isFinite)) { const [theta, phi, roll, r, tx, ty, tz] = h.cam; Object.assign(goal, { theta, phi, roll, r, tx, ty, tz }); Object.assign(cur, goal); needsRender = true; }
+  if (t) select(t.id, false);
+  if (h.why === 'update') { toast('Ink Atlas is on the newest version now. Everything is as you left it.'); return; }
+  // closed without saying goodbye: the iPad ran it out of memory (or the browser itself was closed)
+  try { const list = JSON.parse(localStorage.getItem(CRASH_KEY) || '[]'); list.push({ at: h.at, build: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '', layers: state.tattoos.length, showing: state.tattoos.filter((q) => !q.hidden).length }); localStorage.setItem(CRASH_KEY, JSON.stringify(list.slice(-20))); } catch { /* only a note */ }
+  toast('The iPad closed the page, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
 }
 let updateToastShown = false;
 function offerUpdate() {
@@ -6173,12 +6198,24 @@ function offerUpdate() {
   updateToastShown = true;
   toast('A new version of Ink Atlas is ready.', 'Reload', reloadForUpdate, 15000); // long enough to read and reach; leaving the screen applies it anyway
 }
+// Once he has started working, a new version never reloads the page by itself while he is in it, nor
+// the moment it leaves the screen: on an iPad a swipe to the Dock, Control Centre, a notification or
+// a Slide Over app hides the page for a second, and reloading then looked like the page refreshing at
+// random (2026-11-29, Jake: "still just randomly refreshing while I'm trying to place a tattoo").
+// It is put in place only after the app has been away for a quarter of an hour, when he comes back,
+// before he touches anything; or at once on his tap of Reload; or in the first seconds after opening.
+let awayForUpdate = 15 * 60 * 1000;
+let hiddenAt = 0;
 function onUpdateReady() {
   if (updateReady) return; updateReady = true;
-  if (document.hidden || (!touchedSinceBoot && !gest)) { reloadForUpdate(); return; }
+  if (!touchedSinceBoot && !gest && performance.now() < 20000 && !document.hidden) { reloadForUpdate(); return; }
   offerUpdate();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && updateReady) reloadForUpdate(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+  if (updateReady && away >= awayForUpdate && !busyEditing()) reloadForUpdate();
+});
 // Behind Procreate or Photos the iPad closes the apps that hold the most memory first, so give
 // back what is only kept to be quick and is made again when needed.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; warpSrcCache.clear(); inkPixels = new WeakMap(); });
@@ -7982,6 +8019,7 @@ function tick(now) {
   $('#coach').hidden = seen;
   $('#coachOk').addEventListener('click', () => { $('#coach').hidden = true; try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ } });
   booted = true;
+  try { pickUpWhereYouWere(); } catch (e) { /* never holds the app back */ }
   requestAnimationFrame(tick);
   startAccount();
   offerKeptCleanup();
@@ -8163,7 +8201,7 @@ window.__ink = {
   clothes: () => ({ ...clothes.choice, report: clothesReport(), meshes: clothes.meshes().map((m) => ({ visible: m.visible, tris: m.geometry.index ? m.geometry.index.count / 3 : 0 })) }), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version); const [top, bottom, hair] = clothes.meshes().map((m) => { const g = m.geometry; if (!g.index) return null; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom, hair }; },
   pose: () => ({ active: poseView.active, key: poseView.key, settled: poseView.settled(), ...poseView.motion }), setPose: (k) => { poseView.choose(k); renderPose(); }, setPoseRotations: (r) => { poseView.setCustom(r, { animate: false }); renderPose(); }, scrubMotion: (kind, phase) => { poseView.scrub(phase, kind); renderPose(); }, viewSpot: (id) => viewSpot(state.tattoos.find((t) => t.id === id)), hitBody: (x, y) => { const h = hitBody(x, y); return h && { point: h.point.toArray(), normal: h.normal.toArray(), faceIndex: h.faceIndex, bary: h.barycoord ? h.barycoord.toArray() : null }; }, findFace: async (url) => { const { findFace } = await import('./face.js'); const img = new Image(); img.src = url; await img.decode(); const lm = await findFace(img); return lm && lm.map((p) => [p.x, p.y, p.z]); }, posedGeometry: () => poseView.geometry, setBeforeAfterSplit: (v) => beforeAfter.setSplit(v),
   glInfo: () => { const v = renderer.getSize(new THREE.Vector2()); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lines: renderer.info.render.lines, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: renderer.getPixelRatio(), w: v.x, h: v.y, objs: (() => { let n = 0; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isLine || o.isPoints)) n++; }); return n; })() }; },
-  freeArea: () => freeArea(), inkReads: () => ({ gap: gapReads, art: artInkReads, pairs: gapPairs, geo: geoBuilds, rays: startTriRays, limbs: limbPrepStats.builds, warmed: inkWarmDone, pts: inkPtBuilds, gaps: gapRuns, measures: measureAllRuns }), decalGeo: (id) => { const d = decals[id], g = d && d.mesh.geometry; return g ? { p: Array.from(g.attributes.position.array), uv: Array.from(g.attributes.uv.array) } : null; }, rebuildFresh: (w = 3) => { if (w & 1) startTriCache.clear(); if (w & 2) limbPrepReset(); shapeKey++; syncDecals(); }, inkPts: (id) => { const t = state.tattoos.find((q) => q.id === id), a = t && inkPoints(t); return a ? [...a] : null; }, pixelAt: (x, y) => { drawFrame(); const gl = renderer.getContext(), r = renderer.getPixelRatio(), out = new Uint8Array(4); gl.readPixels(Math.round(x * r), Math.round(canvas.height - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }, updateReady: onUpdateReady, updatePending: () => updateReady, settled: () => booted && !camMoving && Math.abs(goalInset - curInset) <= 0.5 && ['phi','r','tx','ty','tz'].every((k) => Math.abs(goal[k] - cur[k]) < 1e-3) && Math.abs(wrapAngle(goal.theta - cur.theta)) < 1e-3 && Math.abs(wrapAngle((goal.roll || 0) - (cur.roll || 0))) < 1e-3, inkIdsAt, selected:()=>selectedId, cur, goal, importBackup, importPainted, tapPlace:()=>tapPlaceId, liveGuides:()=>liveGuidePlan?{...structuredClone(liveGuidePlan),snapped:guideSnapApplied}:null, cameraUp:()=>camera.up.toArray(), cameraQuaternion:()=>camera.quaternion.toArray(), projectPoint:p=>screenOf(new V3(...p)),surfaceHit:(o,d)=>surfaceAt(new V3(...o),new V3(...d)),painting:()=>paint?paint.tris.size:0,
+  freeArea: () => freeArea(), inkReads: () => ({ gap: gapReads, art: artInkReads, pairs: gapPairs, geo: geoBuilds, rays: startTriRays, limbs: limbPrepStats.builds, warmed: inkWarmDone, pts: inkPtBuilds, gaps: gapRuns, measures: measureAllRuns }), decalGeo: (id) => { const d = decals[id], g = d && d.mesh.geometry; return g ? { p: Array.from(g.attributes.position.array), uv: Array.from(g.attributes.uv.array) } : null; }, rebuildFresh: (w = 3) => { if (w & 1) startTriCache.clear(); if (w & 2) limbPrepReset(); shapeKey++; syncDecals(); }, inkPts: (id) => { const t = state.tattoos.find((q) => q.id === id), a = t && inkPoints(t); return a ? [...a] : null; }, pixelAt: (x, y) => { drawFrame(); const gl = renderer.getContext(), r = renderer.getPixelRatio(), out = new Uint8Array(4); gl.readPixels(Math.round(x * r), Math.round(canvas.height - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }, updateReady: onUpdateReady, updatePending: () => updateReady, awayForUpdate: (ms) => { awayForUpdate = ms; }, settled: () => booted && !camMoving && Math.abs(goalInset - curInset) <= 0.5 && ['phi','r','tx','ty','tz'].every((k) => Math.abs(goal[k] - cur[k]) < 1e-3) && Math.abs(wrapAngle(goal.theta - cur.theta)) < 1e-3 && Math.abs(wrapAngle((goal.roll || 0) - (cur.roll || 0))) < 1e-3, inkIdsAt, selected:()=>selectedId, cur, goal, importBackup, importPainted, tapPlace:()=>tapPlaceId, liveGuides:()=>liveGuidePlan?{...structuredClone(liveGuidePlan),snapped:guideSnapApplied}:null, cameraUp:()=>camera.up.toArray(), cameraQuaternion:()=>camera.quaternion.toArray(), projectPoint:p=>screenOf(new V3(...p)),surfaceHit:(o,d)=>surfaceAt(new V3(...o),new V3(...d)),painting:()=>paint?paint.tris.size:0,
   setShape: (patch) => { reshape(() => { Object.assign(state, patch); }); commit(); },
   loadState: (s) => { state = s; selectedId = null; skinMat.color.set(skinColor()); adoptState(); commit(); },
   positions: () => bodyGeo.attributes.position.array, bodyIndex: () => bodyGeo.index.array, v1Positions: shapePositionsV1,
