@@ -164,13 +164,13 @@ body.hands-on #top,body.hands-on #views,body.hands-on #lookMenu,body.hands-on #d
 #undo{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#historyPop{left:auto;right:16px;z-index:6;width:340px;max-height:calc(100% - 190px);overflow:auto}#historyList{display:flex;flex-direction:column;gap:6px}#historyList .btn{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;text-align:left}#historyList .spotsub{font-size:12px;opacity:.7;flex:none}@media (max-width:600px){#historyPop{left:16px;right:16px;width:auto}}#agePop,#lightPop{z-index:5;width:360px}
 #agePop .posegrid,#lightPop .posegrid{grid-template-columns:repeat(4,1fr)}#lightPop .posegrid .btn{padding:0 4px;font-size:13px}#lightPop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}#agePop .posegrid .btn{padding:0 4px;font-size:13px}#agePop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #clothesPop{z-index:5;width:360px}
-#clothesPop .posegrid{grid-template-columns:repeat(4,1fr)}#clothesPop .posegrid .btn{padding:0 4px;font-size:13px}
+#clothesPop .posegrid{grid-template-columns:repeat(4,1fr)}#clothesPop .posegrid .btn{padding:2px 6px;font-size:13px}
 #clothesPop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
 #clothesPop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #clothesShow{margin:0;font-size:14px;line-height:1.4}
 #posePop{z-index:5;width:340px}
 #posePop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
-.posegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.posegrid .btn{padding:0 8px;font-size:14px;line-height:1.15}
+.posegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.posegrid .btn{padding:0 8px;font-size:14px;line-height:1.15}.posegrid .btn{white-space:normal;text-wrap:balance;overflow-wrap:break-word;min-width:0;text-align:center} /* a long pose or garment name takes two lines inside its button instead of running into its edge */
 .posegrid .btn[aria-pressed=true],#posePop .seg .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #motionKind{flex:1;min-height:44px;border-radius:12px;background:var(--fill);color:inherit;border:1px solid var(--line);padding:0 10px}
 #beforeAfter{position:absolute;inset:0;pointer-events:none}
