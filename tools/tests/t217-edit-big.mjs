@@ -10,10 +10,11 @@ export default async function (p) {
   await p.setViewport({ width: 1180, height: 820, hasTouch: true, deviceScaleFactor: 1 });
   await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(1000);
   // 87 layers, each with its own 1600 x 1200 picture; 60 of them small (3 cm), 27 bigger (8 cm), all showing
-  await p.evaluate(() => {
+  await p.evaluate(async () => {
     const s = JSON.parse(JSON.stringify(window.__ink.state())), base = s.tattoos[0];
     const art = (i) => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1600, 1200); g.strokeStyle = `hsl(${i * 37 % 360} 60% 25%)`; g.lineWidth = 40; g.beginPath(); g.arc(800, 600, 200 + (i % 7) * 50, 0, 6.28); g.stroke(); g.fillStyle = '#111'; g.font = '400px sans-serif'; g.fillText(String(i), 600, 760); return c.toDataURL('image/png'); };
     s.tattoos = Array.from({ length: 87 }, (_, i) => ({ ...JSON.parse(JSON.stringify(base)), id: 'big' + i, name: 'Piece ' + i, img: window.__ink.putImage(art(i)), aspect: 4 / 3, status: 'planned', hidden: false, width: i < 60 ? 0.03 : 0.08, pos: base.pos }));
+    const keys = s.tattoos.map((t) => t.img); for (const k of keys) await window.__ink.loadImage(k);
     window.__ink.loadState(s);
   });
   await wait(3000);
