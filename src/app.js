@@ -23,6 +23,7 @@ import { inkBounds } from './cleanup-select.js';
 import { applyArtworkRevision } from './cleanup-links.js';
 import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage, normalisePicture } from './procreate-edit.js';
 import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-paste.js';
+import * as SC from './sleeve-canvas.js';
 import { openShelf, openProjectShelf } from './shelf.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
@@ -2723,6 +2724,14 @@ function renderPcMenu() {
 $('#pmSpot').addEventListener('click', () => { toggle('#pcMenu', false); startPaint(); });
 $('#pm3dSend').addEventListener('click', () => { toggle('#pcMenu', false); exportPainted('usdz'); });
 $('#pm3dLayers').addEventListener('click', () => exportLayered());
+// Plan a whole sleeve: pick the limb, the selected tattoo's limb first
+$('#pmSleeveSend').addEventListener('click', () => {
+  const box = $('#pmLimbs'), open = box.hidden; box.hidden = !open; $('#pmSleeveSend').setAttribute('aria-expanded', String(open)); if (!open) return;
+  const limbs = sleeveLimbs(), t = sel(), mine = t ? limbs.find((x) => sleeveShare(t, x.m) > 0.5) : null;
+  const order = mine ? [mine, ...limbs.filter((x) => x !== mine)] : limbs, row = box.querySelector('.row'); row.textContent = '';
+  for (const x of order) row.append(el('button', { class: 'btn' + (x === mine ? ' primary' : ''), type: 'button', 'data-limb': x.L.key, text: x.n ? `${x.L.label} (${x.n})` : x.L.label, onclick: () => { box.hidden = true; $('#pmSleeveSend').setAttribute('aria-expanded', 'false'); sendSleeve(x.L.key).catch((e) => toast('Could not make the sleeve: ' + e.message)); } }));
+});
+$('#pmSleeveBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
 $('#pm3dBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
 $('#pmPaintHide').addEventListener('click', () => { if (!state.paint) return; snapshot(); state.paint.hidden = !state.paint.hidden; commit(); renderPcMenu(); });
 $('#pmPaintSplit').addEventListener('click', () => paintToTattoos());
@@ -3910,6 +3919,7 @@ const SHOW = {
   straightArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=straightDown]', 'Tap Arms straight down, Arms straight out or Palms forward. The elbows go fully straight and your arm tattoos go with the skin. Standing puts you back.']; },
   drawNew: () => ['#drawNew', 'Tap Procreate, then Draw on a spot you paint.'],
   drawSkin: () => { layersDock.setOpen(true, true); return ['#drawSkin', 'Tap the brush, paint a spot of skin, then tap Draw here.']; },
+  sleeveCanvas: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pmSleeveSend', 'Tap this and pick an arm or leg. The file opens in Procreate with that limb flat at real size and each tattoo on its own layer. Draw on Draw new pieces here or on a tattoo\'s layer, share it back as PSD and tap Bring the sleeve back.']; },
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In ChatGPT, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
@@ -5796,15 +5806,16 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 $('#add').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', async (e) => {
   const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-  snapshot(); let last = null; let first = true;
+  // one undo step for the pictures; a file brought back from Procreate makes its own
+  let last = null, first = true, snapped = false; const snap = () => { if (!snapped) { snapshot(); snapped = true; } };
   for (const f of files) {
-    if (/\.(usdz|zip|procreate)$/i.test(f.name) || /usdz|zip/.test(f.type)) { await bringBack(f); continue; }
-    if (/json$/i.test(f.name) || f.type === 'application/json') { if (f.size > 300e6) { toast('That file is too large to open here.'); continue; } await importBackup(await f.text()); continue; }
+    if (/\.(usdz|zip|procreate|psd)$/i.test(f.name) || /usdz|zip|photoshop/.test(f.type)) { await bringBack(f); continue; }
+    if (/json$/i.test(f.name) || f.type === 'application/json') { if (f.size > 300e6) { toast('That file is too large to open here.'); continue; } snap(); await importBackup(await f.text()); continue; }
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) {toast('Choose a PNG, JPEG or WebP picture.');continue;}
     if (f.size > 10*1024*1024) { toast('Use a picture smaller than 10 MiB.'); continue; }
     const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
     if (typeof url !== 'string') continue;
-    const t = await addImage(url, f.name.replace(/\.[^.]+$/, '').slice(0, 100), first ? viewCenterSpot() : null); if (t) {first = false;last = t;}
+    snap(); const t = await addImage(url, f.name.replace(/\.[^.]+$/, '').slice(0, 100), first ? viewCenterSpot() : null); if (t) {first = false;last = t;}
   }
   if (last) {
     // written straight away, not after the usual short wait: a new picture is the work most at risk
@@ -7014,6 +7025,297 @@ function jointDown(L) {
   const a = at(L.bones[0]), b = at(L.bones[1]); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 let sleeveLast = null;
+/* ---------- Sleeve canvas: one arm or leg to Procreate as a flat canvas, every piece its own layer ----------
+   (2026-11-29, Jake: building a sleeve from several pieces is "hard to keep it all connected").
+   The limb is laid out like the Sleeve map at real size; each tattoo on it is a layer in place,
+   locked when it is on the skin already or only partly on this limb. Bringing the file back gives
+   each painted tattoo its new artwork on the same skin and turns ink on any other layer into new
+   planned tattoos where it was drawn, all as one undo step. */
+const sleeveTrips = () => { try { return JSON.parse(localStorage.getItem(SC.TRIPS_KEY) || '[]'); } catch { return []; } };
+const sleeveShape = () => shapeSig(state) + '|' + (state.heightCm || 175) + '|' + (scanOffsets(state) ? 'scan' : '');
+// every body triangle on the limb's map, in canvas pixels (one crossing the inside cut twice)
+function sleeveTris(m, lay) {
+  const I = bodyGeo.index.array, out = [];
+  for (let t = 0; t < I.length / 3; t++) for (const tri of mapTriangle(m, I[t * 3], I[t * 3 + 1], I[t * 3 + 2])) out.push({ tri: t, p: tri.map(([x, y]) => SC.toPixel(lay, x, y)) });
+  return out;
+}
+// how much of a tattoo's ink lies on this limb: its decal triangles that are on the map
+function sleeveShare(t, m) {
+  const d = decals[t.id], tris = d && d.mesh.geometry.userData.tris; if (!tris || !tris.length) return 0;
+  const I = bodyGeo.index.array, triN = I.length / 3; let on = 0;
+  for (const tt of tris) if (tt < triN && mapTriangle(m, I[tt * 3], I[tt * 3 + 1], I[tt * 3 + 2]).length) on++;
+  return on / tris.length;
+}
+// One tattoo as its layer on the canvas: its artwork drawn through each of its triangles onto the
+// flat skin, cut to what it covers. Multiply pieces are ink over white turned see-through, so they
+// look the same multiplied in Procreate; any other mode is the changed artwork with its own alpha.
+function sleeveLayerOf(t, m, lay) {
+  const d = decals[t.id], geo = d && d.mesh.geometry, tris = geo && geo.userData.tris, uv = geo && geo.getAttribute('uv'); if (!tris || !uv) return null;
+  const I = bodyGeo.index.array, triN = I.length / 3, parts = [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < tris.length; k++) {
+    const tt = tris[k]; if (tt >= triN) continue;
+    for (const tri of mapTriangle(m, I[tt * 3], I[tt * 3 + 1], I[tt * 3 + 2])) {
+      const p = tri.map(([x, y]) => SC.toPixel(lay, x, y)); parts.push({ k, p });
+      for (const [x, y] of p) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+  }
+  if (!parts.length) return null;
+  const bx = Math.max(0, Math.floor(x0) - 2), by = Math.max(0, Math.floor(y0) - 2), bw = Math.min(lay.W, Math.ceil(x1) + 2) - bx, bh = Math.min(lay.H, Math.ceil(y1) + 2) - by;
+  if (bw <= 0 || bh <= 0) return null;
+  const mode = blendOf(t), plain = mode === DEFAULT_BLEND, tex = inkTexture({ ...t, opacity: 1 }, plain ? 'raw' : 'alpha'), img = tex.image, iw = img.width, ih = img.height, fy = tex.flipY;
+  const c = document.createElement('canvas'); c.width = bw; c.height = bh; const g = c.getContext('2d', { willReadFrequently: true });
+  if (plain) { g.fillStyle = '#fff'; g.fillRect(0, 0, bw, bh); }
+  const U = uv.array;
+  for (const { k, p } of parts) {
+    const sp = [0, 1, 2].map((j) => [U[(k * 3 + j) * 2] * iw, (fy ? 1 - U[(k * 3 + j) * 2 + 1] : U[(k * 3 + j) * 2 + 1]) * ih]);
+    const dp = p.map(([x, y]) => [x - bx, y - by]), A = affineFor(sp, dp); if (!A) continue; const gp = grow(dp, 0.75);
+    g.save(); g.beginPath(); g.moveTo(gp[0][0], gp[0][1]); g.lineTo(gp[1][0], gp[1][1]); g.lineTo(gp[2][0], gp[2][1]); g.closePath(); g.clip();
+    g.setTransform(A[0], A[1], A[2], A[3], A[4], A[5]); g.drawImage(img, 0, 0); g.restore();
+  }
+  const px = g.getImageData(0, 0, bw, bh).data; if (plain) inkToAlpha(px);
+  c.width = c.height = 0; tex.dispose();
+  // cut to the ink
+  const b = inkBounds(px, bw, bh); if (!b) return null;
+  const rgba = new Uint8ClampedArray(b.w * b.h * 4);
+  for (let y = 0; y < b.h; y++) rgba.set(px.subarray(((b.y + y) * bw + b.x) * 4, ((b.y + y) * bw + b.x + b.w) * 4), y * b.w * 4);
+  return { box: { left: bx + b.x, top: by + b.y, right: bx + b.x + b.w, bottom: by + b.y + b.h }, rgba, blend: psdBlendKey(mode), plain, parts, bx, by };
+}
+// what a layer covers drawn over white, on a box of the canvas: for telling whether it changed
+function overWhite(L, box) {
+  const w = box.right - box.left, h = box.bottom - box.top, out = new Uint8ClampedArray(w * h * 4).fill(255);
+  if (!L) return out;
+  const lw = L.box.right - L.box.left;
+  for (let y = Math.max(box.top, L.box.top); y < Math.min(box.bottom, L.box.bottom); y++) for (let x = Math.max(box.left, L.box.left); x < Math.min(box.right, L.box.right); x++) {
+    const s = ((y - L.box.top) * lw + (x - L.box.left)) * 4, d = ((y - box.top) * w + (x - box.left)) * 4, a = L.rgba[s + 3] / 255;
+    for (let k = 0; k < 3; k++) out[d + k] = 255 - (255 - L.rgba[s + k]) * a;
+  }
+  return out;
+}
+function sleeveLimbs() {
+  syncDecals();
+  return LIMBS.map((L) => { const m = limbUnrolled(L); const on = state.tattoos.filter((t) => !t.hidden && sleeveShare(t, m) > 0); return { L, m, n: on.length }; });
+}
+async function sendSleeve(key) {
+  toggle('#pcMenu', false); markTried('sleeveCanvas');
+  if (!bodyGeo.index) return;
+  toast('Making the sleeve canvas. This takes a few seconds.');
+  await new Promise((r) => setTimeout(r, 30));
+  return withFreshInk(() => sendSleeveNow(key));
+}
+async function sendSleeveNow(key) {
+  const L = LIMBS.find((x) => x.key === key); if (!L) return;
+  const { writePsd, StripPacker } = await import('./psd.js');
+  syncDecals();
+  const m = limbUnrolled(L), b = mapBounds(m), lay = SC.sleeveLayout({ half: b.half, length: b.length, heightCm: state.heightCm || 175 }), { W, H } = lay;
+  const code = SC.newCode(), tris = sleeveTris(m, lay), layers = [];
+  const strips = (c, packer) => { const g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < H; y += 256) { const h = Math.min(256, H - y); packer.add(g.getImageData(0, y, W, h).data, W, h); } return packer.packed; };
+  // the skin, flat
+  const skin = document.createElement('canvas'); skin.width = W; skin.height = H; const sg = skin.getContext('2d', { willReadFrequently: true });
+  sg.fillStyle = sg.strokeStyle = skinColor(); sg.lineWidth = 1.2; sg.lineJoin = 'round';
+  for (let i = 0; i < tris.length; i += 2000) {
+    sg.beginPath();
+    for (const { p } of tris.slice(i, i + 2000)) { const cw = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]) > 0; const q = cw ? p : [p[0], p[2], p[1]]; sg.moveTo(q[0][0], q[0][1]); sg.lineTo(q[1][0], q[1][1]); sg.lineTo(q[2][0], q[2][1]); sg.closePath(); }
+    sg.fill(); sg.stroke();
+  }
+  layers.push({ name: SC.skinName(code), packed: strips(skin, new StripPacker()), locked: true });
+  // guides on the skin: a 5 cm grid and the elbow or knee, with which way round it is in the margin
+  const guide = document.createElement('canvas'); guide.width = W; guide.height = H; const gg = guide.getContext('2d');
+  const step = 5 / 2.54 * lay.ppi, lw = Math.max(1, lay.ppi / 120);
+  gg.strokeStyle = 'rgba(30,30,50,0.35)'; gg.lineWidth = lw;
+  for (let x = W / 2 % step; x < W; x += step) { gg.beginPath(); gg.moveTo(x, 0); gg.lineTo(x, H); gg.stroke(); }
+  for (let y = lay.pad; y < H; y += step) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(W, y); gg.stroke(); }
+  const jy = lay.pad + jointDown(L) * lay.ppu;
+  gg.strokeStyle = 'rgba(30,30,50,0.6)'; gg.lineWidth = lw * 2; gg.setLineDash([lw * 8, lw * 6]); gg.beginPath(); gg.moveTo(0, jy); gg.lineTo(W, jy); gg.stroke(); gg.setLineDash([]);
+  gg.globalCompositeOperation = 'destination-in'; gg.drawImage(skin, 0, 0); gg.globalCompositeOperation = 'source-over';
+  const fs = Math.max(12, Math.round(lay.pad * 0.36)); gg.font = `600 ${fs}px -apple-system, system-ui, sans-serif`; gg.fillStyle = 'rgba(60,60,80,0.85)'; gg.textBaseline = 'middle';
+  const [l, r] = L.side === 'L' ? ['Front', 'Back'] : ['Back', 'Front'], ty = lay.pad / 2;
+  gg.textAlign = 'left'; gg.fillText(`${L.label}: ${l}`, fs, ty); gg.textAlign = 'center'; gg.fillText('Outside', W / 2, ty); gg.textAlign = 'right'; gg.fillText(r, W - fs, ty);
+  gg.textAlign = 'center'; gg.fillText('Inside edges meet. Grid squares are 5 cm.', W / 2, H - lay.pad / 2);
+  gg.textAlign = 'left'; gg.fillText(L.joint, fs, jy - fs);
+  layers.push({ name: SC.GUIDES_NAME, packed: strips(guide, new StripPacker()), locked: true, opacity: 200 });
+  sg.drawImage(guide, 0, 0, W, H, 0, 0, W, H); guide.width = guide.height = 0; // the merged picture builds on the skin
+  // the tattoos, bottom to top in Layers order
+  const list = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex).map((t) => ({ t, share: sleeveShare(t, m) })).filter((x) => x.share > 0);
+  const names = SC.layerNames(list.map((x) => x.t.name)), sent = [];
+  list.forEach((x, i) => {
+    const t = x.t, Lr = sleeveLayerOf(t, m, lay); if (!Lr) return;
+    const ref = t.status === 'existing' || !!t.locked || !!t.warp || x.share < 0.6, strength = t.opacity ?? 0.92;
+    layers.push({ name: names[i], box: Lr.box, rgba: Lr.rgba, blend: Lr.blend, opacity: Math.round(strength * 255), locked: ref });
+    sent.push({ name: names[i], id: t.id, sig: SC.tattooSig(t), ref });
+    const c = document.createElement('canvas'), bw = Lr.box.right - Lr.box.left, bh = Lr.box.bottom - Lr.box.top; c.width = bw; c.height = bh;
+    c.getContext('2d').putImageData(new ImageData(Lr.rgba, bw, bh), 0, 0);
+    sg.globalAlpha = strength; sg.globalCompositeOperation = Lr.plain ? 'multiply' : 'source-over'; sg.drawImage(c, Lr.box.left, Lr.box.top); sg.globalAlpha = 1; sg.globalCompositeOperation = 'source-over'; c.width = c.height = 0;
+  });
+  layers.push({ name: SC.NEW_NAME, box: { top: 0, left: 0, bottom: 0, right: 0 }, rgba: new Uint8ClampedArray(0) });
+  sg.globalCompositeOperation = 'destination-over'; sg.fillStyle = '#fff'; sg.fillRect(0, 0, W, H); sg.globalCompositeOperation = 'source-over';
+  const merged = { packed: strips(skin, new StripPacker(3)) };
+  skin.width = skin.height = 0;
+  const blob = writePsd({ width: W, height: H, layers, merged, ppi: lay.ppi });
+  const trip = { code, limb: L.key, at: Date.now(), shape: sleeveShape(), W, H, ppu: lay.ppu, pad: lay.pad, layers: sent };
+  try { localStorage.setItem(SC.TRIPS_KEY, JSON.stringify(SC.keepTrip(sleeveTrips(), trip))); } catch { /* a full device: it still sends, and says so if it cannot be read back */ }
+  window.__lastSleeve = { code, limb: L.key, W, H, ppi: lay.ppi, layers: layers.map((x) => ({ name: x.name, locked: !!x.locked, blend: x.blend || 'norm', box: x.box || null })), bytes: blob.size, widthIn: lay.widthIn, heightIn: lay.heightIn };
+  await saveFile(`ink-atlas-sleeve-${L.label.toLowerCase().replace(/ /g, '-')}.psd`, blob);
+  const n = sent.filter((x) => !x.ref).length;
+  toast(`${L.label} is ready for Procreate at real size${n ? `, with ${n === 1 ? 'its tattoo' : `${n} tattoos`} as layers` : ''}. Draw on Draw new pieces here, then save it as PSD and bring it back.`, null, null, 6000);
+}
+// A file that came back: each layer read one at a time, cut to what it covers, so a big canvas
+// never sits in memory whole. Returns null for a file that is not a sleeve sent from here.
+async function readSleeveFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0x38 && bytes[1] === 0x42 && bytes[2] === 0x50 && bytes[3] === 0x53) { // 8BPS
+    const { readPsd } = await import('./psd.js'), head = readPsd(bytes, { want: () => false, merged: false });
+    return { width: head.width, height: head.height, layers: head.layers.map((L, i) => ({ name: L.name, hidden: L.hidden, blend: L.blend, read: async () => {
+      let n = -1; const Q = readPsd(bytes, { want: () => ++n === i, merged: false }).layers[i], w = Q.right - Q.left, h = Q.bottom - Q.top;
+      if (!(w > 0 && h > 0) || !Q.pixels[0]) return null;
+      const rgba = new Uint8ClampedArray(w * h * 4), A = Q.pixels[-1];
+      for (let p = 0; p < w * h; p++) { rgba[p * 4] = Q.pixels[0][p]; rgba[p * 4 + 1] = Q.pixels[1][p]; rgba[p * 4 + 2] = Q.pixels[2][p]; rgba[p * 4 + 3] = A ? A[p] : 255; }
+      return { box: { left: Q.left, top: Q.top, right: Q.right, bottom: Q.bottom }, rgba };
+    } })) };
+  }
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) { // a zip: Procreate's own file
+    const { readProcreate } = await import('./procreate-file.js'), { cropLayer } = await import('./psd.js');
+    let doc; try { doc = await readProcreate(bytes); } catch { return null; }
+    return { width: doc.width, height: doc.height, layers: doc.layers.map((L) => ({ name: L.name, hidden: L.hidden, read: async () => { const r = cropLayer(await L.readNative(), doc.width, doc.height); return r.box.bottom > r.box.top ? r : null; } })) };
+  }
+  return null;
+}
+// a layer from a canvas scaled evenly in Procreate, back to the size that was sent
+function unscaleLayer(L, s) {
+  if (!L || s === 1) return L;
+  const w = L.box.right - L.box.left, h = L.box.bottom - L.box.top, a = document.createElement('canvas'); a.width = w; a.height = h; a.getContext('2d').putImageData(new ImageData(L.rgba, w, h), 0, 0);
+  const left = Math.floor(L.box.left / s), top = Math.floor(L.box.top / s), W2 = Math.max(1, Math.ceil(L.box.right / s) - left), H2 = Math.max(1, Math.ceil(L.box.bottom / s) - top);
+  const b = document.createElement('canvas'); b.width = W2; b.height = H2; const g = b.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(a, L.box.left / s - left, L.box.top / s - top, w / s, h / s);
+  const rgba = g.getImageData(0, 0, W2, H2).data; a.width = a.height = b.width = b.height = 0;
+  return { box: { left, top, right: left + W2, bottom: top + H2 }, rgba };
+}
+// A painted tattoo layer pulled back through each of the tattoo's own triangles into its picture.
+// Inside what it covers on the limb the layer is the new artwork; outside it (an arm piece running
+// onto the chest) the old artwork stays. Returns the new picture key, its aspect and how it sits.
+async function sleeveArtFor(t, back, sentL) {
+  const d = decals[t.id], im = imgEls[t.img]; if (!d || !d.tex || !im || !sentL) return null;
+  const uv = d.mesh.geometry.getAttribute('uv').array, span = 1 - 2 * UV_MARGIN, AW = im.naturalWidth || im.width, AH = im.naturalHeight || im.height;
+  const k = Math.min(1, 2400 / Math.max(AW / span, AH / span)), TW = Math.max(16, Math.round(AW / span * k)), TH = Math.max(16, Math.round(AH / span * k)), fy = d.tex.flipY;
+  const T = document.createElement('canvas'); T.width = TW; T.height = TH; const g = T.getContext('2d', { willReadFrequently: true });
+  const mx = UV_MARGIN * TW, my = UV_MARGIN * TH;
+  g.save(); if (t.flip) { g.translate(TW, 0); g.scale(-1, 1); } g.drawImage(im, mx, my, TW - 2 * mx, TH - 2 * my); g.restore();
+  const bw = back.box.right - back.box.left, bh = back.box.bottom - back.box.top, R = document.createElement('canvas'); R.width = bw; R.height = bh; R.getContext('2d').putImageData(new ImageData(back.rgba, bw, bh), 0, 0);
+  const byK = new Map(); for (const p of sentL.parts) { const a = byK.get(p.k); if (a) a.push(p.p); else byK.set(p.k, [p.p]); }
+  for (const [kk, copies] of byK) {
+    const dp = [0, 1, 2].map((j) => [uv[(kk * 3 + j) * 2] * TW, (fy ? 1 - uv[(kk * 3 + j) * 2 + 1] : uv[(kk * 3 + j) * 2 + 1]) * TH]), gp = grow(dp, 0.75);
+    g.save(); g.beginPath(); g.moveTo(gp[0][0], gp[0][1]); g.lineTo(gp[1][0], gp[1][1]); g.lineTo(gp[2][0], gp[2][1]); g.closePath(); g.clip(); g.clearRect(0, 0, TW, TH);
+    for (const p of copies) { const A = affineFor(p.map(([x, y]) => [x - back.box.left, y - back.box.top]), dp); if (!A) continue; g.setTransform(A[0], A[1], A[2], A[3], A[4], A[5]); g.drawImage(R, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
+    g.restore();
+  }
+  R.width = R.height = 0;
+  // the picture inside the clear margin, the right way round for the file
+  const ix = Math.round(mx), iy = Math.round(my), iw = TW - 2 * ix, ih = TH - 2 * iy, art = document.createElement('canvas'); art.width = iw; art.height = ih; const ag = art.getContext('2d', { willReadFrequently: true });
+  if (t.flip) { ag.translate(iw, 0); ag.scale(-1, 1); } ag.drawImage(T, ix, iy, iw, ih, 0, 0, iw, ih); ag.setTransform(1, 0, 0, 1, 0, 0); T.width = T.height = 0;
+  const px = ag.getImageData(0, 0, iw, ih).data, b = inkBounds(px, iw, ih); if (!b) { art.width = art.height = 0; return { empty: true }; }
+  const out = document.createElement('canvas'); out.width = b.w; out.height = b.h; out.getContext('2d').drawImage(art, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h); art.width = art.height = 0;
+  const key = uid(); images[key] = out.toDataURL('image/png'); out.width = out.height = 0;
+  if (!await loadImg(key)) { delete images[key]; return null; }
+  return { key, aspect: b.w / b.h, widthScale: b.w / iw, shift: { x: (b.x + b.w / 2) / iw - 0.5, y: (b.y + b.h / 2) / ih - 0.5 } };
+}
+// ink on a layer that is not under the sent piece (or a whole new layer): each separate drawing
+// becomes its own planned tattoo, placed where it was drawn on the limb
+function sleevePieces(L, ix, mask) {
+  const w = L.box.right - L.box.left, h = L.box.bottom - L.box.top, px = L.rgba;
+  if (mask) for (let p = 0; p < w * h; p++) if (mask(L.box.left + (p % w), L.box.top + ((p / w) | 0))) px[p * 4 + 3] = 0;
+  let n = 0; for (let p = 3; p < px.length; p += 4) if (px[p] > 40) n++;
+  if (n < 40) return [];
+  const found = findDesigns(px, w, h), boxes = found.boxes.length ? found.boxes : [inkBounds(px, w, h)].filter(Boolean).map((b) => ({ ...b, id: 0 })), out = [];
+  for (const bx of boxes) {
+    const one = new Uint8ClampedArray(bx.w * bx.h * 4);
+    for (let y = 0; y < bx.h; y++) for (let x = 0; x < bx.w; x++) { const s = ((bx.y + y) * w + bx.x + x) * 4; if (bx.id && !inDesign(found, bx.id, bx.x + x, bx.y + y)) continue; one.set(px.subarray(s, s + 4), (y * bx.w + x) * 4); }
+    const b = inkBounds(one, bx.w, bx.h); if (!b || b.w * b.h < 36) continue;
+    const c = document.createElement('canvas'); c.width = b.w; c.height = b.h; const tmp = document.createElement('canvas'); tmp.width = bx.w; tmp.height = bx.h; tmp.getContext('2d').putImageData(new ImageData(one, bx.w, bx.h), 0, 0);
+    c.getContext('2d').drawImage(tmp, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h); tmp.width = tmp.height = 0;
+    const cx = L.box.left + bx.x + b.x + b.w / 2, cy = L.box.top + bx.y + b.y + b.h / 2, at = SC.locate(ix, cx, cy, 24);
+    if (!at) { c.width = c.height = 0; out.push({ off: true }); continue; }
+    const P = (bodyGeo.attributes.rest || bodyGeo.attributes.position).array, I = bodyGeo.index.array, vs = [0, 1, 2].map((j) => I[at.tri * 3 + j]);
+    const q = vs.map((v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]), pos = [0, 1, 2].map((a) => at.w[0] * q[0][a] + at.w[1] * q[1][a] + at.w[2] * q[2][a]);
+    const steps = SC.pixelSteps(ix.tris[at.i].p, q); if (!steps) { c.width = c.height = 0; continue; }
+    const place = SC.placeFromBox({ pos, steps, boxW: b.w, margin: UV_MARGIN, frame: (n) => { const f = frameOf({ normal: n, rot: 0 }); return { right: f.right.toArray(), up: f.up.toArray() }; } });
+    out.push({ url: c.toDataURL('image/png'), place: { ...place, width: Math.min(0.9, Math.max(0.006, place.width)) } }); c.width = c.height = 0;
+  }
+  return out;
+}
+async function sleeveBackNow(file) {
+  let f; try { f = await readSleeveFile(file); } catch { return null; } if (!f) return null;
+  const code = f.layers.map((x) => SC.codeIn(x.name)).find(Boolean); if (!code) return null;
+  const trip = SC.findTrip(sleeveTrips(), code);
+  if (!trip) { toast('This sleeve was sent from another device, or more than 10 sleeves ago. Send it again from here, then draw on that file.'); return { added: [] }; }
+  if (trip.shape !== sleeveShape()) { toast('The body shape or height changed since this sleeve was sent, so its layers would land on the wrong skin. Send the sleeve again, then draw on that file.'); return { added: [] }; }
+  const fit = SC.canvasFit(trip, f.width, f.height);
+  if (!fit) { toast('The canvas was cropped or stretched in Procreate, so it no longer lines up with the arm. Send the sleeve again and keep its canvas size.'); return { added: [] }; }
+  const L = LIMBS.find((x) => x.key === trip.limb); if (!L) return { added: [] };
+  toast('Bringing the sleeve back onto the ' + L.label.toLowerCase() + '. This takes a few seconds.');
+  const { changedPixels } = await import('./layered-back.js');
+  syncDecals();
+  const m = limbUnrolled(L), lay = { W: trip.W, H: trip.H, ppu: trip.ppu, pad: trip.pad }, tris = sleeveTris(m, lay), ix = SC.mapIndex(tris, lay.W, lay.H);
+  const changes = [], pieces = [], left = { moved: [], locked: [], erased: [], off: 0, hidden: 0 };
+  for (const layer of f.layers) {
+    const kind = SC.layerKind(layer.name, trip); if (kind.kind === 'skin' || kind.kind === 'guides') continue;
+    if (layer.hidden) { left.hidden++; continue; }
+    const back = unscaleLayer(await layer.read(), fit.s); if (!back) continue;
+    const t = kind.kind === 'tattoo' ? state.tattoos.find((x) => x.id === kind.id) : null;
+    if (kind.kind === 'tattoo' && !t) continue; // deleted here since it was sent
+    if (kind.kind === 'tattoo') {
+      const sentL = !t.hidden && decals[t.id] && decals[t.id].tex ? sleeveLayerOf(t, m, lay) : null;
+      if (!sentL) { left.moved.push(t.name || 'Tattoo'); continue; }
+      const box = sentL ? { left: Math.min(back.box.left, sentL.box.left), top: Math.min(back.box.top, sentL.box.top), right: Math.max(back.box.right, sentL.box.right), bottom: Math.max(back.box.bottom, sentL.box.bottom) } : back.box;
+      const { changed } = changedPixels(overWhite(sentL, box), overWhite(back, box), { tol: 24 });
+      if (!changed) continue;
+      if (kind.ref || t.locked || t.status === 'existing' || t.warp) { left.locked.push(t.name || 'Tattoo'); continue; }
+      if (SC.tattooSig(t) !== (trip.layers.find((x) => x.id === t.id) || {}).sig) { left.moved.push(t.name || 'Tattoo'); continue; }
+      // ink drawn past the piece on its own layer becomes a new piece; the rest is the piece's new artwork
+      const cover = document.createElement('canvas'), cw = back.box.right - back.box.left, ch = back.box.bottom - back.box.top; cover.width = cw; cover.height = ch; const cg = cover.getContext('2d', { willReadFrequently: true });
+      cg.fillStyle = '#000'; for (const { p } of sentL.parts) { const gp = grow(p.map(([x, y]) => [x - back.box.left, y - back.box.top]), 1); cg.beginPath(); cg.moveTo(gp[0][0], gp[0][1]); cg.lineTo(gp[1][0], gp[1][1]); cg.lineTo(gp[2][0], gp[2][1]); cg.closePath(); cg.fill(); }
+      const cm = cg.getImageData(0, 0, cw, ch).data; cover.width = cover.height = 0;
+      const inside = (x, y) => cm[((y - back.box.top) * cw + (x - back.box.left)) * 4 + 3] > 0;
+      const past = { box: back.box, rgba: back.rgba.slice() };
+      const art = await sleeveArtFor(t, back, sentL);
+      if (art && art.empty) left.erased.push(t.name || 'Tattoo'); else if (art) changes.push({ id: t.id, ...art, blend: layer.blend });
+      for (const p of sleevePieces(past, ix, inside)) if (p.off) left.off++; else pieces.push({ ...p, name: (t.name || 'Tattoo') + ' extra' });
+    } else {
+      const base = kind.kind === 'new' && layer.name.trim().toLowerCase() !== SC.NEW_NAME.toLowerCase() && !/^layer \d+$/i.test(layer.name.trim()) ? layer.name.trim().slice(0, 100) : 'Sleeve piece';
+      for (const p of sleevePieces(back, ix, null)) if (p.off) left.off++; else pieces.push({ ...p, name: base });
+    }
+  }
+  const added = [];
+  if (changes.length || pieces.length) {
+    snapshot();
+    for (const c of changes) {
+      const was = state.tattoos.find((q) => q.id === c.id); if (!was) continue;
+      const before = JSON.parse(JSON.stringify(was)), revision = applyArtworkRevision(state, c.id, c.key, c.aspect, { linked: false });
+      state = revision.nextState;
+      const q = state.tattoos.find((y) => y.id === c.id); if (!q) continue;
+      keepVersion(before, q); keepInkInPlace(q, before, { widthScale: c.widthScale, shift: c.shift });
+      delete q.adjust; // the look it had is drawn into the picture now
+    }
+    let n = 1;
+    for (const p of pieces) {
+      const nm = p.name === 'Sleeve piece' ? `Sleeve piece ${n++}` : p.name;
+      const t = await addImage(p.url, nm, p.place); if (t) added.push(t);
+    }
+    if (added.length) selectedId = added[added.length - 1].id;
+    commit(); flushSave();
+  }
+  const bits = [];
+  if (changes.length) bits.push(changes.length === 1 ? `${state.tattoos.find((x) => x.id === changes[0].id)?.name || 'One tattoo'} has its new artwork` : `${changes.length} tattoos have new artwork`);
+  if (added.length) bits.push(added.length === 1 ? 'one new piece is on the arm' : `${added.length} new pieces are on the arm`);
+  let msg = bits.length ? bits.join(', and ').replace(/^./, (c) => c.toUpperCase()) + '. Undo puts it all back.' : 'Nothing in that file changed since it was sent.';
+  if (left.locked.length) msg += ` ${left.locked.join(', ')} ${left.locked.length === 1 ? 'is' : 'are'} on your skin, locked or bent, so ${left.locked.length === 1 ? 'it was' : 'they were'} left as ${left.locked.length === 1 ? 'it was' : 'they were'}.`;
+  if (left.moved.length) msg += ` ${left.moved.join(', ')} moved since the sleeve was sent, so ${left.moved.length === 1 ? 'its layer was' : 'their layers were'} left alone.`;
+  if (left.erased.length) msg += ` ${left.erased.join(', ')} came back empty, so ${left.erased.length === 1 ? 'it stays' : 'they stay'} as before. Delete it in Layers if you meant to.`;
+  if (left.off) msg += ' Ink drawn off the skin was left out.';
+  if (left.hidden) msg += left.hidden === 1 ? ' A hidden layer was left out.' : ` ${left.hidden} hidden layers were left out.`;
+  toast(msg, null, null, 8000);
+  window.__lastSleeveBack = { changed: changes.map((c) => c.id), added: added.map((t) => t.id), left };
+  if (added.length || changes.length) { markTried('sleeveCanvas'); if (added.length) userFocus(added[added.length - 1]); }
+  return { added, changed: changes.map((c) => c.id) };
+}
 // The selected tattoo at three sizes on the body, side by side: a size smaller, as it is now and
 // a size bigger, each labelled with its real width, to choose between or send to the artist.
 // The tattoo itself never changes.
@@ -7654,6 +7956,10 @@ function bringBack(file) { return withFreshInk(() => bringBackNow(file)); }
 async function bringBackNow(file) {
   toggle('#share', false); toggle('#pcMenu', false);
   if (file.size > 300e6) { toast('That file is too large to open here.'); return []; }
+  // a sleeve canvas sent from here (Plan a whole sleeve) comes back layer by layer onto its limb
+  const psd = /\.psd$/i.test(file.name) || /photoshop/i.test(file.type || '');
+  if (psd || /\.(procreate|zip)$/i.test(file.name)) { const r = await sleeveBackNow(file); if (r) return r.added; }
+  if (psd) { toast('That PSD is not a sleeve sent from Ink Atlas. Use Procreate > Plan a whole sleeve to send one, draw on it, and bring that file back.'); return []; }
   let layered = /\.procreate$/i.test(file.name);
   if (!layered && /\.zip$/i.test(file.name)) { // Files can rename it; Procreate's own file is a zip with its document inside
     try { const { readZip } = await import('./procreate-import.js'); layered = (await readZip(new Uint8Array(await file.arrayBuffer()))).some((e) => e.name === 'Document.archive'); } catch { /* not a zip */ }
@@ -8285,6 +8591,7 @@ $('#openWrap').addEventListener('click', () => { toggle('#planMenu', false); wra
 
 window.__ink = {
   toastTime: (msg, action, ms) => toastTime(msg, action, ms),
+  psd: () => import('./psd.js'), sleeve: () => window.__lastSleeve || null, sleeveBack: () => window.__lastSleeveBack || null,
   bvh: (on) => { noBvh = !on; }, follow: (on) => { noFollow = !on; },
   rayBody: (o, d) => { ray.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); const h = ray.intersectObject(body, false); return h.map((x) => [x.faceIndex, +x.distance.toFixed(6)]); },
   redraw: () => { needsRender = true; },

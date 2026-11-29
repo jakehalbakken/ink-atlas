@@ -324,7 +324,7 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 .card span{color:var(--muted);font-size:13px;line-height:1.35}
 .shHead{margin:10px 0 -4px;font:650 11.5px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 #shMore summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted)}#shMore[open] summary{margin-bottom:12px}
-.pmPaint{padding:12px 16px;border-radius:16px;border:1px solid var(--stencil);background:var(--stencil-soft)}.pmPaint p{margin:0 0 10px}.pmPaint .row{display:flex;flex-wrap:wrap;gap:8px}
+.pmPaint{padding:12px 16px;border-radius:16px;border:1px solid var(--stencil);background:var(--stencil-soft)}.pmPaint p{margin:0 0 10px}.pmPaint .row{display:flex;flex-wrap:wrap;gap:8px}#pmLimbs{margin-top:8px}#pmLimbs .btn{min-height:44px}
 .card.slim{min-height:64px;padding:12px 16px;gap:2px;width:100%}
 .card.slim b{font-size:16px}
 #rcList{display:flex;flex-direction:column;gap:8px}
@@ -879,6 +879,12 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 </div></div></div>
 <div id="measureMe" class="scrim" hidden><div class="modal glass" role="dialog" aria-labelledby="mmTitle"><header><h2 id="mmTitle">Measure me</h2><button class="btn" type="button" id="mmClose">Close</button></header><div id="mmHost" style="display:flex;flex-direction:column;flex:1;min-height:0"></div></div></div>
 <div id="pcMenu" class="scrim" hidden><div class="modal glass" role="dialog" aria-labelledby="pcmTitle"><header><h2 id="pcmTitle">Procreate</h2><button class="btn" type="button" data-close="pcMenu">Done</button></header>
+<h3 class="shHead">Plan a whole sleeve</h3>
+<div class="cards">
+<button class="card i-layers" id="pmSleeveSend" type="button" aria-expanded="false" aria-controls="pmLimbs"><b>1. Send an arm or leg as one canvas</b><span>The whole limb laid flat at real size, each tattoo on it its own layer in place. Draw the pieces that join them.</span></button>
+<button class="card i-bringback" id="pmSleeveBack" type="button"><b>2. Bring the sleeve back</b><span>Save it from Procreate’s Share as PSD or Procreate. Changed layers become that tattoo’s new artwork, and anything new becomes its own tattoo on the limb.</span></button>
+</div>
+<div id="pmLimbs" class="pmPaint" hidden><p>Which arm or leg? The number is how many tattoos are on it now.</p><div class="row"></div></div>
 <h3 class="shHead">Paint the whole body in 3D</h3>
 <div class="cards">
 <button class="card i-cube" id="pm3dSend" type="button"><b>1. Send the 3D body</b><span>Paint on the body in 3D with your skin, tattoos and paint on it.</span></button>
