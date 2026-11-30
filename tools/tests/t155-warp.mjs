@@ -1,4 +1,5 @@
 // Bend and warp a tattoo on the body (2026-11-21, Jake: "I also want to be able to bend and warp and
+// (a tap on the picked line opens its options and folds the edit panel, so these tap a line only to pick it)
 // transform tattoos that are on the body as plan designs ... I just wish that I could play with the
 // shape of it a little bit more"). Checked by touch at both iPad orientations:
 //  1. a Bend and warp tile in the edit sheet opens a bar and a grid of dots on the tattoo on the skin;
@@ -31,13 +32,13 @@ export default async function (p) {
   for (const [W, H] of [[1180, 820], [820, 1180]]) {
     await p.setViewport({ width: W, height: H, deviceScaleFactor: 1, hasTouch: true }); await wait(900);
     if (!(await p.evaluate(() => document.querySelector('#layersDock').classList.contains('open')))) { await p.click('#ldToggle'); await wait(400); }
-    if (!id) { await p.click('#ldList .ld-tat'); await wait(700); id = await p.evaluate(() => window.__ink.selected()); }
-    else if ((await p.evaluate(() => window.__ink.selected())) !== id) { await p.click(`#ldList .ld-tat[data-id="${id}"]`); await wait(700); }
+    if (!id) { await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })('#ldList .ld-tat'); await wait(700); id = await p.evaluate(() => window.__ink.selected()); }
+    else if ((await p.evaluate(() => window.__ink.selected())) !== id) { await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })(`#ldList .ld-tat[data-id="${id}"]`); await wait(700); }
     assert.ok(id, 'a tattoo is selected');
     if ((await tat(id)).status === 'existing') { await p.click('#bPlanned'); await wait(400); }
     if ((await tat(id)).warp) { await p.evaluate(() => { document.querySelector('#bWarp').click(); }); await wait(300); await p.click('#warpReset'); await wait(400); await p.click('#warpDone'); await wait(300); }
     // close up, so the grid is big enough to grab
-    await p.click(`#ldList .ld-tat[data-id="${id}"]`); await wait(1400);
+    await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })(`#ldList .ld-tat[data-id="${id}"]`); await wait(1400);
     const t0 = await tat(id), ink0 = await ink(id), size0 = await p.$eval('#size', (e) => e.textContent);
     assert.ok(ink0 && ink0.area > 0, 'the ink is on the skin');
 

@@ -1,4 +1,5 @@
 // A lighter edit sheet (shot: real folds). With a tattoo selected the sheet is shorter than before
+// (a tap on the picked line opens its options and folds the edit panel, so these tap a line only to pick it)
 // (under 600 px at iPad portrait), Blend and colour sits beside References, the trim line sits beside
 // its button, and More controls opens to short headed sections: Size and shape open, the rest folded
 // to a line each with what is inside, every heading 44 pt. Which are open is kept on this device;
@@ -10,7 +11,7 @@ export default async function (p) {
   for (const [w, h] of [[820, 1180], [1180, 820]]) {
     await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await wait(800);
     await p.evaluate(() => { window.__ink.select && window.__ink.select(null); });
-    await p.click('#ldList .ld-tat'); await wait(900);
+    await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })('#ldList .ld-tat'); await wait(900);
     const r = await p.evaluate(() => { const s = document.querySelector('#sheet'), rr = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: b.top, height: b.height }; }; return { h: s.scrollHeight, look: rr('#bLook'), refs: rr('#bRefs') }; });
     if (w === 820) assert.ok(r.h < 600, 'sheet under 600 px at iPad portrait: ' + r.h);
     assert.ok(Math.abs(r.look.top - r.refs.top) < 2 && r.look.height >= 44 && r.refs.height >= 44, 'Blend and colour beside References, 44 pt: ' + JSON.stringify(r));
@@ -24,7 +25,7 @@ export default async function (p) {
     await p.click('#editorAdvanced > summary'); await wait(300);
   }
   // open Check it, reload: kept
-  await p.click('#ldList .ld-tat'); await wait(600);
+  await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })('#ldList .ld-tat'); await wait(600);
   await p.click('#editorAdvanced > summary'); await wait(300);
   await p.click('#editorAdvanced details[data-fold=check] > summary'); await wait(300);
   assert.equal(await p.$eval('#bSpots', (e) => !!e.getClientRects().length), true, 'Check it opens');

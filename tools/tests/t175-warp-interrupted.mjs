@@ -1,4 +1,5 @@
 // t175 a Bend and warp drag that the bar interrupts. With one finger holding a dot, a tap with
+// (a tap on the picked line opens its options and folds the edit panel, so these tap a line only to pick it)
 // another finger on Distort, Arc, a grid size or Done rebuilt the dots under the first finger: the
 // drag never ended, so every dot stayed dead until the panel was closed, the piece kept its small
 // draft picture, and Done left the change unsaved with no undo step of its own. Now the drag ends
@@ -14,10 +15,10 @@ export default async function (p) {
   await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1, hasTouch: true });
   await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(1200);
   if (!(await ink(() => document.querySelector('#layersDock').classList.contains('open')))) { await p.click('#ldToggle'); await wait(400); }
-  await p.click('#ldList .ld-tat'); await wait(700);
+  await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })('#ldList .ld-tat'); await wait(700);
   const id = await ink(() => window.__ink.selected());
   if ((await ink((id) => window.__ink.state().tattoos.find((t) => t.id === id).status, id)) === 'existing') { await p.click('#bPlanned'); await wait(400); }
-  await p.click(`#ldList .ld-tat[data-id="${id}"]`); await wait(1400);
+  await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })(`#ldList .ld-tat[data-id="${id}"]`); await wait(1400);
   const warpOf = () => ink((id) => JSON.stringify(window.__ink.state().tattoos.find((t) => t.id === id).warp || null), id);
 
   // hold a dot, move it, and tap a bar button with another finger before lifting
