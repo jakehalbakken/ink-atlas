@@ -3066,7 +3066,7 @@ $('#viewLock').addEventListener('click', () => { cancelGesture(); setViewLock(!v
 // Fold the edit panel down to its name line, to see more of the body while it stays selected
 { let min = false; try { min = localStorage.getItem('ia-sheet-min') === '1'; } catch { /* private mode */ }
   const setMin = (v) => { min = !!v; $('#sheet').classList.toggle('min', min); const b = $('#bSheetMin'); b.setAttribute('aria-expanded', String(!min)); b.setAttribute('aria-label', min ? 'Open the panel' : 'Fold the panel down'); b.title = b.getAttribute('aria-label'); try { localStorage.setItem('ia-sheet-min', min ? '1' : '0'); } catch { /* private mode */ } };
-  setMin(min); $('#bSheetMin').addEventListener('click', () => { setMin(!min); if (min) markTried('sheetMin'); }); }
+  setMin(min); $('#bSheetMin').addEventListener('click', () => { if (document.body.classList.contains('ld-opts') && layersDock) { layersDock.closeOptions(); return; } setMin(!min); if (min) markTried('sheetMin'); }); }
 $('#emptyAdd').addEventListener('click', () => $('#add').click());
 $('#emptyDraw').addEventListener('click', () => $('#drawNew').click());
 $('#full').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); select(null); if (viewLocked) lockNote(); else fullBody(); });

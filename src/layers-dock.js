@@ -95,7 +95,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-ghead{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;align-items:center;gap:4px;min-height:52px;padding:0 2px;border-radius:12px}
 #layersDock .ld-ghead b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#layersDock .ld-ghead small{display:block;color:var(--muted);font-size:12.5px}
 #layersDock .ld-gname{min-height:52px;min-width:0;padding:0;border:0;background:none;text-align:left;cursor:pointer}#layersDock .ld-ghead.area .ld-gname b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--stencil);margin-right:7px;vertical-align:1px}
-#layersDock .ld-gacts{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px 48px}#layersDock .ld-gacts .btn{min-height:44px;font-size:14px;padding:0 12px}#layersDock .ld-gacts .ld-name{flex:1 1 100%;min-height:44px;font:500 16px/1.2 var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md,14px);padding:0 12px}
+#layersDock .ld-gacts{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px 48px}#layersDock .ld-gacts .btn{min-height:44px;font-size:14px;padding:0 12px}#layersDock .ld-gacts .ld-name{flex:1 1 100%;width:100%;min-width:0;min-height:44px;font:500 16px/1.2 var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md,14px);padding:0 12px}
 #layersDock .ld-ghead .ld-fold svg{transition:transform .2s ease}#layersDock .ld-ghead .ld-fold[aria-expanded=true] svg{transform:rotate(90deg)}
 #layersDock .ld-rest{margin:8px 8px 2px;color:var(--muted);font:650 11.5px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase}
 #layersDock .ld-row{border-radius:12px}#layersDock .ld-in .ld-row{margin-left:14px}
@@ -133,7 +133,7 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 #layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--accent-fill);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
 #layersDock .ld-pickbar{position:sticky;top:-6px;z-index:3;margin:-6px -8px 6px;padding:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--surface-solid);border-bottom:1px solid var(--line)}
 #layersDock .ld-pickbar b{flex:1 1 100%;font-weight:650;padding:0 4px}#layersDock .ld-pickbar .btn{min-height:44px;font-size:14px;padding:0 12px}
-#layersDock .ld-acts .ld-name{flex:1 1 100%;min-height:44px;font:500 16px/1.2 var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md,14px);padding:0 12px}
+#layersDock .ld-acts .ld-name{flex:1 1 100%;width:100%;min-width:0;min-height:44px;font:500 16px/1.2 var(--body);color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r-md,14px);padding:0 12px}
 #layersDock .ld-row.ld-drag{position:relative;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.35);background:var(--surface-solid);opacity:.96}
 #layersDock .ld-row.ld-pinch .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
 #layersDock .ld-drop{position:absolute;left:12px;right:12px;height:3px;border-radius:2px;background:var(--stencil);pointer-events:none;z-index:4}
@@ -282,6 +282,8 @@ export function createLayersDock(o) {
   }
   function render() {
     const state = o.getState(), images = o.getImages() || {}, selId = o.selectedId(), k = o.kinds;
+    // picking another tattoo (or none) closes a line's options, so the edit panel shows in full for it
+    if (selId !== lastSel) { if (lastSel !== undefined) openMore = null; lastSel = selId; }
     for (const id of [...picked]) if (!state.tattoos.some((t) => t.id === id)) picked.delete(id);
     if (openSwipe && !state.tattoos.some((t) => t.id === openSwipe)) openSwipe = null;
     const key = JSON.stringify([open, selId, k, openMore, openGroupMore, openSwipe, selecting, askDelete, [...picked], [...folded], state.groups || [], state.paint ? !!state.paint.hidden : null,
@@ -334,6 +336,13 @@ export function createLayersDock(o) {
     }
     if (!all.length && !state.paint) list.append(el('p', 'ld-empty', 'Tap + to add a picture of a tattoo, or the pencil to draw one in Procreate. Each one shows here as a layer.'));
     list.scrollTop = keep;
+    // A line's options open inside the list. With the edit panel under Layers the list can be only three
+    // lines tall, which hid nearly all of them (Zoom to it, Duplicate, Delete...), so while they are open
+    // the edit panel folds to its name line for the moment (nothing saved) and the line comes into view.
+    const optsFor = open && openMore && all.some((t) => t.id === openMore) ? openMore : null;
+    document.body.classList.toggle('ld-opts', !!optsFor && !!o.sheetShown?.() && wide());
+    if (optsFor && optsFor !== optsShown) { revealing = { id: optsFor, until: performance.now() + 800, opts: true }; requestAnimationFrame(() => bringIntoView(optsFor)); }
+    optsShown = optsFor;
     $('#ldSelect').hidden = !all.length && !selecting; const picking = selecting || picked.size > 0; $('#ldSelect').textContent = picking ? 'Done' : 'Select'; $('#ldSelect').setAttribute('aria-pressed', String(picking)); $('#ldSelect').classList.toggle('primary', picking);
     host.classList.toggle('selecting', selecting);
     // the foot: Sort into areas with two or more tattoos, Fold all with two or more folders
@@ -597,14 +606,18 @@ export function createLayersDock(o) {
   // The edit sheet under the list can change height a moment after a pick (its rows for the new
   // tattoo), which shrinks the list again, so a line just brought into view is checked once more
   // whenever the list changes size in the next moment.
-  let revealing = null;
+  let revealing = null, optsShown = null, lastSel;
   function bringIntoView(id) {
     const row = host.querySelector(`.ld-row[data-id="${String(id).replace(/["\\]/g, "\\$&")}"]`), list = $('#ldList'); if (!row || !list || !open) return;
     const r = row.getBoundingClientRect(), l = list.getBoundingClientRect();
+    // a line with its options open: the line and all its options; where both do not fit, all the options
+    // (their name box says which tattoo), so every button is in reach without scrolling
+    const acts = row.querySelector('.ld-acts');
+    if (acts) { const a = acts.getBoundingClientRect(), top = r.bottom - r.top <= l.height - 8 ? r.top : a.top; let d = 0; if (r.bottom > l.bottom - 4) d = r.bottom - (l.bottom - 4); if (top - d < l.top + 4) d = top - (l.top + 4); if (d) list.scrollTop += d; return; }
     if (r.top < l.top + 4 || r.bottom > l.bottom - 4) list.scrollTop += (r.top + r.height / 2) - (l.top + l.height / 2);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
-    if (revealing && performance.now() < revealing.until && o.selectedId() === revealing.id) bringIntoView(revealing.id); else revealing = null;
+    if (revealing && performance.now() < revealing.until && (revealing.opts || o.selectedId() === revealing.id)) bringIntoView(revealing.id); else revealing = null;
   }).observe($('#ldList'));
   // a tattoo that moved into another folder stays in sight in the panel: its folder opens, and
   // nothing else changes (the panel is not opened)
@@ -614,5 +627,5 @@ export function createLayersDock(o) {
   }
   addEventListener('resize', () => layout());
   render(); layout();
-  return { render, layout, setOpen, reveal, unfoldFor, sortAreas, folded: () => [...folded], isOpen: () => open, el: host, wide, picked: () => [...picked], openOptions: (id) => { openMore = id; lastKey = ''; render(); } };
+  return { render, layout, setOpen, reveal, unfoldFor, sortAreas, folded: () => [...folded], isOpen: () => open, el: host, wide, picked: () => [...picked], openOptions: (id) => { openMore = id; lastKey = ''; render(); }, optionsOpen: () => optsShown, closeOptions: () => { if (!openMore) return; openMore = null; lastKey = ''; render(); } };
 }
