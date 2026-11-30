@@ -7154,7 +7154,7 @@ $('#cAging').addEventListener('click', () => { const url = agingSheet(); if (!ur
 $('#cLabels').addEventListener('click', () => { const url = labelsShot(); if (url === null) { toast('Add a tattoo first, then try this.'); return; } if (!url) { toast('Turn the body so a tattoo faces you, then try this.'); return; } markTried('labels'); showPreview(url, 'ink-atlas-sizes-labelled.png', 'Picture with sizes'); });
 $('#cMirror').addEventListener('click', () => { const url = mirrorShot(); if (!url) { toast('Add a tattoo first.'); return; } markTried('mirror'); showPreview(url, 'ink-atlas-mirror.png', 'In a mirror'); });
 $('#cCompare').addEventListener('click', () => { const url = compareShot(); if (!url) { toast('Mark a tattoo as planned to see before and after.'); return; } markTried('compare-shot'); showPreview(url, 'ink-atlas-before-after.png', 'Before and after'); });
-$('#cSheet').addEventListener('click', async () => showPreview(await artistSheet(), 'ink-atlas-artist-sheet.png', 'Artist sheet'));
+$('#cSheet').addEventListener('click', async () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } showPreview(await artistSheet(), 'ink-atlas-artist-sheet.png', 'Artist sheet'); });
 // At the shop: the iPad held up for the artist, one planned piece at a time. A close picture on the
 // body and the whole body from the same side with the spot ringed, the artwork, its size, where it
 // sits, the time, the note for the artist, its references and open comments, with Real size on
@@ -7287,7 +7287,7 @@ $('#cSwatches').addEventListener('click', async () => {
   toggle('#share', false); paletteReady = null;
   await saveFile(p.file, p.blob);
 });
-$('#cPacket').addEventListener('click', () => { const html=artistPacket(); toggle('#share',false); saveFile('ink-atlas-artist-packet.html',new Blob([html],{type:'text/html'})); });
+$('#cPacket').addEventListener('click', () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } const html=artistPacket(); toggle('#share',false); saveFile('ink-atlas-artist-packet.html',new Blob([html],{type:'text/html'})); });
 function bodySignature(){return JSON.stringify([state.figure,state.muscle,state.weight,Object.keys(state.fit||{}).sort().map(k=>[k,state.fit[k]]),state.genitals,state.heightCm]);}
 async function sketchPatch() {
   cancelGesture();toggle('#share',false);
@@ -7647,6 +7647,7 @@ function inkToAlpha(px) {
 async function exportLayers() {
   toggle('#share', false);
   const list = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex && viewShows(t)).slice(0, 60);
+  if (!list.length) { toast(state.tattoos.length ? 'No tattoos are showing. Show one, then try this.' : 'Add a tattoo first, then try this.'); return null; }
   const { writePsd, cropLayer } = await import('./psd.js');
   const inset = curInset, bg = scene.background, off = [];
   let layers, merged, W, H;
