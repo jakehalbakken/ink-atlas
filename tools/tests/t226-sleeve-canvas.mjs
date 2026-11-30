@@ -114,5 +114,5 @@ export default async function (p) {
   await wait(2500);
   assert.ok((await p.evaluate(() => window.toasts.join(' | '))).includes('cropped or stretched'), 'cropped canvas refused');
   assert.equal((await st()).tattoos.length, s0.tattoos.length, 'nothing added from it');
-  console.log('PASS t220 plan a whole sleeve');
+  console.log('PASS t226 plan a whole sleeve');
 }
