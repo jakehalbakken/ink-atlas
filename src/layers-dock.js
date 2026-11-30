@@ -203,6 +203,7 @@ export function createLayersDock(o) {
     document.documentElement.style.setProperty('--ld-open-w', COL_W + 'px');
     document.body.classList.toggle('ld-open', open && wide() && shown);
     if (w !== lastW) { lastW = w; o.onLayout?.(); }
+    requestAnimationFrame(fitNeed);
   }
   function setOpen(v, quiet) {
     open = !!v; try { localStorage.setItem(DOCK_KEY, open ? 'open' : 'rail'); } catch { /* private mode */ }
@@ -353,6 +354,23 @@ export function createLayersDock(o) {
     const vNow = viewNow(), counts = { all: all.length, existing, planned }, vb = $('#ldView');
     vb.replaceChildren(...VIEWS.map(([v, word]) => { const b = el('button'); b.type = 'button'; b.dataset.view = v; b.setAttribute('aria-pressed', String(vNow === v)); b.append(word, el('span', 'ld-n', String(counts[v]))); b.setAttribute('aria-label', `Show ${v === 'all' ? 'all tattoos' : v === 'existing' ? 'only the tattoos on my skin' : 'only the planned tattoos'}, ${counts[v]}`); b.addEventListener('click', () => setView(v)); return b; }));
     vb.hidden = !all.length;
+    requestAnimationFrame(fitNeed);
+  }
+  // Layers keeps up to three lines above the edit panel; with fewer lines than that it asks only for
+  // the room they take, so the edit panel under it has the rest (2026-11-30: with two tattoos a third
+  // of the column stood empty while More controls scrolled in what was left)
+  let lastNeed = '';
+  function fitNeed() {
+    const root = document.documentElement.style, list = $('#ldList');
+    let v = '';
+    if (open && wide() && host.classList.contains('with-sheet') && list) {
+      const h = host.getBoundingClientRect(), l = list.getBoundingClientRect(), cs = getComputedStyle(list);
+      const last = list.lastElementChild, content = last ? last.getBoundingClientRect().bottom - l.top + list.scrollTop + parseFloat(cs.paddingBottom || 0) : 0;
+      const need = Math.ceil(h.height - l.height + content + 8);
+      if (h.height > 0) v = Math.min(320, Math.max(160, need)) + 'px';
+    }
+    if (v === lastNeed) return; lastNeed = v;
+    if (v) root.setProperty('--ld-need', v); else root.removeProperty('--ld-need');
   }
   // A folder's ⋯: its name typed in place, Show only this folder, Show everything, Zoom to them,
   // Pick them (for the bar's actions) and Take them out of the folder. Each change is one undo step.
