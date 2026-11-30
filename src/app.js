@@ -3727,6 +3727,12 @@ function renderNew() {
 }
 function openNew(on = true) { closePanels(); toggle('#planMenu', false); $('#newPop').hidden = !on; renderNew(); }
 function closePanels() { cancelGesture(); showLook(false); if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
+// when every tattoo (or every planned one) is only hidden, say so rather than asking for a new one
+function hiddenWhy(planned = false) {
+  const pool = planned ? state.tattoos.filter((t) => t.status !== 'existing') : state.tattoos;
+  if (!pool.length || pool.some((t) => !t.hidden)) return null;
+  return planned ? 'Your planned tattoos are hidden. Show one, then try this.' : 'No tattoos are showing. Show one, then try this.';
+}
 function needTattoo() {
   const t = sel() || state.tattoos.find((x) => !x.hidden) || state.tattoos[0];
   if (!t) { toast('Add a tattoo first, then try this.'); return null; }
@@ -4060,7 +4066,7 @@ $('#openNew').addEventListener('click', () => openNew(true));
 renderNew();
 $('#baBtn').addEventListener('click', () => {
   if (beforeAfter.on) { beforeAfter.set(false); return; }
-  if (!plannedShown().length) { toast('Nothing planned to compare yet. Mark a tattoo as Planned to see it here.'); return; }
+  if (!plannedShown().length) { toast(hiddenWhy(true) || 'Nothing planned to compare yet. Mark a tattoo as Planned to see it here.'); return; }
   beforeAfter.set(true); toast('Left: your skin now. Right: with your planned tattoos. Drag the line to compare.');
 });
 /* ---------- ask for approval ---------- */
@@ -4607,7 +4613,7 @@ async function refThumb(key, size = 480) {
 }
 async function askApproval() {
   const list = state.tattoos.filter((t) => t.status !== 'existing' && !t.hidden);
-  if (!list.length) { toast('Mark a tattoo as planned first, then ask about it.'); return; }
+  if (!list.length) { toast(hiddenWhy(true) || 'Mark a tattoo as planned first, then ask about it.'); return; }
   const shown = list.slice(0, 20), k = state.heightCm / 175;
   const ref = makeRef(), title = state.projectName || 'My tattoo plan';
   const items = shown.map((t, i) => {
@@ -7125,7 +7131,7 @@ async function saveFile(filename, data) {
 }
 $('#pvSave').addEventListener('click', async () => { if (!previewFile) return; const f = previewFile; await saveFile(f.filename, dataUrlBlob(f.url)); if (previewFile === f) $('#pvName').textContent = 'Saves as ' + peekFileName(f.filename); });
 $('#cView').addEventListener('click', () => showPreview(shot(false), 'ink-atlas-view.png', 'Picture of this view'));
-$('#cPoses').addEventListener('click', () => { const url = posesSheet(); if (!url) { toast('Add a tattoo first, then try this.'); return; } markTried('poses-sheet'); showPreview(url, 'ink-atlas-poses.png', 'As you move'); });
+$('#cPoses').addEventListener('click', () => { const url = posesSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('poses-sheet'); showPreview(url, 'ink-atlas-poses.png', 'As you move'); });
 // the plan as a message: every planned tattoo in a few lines, for a text to the artist
 function planMessageText() {
   const k = (state.heightCm || 175) / 175, size = (t0) => { const t = shownSize(t0), w = t.width * 100 * k, h = w / t.aspect; return `${(w / 2.54).toFixed(1)} × ${(h / 2.54).toFixed(1)} in (${w.toFixed(0)} × ${h.toFixed(0)} cm)`; };
@@ -7138,7 +7144,7 @@ function planMessageText() {
   return planMessage(planned, onMe);
 }
 $('#cMessage').addEventListener('click', async () => {
-  const text = planMessageText(); if (!text) { toast('Mark a tattoo as planned first, then try this.'); return; }
+  const text = planMessageText(); if (!text) { toast(hiddenWhy(true) || 'Mark a tattoo as planned first, then try this.'); return; }
   markTried('message');
   if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) {
     try { await navigator.share({ text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -7146,14 +7152,14 @@ $('#cMessage').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message to your artist.'); return; } catch {}
   await shareOrDownload('tattoo-plan.txt', new Blob([text], { type: 'text/plain' })); toast('Saved as a text file.');
 });
-$('#cSizes').addEventListener('click', () => { const url = sizesSheet(); if (!url) { toast('Add a tattoo first, then try this.'); return; } markTried('sizes-sheet'); showPreview(url, 'ink-atlas-sizes.png', 'Three sizes'); });
+$('#cSizes').addEventListener('click', () => { const url = sizesSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('sizes-sheet'); showPreview(url, 'ink-atlas-sizes.png', 'Three sizes'); });
 $('#cSleeve').addEventListener('click', () => { const url = sleeveMap(); if (!url) { toast('The map could not be made just now.'); return; } markTried('sleeve'); showPreview(url, 'ink-atlas-arms-and-legs.png', 'Arms and legs, unrolled'); });
-$('#cBodyChange').addEventListener('click', async () => { const url = await bodyChangeSheet(); if (url === 'pose') { toast('Turn off the pose first, then try this picture.'); return; } if (!url) { toast('Add a tattoo first.'); return; } markTried('bodyChange'); showPreview(url, 'ink-atlas-if-your-body-changes.png', 'If your body changes'); });
-$('#cDistance').addEventListener('click', async () => { const url = await distanceSheet(); if (!url) { toast('Add a tattoo first, then try this.'); return; } markTried('distance'); showPreview(url, 'ink-atlas-distance.png', 'From a distance'); });
-$('#cAging').addEventListener('click', () => { const url = agingSheet(); if (!url) { toast('Add a tattoo first, then try this.'); return; } markTried('aging-sheet'); showPreview(url, 'ink-atlas-aging.png', 'How it may age'); });
-$('#cLabels').addEventListener('click', () => { const url = labelsShot(); if (url === null) { toast('Add a tattoo first, then try this.'); return; } if (!url) { toast('Turn the body so a tattoo faces you, then try this.'); return; } markTried('labels'); showPreview(url, 'ink-atlas-sizes-labelled.png', 'Picture with sizes'); });
-$('#cMirror').addEventListener('click', () => { const url = mirrorShot(); if (!url) { toast('Add a tattoo first.'); return; } markTried('mirror'); showPreview(url, 'ink-atlas-mirror.png', 'In a mirror'); });
-$('#cCompare').addEventListener('click', () => { const url = compareShot(); if (!url) { toast('Mark a tattoo as planned to see before and after.'); return; } markTried('compare-shot'); showPreview(url, 'ink-atlas-before-after.png', 'Before and after'); });
+$('#cBodyChange').addEventListener('click', async () => { const url = await bodyChangeSheet(); if (url === 'pose') { toast('Turn off the pose first, then try this picture.'); return; } if (!url) { toast(hiddenWhy() || 'Add a tattoo first.'); return; } markTried('bodyChange'); showPreview(url, 'ink-atlas-if-your-body-changes.png', 'If your body changes'); });
+$('#cDistance').addEventListener('click', async () => { const url = await distanceSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('distance'); showPreview(url, 'ink-atlas-distance.png', 'From a distance'); });
+$('#cAging').addEventListener('click', () => { const url = agingSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('aging-sheet'); showPreview(url, 'ink-atlas-aging.png', 'How it may age'); });
+$('#cLabels').addEventListener('click', () => { const url = labelsShot(); if (url === null) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } if (!url) { toast('Turn the body so a tattoo faces you, then try this.'); return; } markTried('labels'); showPreview(url, 'ink-atlas-sizes-labelled.png', 'Picture with sizes'); });
+$('#cMirror').addEventListener('click', () => { const url = mirrorShot(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first.'); return; } markTried('mirror'); showPreview(url, 'ink-atlas-mirror.png', 'In a mirror'); });
+$('#cCompare').addEventListener('click', () => { const url = compareShot(); if (!url) { toast(hiddenWhy(true) || 'Mark a tattoo as planned to see before and after.'); return; } markTried('compare-shot'); showPreview(url, 'ink-atlas-before-after.png', 'Before and after'); });
 $('#cSheet').addEventListener('click', async () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } showPreview(await artistSheet(), 'ink-atlas-artist-sheet.png', 'Artist sheet'); });
 // At the shop: the iPad held up for the artist, one planned piece at a time. A close picture on the
 // body and the whole body from the same side with the spot ringed, the artwork, its size, where it
@@ -7232,7 +7238,7 @@ async function renderShop() {
 function shopBig(src) { if (!src) return; $('#spBigImg').src = src; $('#spBig').hidden = false; }
 function shopStep(d) { const i = Math.max(0, Math.min(shop.list.length - 1, shop.i + d)); if (i === shop.i) return; shop.i = i; $('#spBig').hidden = true; renderShop(); }
 function openShop() {
-  const list = shopPieces(); if (!list.length) { toast('Mark a tattoo as planned first, then show it here.'); return; }
+  const list = shopPieces(); if (!list.length) { toast(hiddenWhy(true) || 'Mark a tattoo as planned first, then show it here.'); return; }
   cancelGesture(); toggle('#share', false);
   shop.list = list; shop.pics.clear(); const at = list.findIndex((t) => t.id === selectedId); shop.i = at >= 0 ? at : 0;
   $('#spBig').hidden = true; $('#shop').hidden = false; markTried('atShop'); renderShop();
@@ -7647,7 +7653,7 @@ function inkToAlpha(px) {
 async function exportLayers() {
   toggle('#share', false);
   const list = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex && viewShows(t)).slice(0, 60);
-  if (!list.length) { toast(state.tattoos.length ? 'No tattoos are showing. Show one, then try this.' : 'Add a tattoo first, then try this.'); return null; }
+  if (!list.length) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return null; }
   const { writePsd, cropLayer } = await import('./psd.js');
   const inset = curInset, bg = scene.background, off = [];
   let layers, merged, W, H;
@@ -7696,7 +7702,7 @@ async function exportLayers() {
 async function printRealSize() {
   toggle('#share', false);
   const list = state.tattoos.filter((t) => !t.hidden && imgEls[t.img]);
-  if (!list.length) { toast('No visible tattoos to print.'); return; }
+  if (!list.length) { toast(hiddenWhy() || (state.tattoos.length ? 'No visible tattoos to print.' : 'Add a tattoo first, then try this.')); return; }
   try {
     const { pieceSize, layoutPrint, buildPrintPdf, sizeNote } = await import('./print-size.js');
     const pieces = [], art = {};
