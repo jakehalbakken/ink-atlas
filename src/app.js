@@ -2316,12 +2316,14 @@ function keyMove(t, dx, dy) {
   const h = surfaceAt(new V3(...t.pos).add(dir).addScaledVector(n, 0.03), n.clone().negate()); if (!h) return false;
   keyStep('move'); t.pos = h.pos; t.normal = h.normal; commit(); return true;
 }
-const KEYS_HELP = 'Keys for the selected tattoo: arrows move it (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes, Escape puts the tool in use away and then lets the tattoo go. Cmd+Z undoes, Shift+Cmd+Z redoes.';
+// the ? key's list (2026-12-01 QA: it left out / and Cmd+K for Find any tool, said only the arrows take
+// Shift, and was gone in 5 seconds, too soon to read)
+const KEYS_HELP = 'Keys: / or Cmd+K finds any tool, Cmd+Z undoes, Shift+Cmd+Z redoes, and Escape puts the tool in use away, then lets the tattoo go. With a tattoo selected, the arrows move it, [ and ] turn it, - and = size it (hold Shift for bigger steps), Cmd+D duplicates it and Delete removes it.';
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.defaultPrevented || modalUp()) return;
   const tgt = e.target; if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable],ink-slider')) return;
   // ? lists the keys
-  if (e.key === '?' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toast(KEYS_HELP); markTried('keys'); return; }
+  if (e.key === '?' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toast(KEYS_HELP, null, null, 12000); markTried('keys'); return; }
   const t = sel(); if (!t || commentOnly) return;
   const k = e.key, mod = e.metaKey || e.ctrlKey, big = e.shiftKey ? 5 : 1;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
