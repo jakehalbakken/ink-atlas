@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'readTime', date: '2026-12-01', title: 'Longer messages stay up long enough to read', how: 'A message with more to say, like the one after Ask for approval in Share, now stays on screen longer instead of going after five seconds. Short ones are unchanged.', show: 'approval' },
   { id: 'keysList', date: '2026-12-01', title: 'The ? key lists every shortcut', how: 'With a keyboard on the iPad, press ? (Shift and /). The list now includes / or Cmd+K to find any tool, says Shift makes turning and sizing bigger too, and stays up long enough to read.', show: 'keys' },
   { id: 'findWords', date: '2026-12-01', title: 'Find any tool knows everyday words', how: 'Tap the magnifier at the top right and type words like calendar, cost, eye colour, my eyes, new tattoo, folder or whats new. Each now leads to its control, and the sections of More controls are found by what they hold, like time and sittings under Plan it.', show: 'findTool' },
   { id: 'hiddenWords', date: '2026-11-30', title: 'Hidden tattoos get the right message', how: 'With every tattoo hidden, the Share pictures, Ask for approval, At the shop, Plan as a message, Print at real size and Before and after now say to show one instead of telling you to add a tattoo or mark one as planned.', show: 'flatFiles' },

@@ -1842,7 +1842,15 @@ function renderBody() {
   $('#rHeight').value = Math.round(state.heightCm); { const inch = state.heightCm / 2.54, ft = Math.floor((inch + 0.05) / 12), ins = Math.max(0, inch - ft * 12); $('#hText').textContent = `${ft} ft ${ins.toFixed(1).replace(/\.0$/, '')} in  ·  ${(+state.heightCm.toFixed(1))} cm`; }
 }
 function renderUI() { needsRender = true; tuckHair(); renderProcreateBar(); $('#cV47Source').hidden=!state.v47Source; $('#openUnplaced').hidden=!(state.unplacedTattoos||[]).length; renderTray(); renderSheet(); renderBody(); refreshUndo(); if (room && room.on) roomRefresh(); renderPins(); followInkLook(); if (warpPanel) warpPanel.refresh(); renderSheetWarp(); spotsFollow(); }
+// how long a message needs to be read: about 200 words a minute plus a moment to notice it, and
+// longer with a button to press (2026-12-01 QA: an 18-word message such as Ask for approval's went in
+// 5 seconds, before it could be read). Never shorter than the caller asked, at most 16 seconds.
+function toastTime(msg, action, ms = 5200) {
+  const read = 1500 + 60 * String(msg || '').length + (action ? 1500 : 0);
+  return Math.max(ms, Math.min(16000, read));
+}
 function toast(msg, action, fn, ms = 5200) {
+  ms = toastTime(msg, action, ms);
   const t = $('#toast'); t.replaceChildren(el('span', { text: msg })); if (action) t.append(el('button', { type: 'button', text: action, onclick: () => { fn(); t.hidden = true; } }));
   // below a bar that is showing at the top, never behind it
   const bar = ['#procreateBar', '#paintBar'].map((q) => $(q)).find((b) => b && !b.hidden);
@@ -8185,6 +8193,7 @@ wrapStudio = initWrapStudio({
 $('#openWrap').addEventListener('click', () => { toggle('#planMenu', false); wrapStudio.open(); });
 
 window.__ink = {
+  toastTime: (msg, action, ms) => toastTime(msg, action, ms),
   bvh: (on) => { noBvh = !on; }, follow: (on) => { noFollow = !on; },
   rayBody: (o, d) => { ray.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); const h = ray.intersectObject(body, false); return h.map((x) => [x.faceIndex, +x.distance.toFixed(6)]); },
   redraw: () => { needsRender = true; },
