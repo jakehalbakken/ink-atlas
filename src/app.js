@@ -4003,7 +4003,12 @@ const findLabel = (n) => {
   // a fold's heading line holds its name and a summary of what is inside; the name is the label
   if (n.matches('summary')) { const h = n.querySelector('h3,h4,h5,b'); return (h ? h.textContent : [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join(' ')).replace(/\s+/g, ' ').trim(); }
   let t = (n.getAttribute('aria-label') || '').trim();
-  if (!t || n.matches('button') && n.textContent.trim() && n.textContent.trim().length < 48) t = n.textContent.trim() || t;
+  // a button's words, piece by piece: a count beside the name (Planned 2) is left out, and a button
+  // that holds two wordings for two layouts (Hide planned, Planned) goes by its title
+  const parts = [...n.childNodes].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter((x) => x && !/^\d+$/.test(x));
+  const words = parts.length > 1 && n.title && n.title.length < 48 ? n.title.trim() : parts.join(' ');
+  if (!t || n.matches('button') && words && words.length < 48) t = words || t;
+  else if (n.matches('button') && !words && n.title && n.title.length < 48 && /\d/.test(t)) t = n.title.trim(); // a badge alone (New to try's count) goes by its title
   t = t.replace(/\s+/g, ' ');
   const g = n.closest('.seg,[role=group]'); const gl = g && g !== n && g.getAttribute('aria-label');
   if (gl && n.matches('.seg .btn') && !t.toLowerCase().includes(gl.toLowerCase())) t = gl + ': ' + t;
@@ -4016,7 +4021,8 @@ function findItems() {
     for (const n of root.querySelectorAll('button, ink-slider, .card, summary')) {
       if (a.skip && n.closest(a.skip)) continue;
       let hid = false; for (let p = n; p && p !== root; p = p.parentElement) if (p.hidden) { hid = true; break; }
-      if (hid || n.disabled && !a.needT) continue;
+      // Undo and Redo are found even before there is anything to undo
+      if (hid || n.disabled && !a.needT && a.root !== '#top') continue;
       const label = findLabel(n); if (!label || label.length < 2 || /^(done|cancel|close|ok)$/i.test(label)) continue;
       const sec = n.closest('section.sec,.sec'); const h = sec && sec.querySelector('h5,h4,.menu-head');
       const head = h ? h.textContent.trim() : (n.closest('[class*=cards]') && n.closest('section,div')?.querySelector('h3,h4,h5')?.textContent.trim()) || '';

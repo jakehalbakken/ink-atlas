@@ -16,4 +16,15 @@ assert.equal(first('back')[0], 'Back', 'back still finds the Back view first');
 assert.ok(first('back').includes('Back up project'), 'back still lists Back up project');
 assert.equal(first('stencil')[0], 'Stencil for your artist');
 assert.deepEqual(first('xyz'), [], 'nothing for a word that is nowhere');
+// QA batch 51: a word spelt one letter off, small words like how and to, and more everyday words
+assert.equal(first('stencel')[0], 'Stencil for your artist', 'stencel, one letter off, finds Stencil');
+assert.equal(first('how do i make a stencil')[0], 'Stencil for your artist', 'how, do, i and a are left out');
+assert.deepEqual(first('frnt'), [], 'a four-letter word one letter off is not guessed at');
+const more = [it('Ink strength', 'Selected tattoo'), it('Clean up', 'Selected tattoo'), it('Light', 'Preview'), it('Right', 'Top bar'), it('Projects', 'Plan')];
+const pick = (q) => search(more, q).map((r) => r.label);
+assert.equal(pick('opacity')[0], 'Ink strength', 'opacity finds Ink strength');
+assert.equal(pick('transparency')[0], 'Ink strength', 'transparency finds Ink strength');
+assert.equal(pick('blur')[0], 'Clean up', 'blur finds Clean up');
+assert.equal(pick('new project')[0], 'Projects', 'new project finds Projects');
+assert.ok(!pick('light').includes('Right'), 'light does not offer the Right view');
 console.log('PASS find-tools-unit');
