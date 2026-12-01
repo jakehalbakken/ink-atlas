@@ -15,14 +15,18 @@ export const EXTRA_WORDS = {
   turn: 'rotate angle', warp: 'distort curve transform perspective', bend: 'distort curve transform',
   mirror: 'flip reverse', blend: 'colour color hue tint recolour recolor multiply mode', colour: 'color hue tint recolor',
   share: 'send export', undo: 'back history', camera: 'ar live',
-  photo: 'picture image', picture: 'photo image', pose: 'arms move position posture', hair: 'haircut',
+  photo: 'picture image', picture: 'photo image save screenshot png', pose: 'arms move position posture', hair: 'haircut',
   tape: 'measure ruler length distance', pain: 'hurt sore painful', aging: 'heal healed fade age old',
-  procreate: 'draw drawing paint ipad', draw: 'pencil sketch paint', layers: 'list order',
+  procreate: 'draw drawing paint ipad', draw: 'pencil sketch paint', layers: 'list order merge folder folders',
   duplicate: 'copy clone', delete: 'remove bin trash', remove: 'delete bin trash', hide: 'show eye visible',
   lock: 'freeze pin', light: 'lighting sun daylight', clothes: 'outfit shirt shorts cover',
   measure: 'inches tape size', approval: 'artist client yes approve', sittings: 'session appointment calendar schedule',
   wrap: 'around sleeve band', account: 'sign in login cloud sync', saves: 'lost restore recover backup',
   skin: 'tone colour color', face: 'selfie', scan: '3d lidar polycam scaniverse', spots: 'placement where location',
+  sort: 'folder folders area areas', select: 'multi multiple several many pick', add: 'new upload import artwork picture image',
+  see: 'eyes mirror selfie myself', open: 'room space covered free empty', height: 'tall short',
+  type: 'gender sex', eye: 'colour color iris', cost: 'price money rate hours', time: 'hours long', layout: 'alternatives options compare',
+  new: 'whats help features news',
 };
 
 // score one item; 0 means it does not match every typed word

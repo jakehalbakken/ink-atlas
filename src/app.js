@@ -3991,7 +3991,7 @@ const FIND_AREAS = [
 const findLabel = (n) => {
   if (n.matches('.card')) { const b = n.querySelector('b'); return (b ? b.textContent : n.textContent).trim(); }
   // a fold's heading line holds its name and a summary of what is inside; the name is the label
-  if (n.matches('summary')) { const h = n.querySelector('h3,h4,h5,b'); return (h ? h.textContent : n.textContent).replace(/\s+/g, ' ').trim(); }
+  if (n.matches('summary')) { const h = n.querySelector('h3,h4,h5,b'); return (h ? h.textContent : [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join(' ')).replace(/\s+/g, ' ').trim(); }
   let t = (n.getAttribute('aria-label') || '').trim();
   if (!t || n.matches('button') && n.textContent.trim() && n.textContent.trim().length < 48) t = n.textContent.trim() || t;
   t = t.replace(/\s+/g, ' ');
@@ -4010,8 +4010,9 @@ function findItems() {
       const label = findLabel(n); if (!label || label.length < 2 || /^(done|cancel|close|ok)$/i.test(label)) continue;
       const sec = n.closest('section.sec,.sec'); const h = sec && sec.querySelector('h5,h4,.menu-head');
       const head = h ? h.textContent.trim() : (n.closest('[class*=cards]') && n.closest('section,div')?.querySelector('h3,h4,h5')?.textContent.trim()) || '';
-      const desc = n.matches('.card') ? (n.querySelector('span')?.textContent || '').trim() : (n.getAttribute('title') || '');
-      out.push({ label, where: a.where + (head && head !== a.where ? ' › ' + head : ''), desc, words: findWords(label + ' ' + head), area: a, node: n });
+      // a card's line under its name, and a fold's summary of what is inside, are searched too
+      const desc = n.matches('.card, summary') ? (n.querySelector(':scope > span')?.textContent || '').trim() : (n.getAttribute('title') || '');
+      out.push({ label, where: a.where + (head && head !== a.where ? ' › ' + head : ''), desc, words: findWords(label + ' ' + head + (n.matches('summary') ? ' ' + desc : '')), area: a, node: n });
     }
   }
   // tattoos by name, so typing Rose goes to it

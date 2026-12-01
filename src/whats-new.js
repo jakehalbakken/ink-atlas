@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'findWords', date: '2026-12-01', title: 'Find any tool knows everyday words', how: 'Tap the magnifier at the top right and type words like calendar, cost, eye colour, my eyes, new tattoo, folder or whats new. Each now leads to its control, and the sections of More controls are found by what they hold, like time and sittings under Plan it.', show: 'findTool' },
   { id: 'hiddenWords', date: '2026-11-30', title: 'Hidden tattoos get the right message', how: 'With every tattoo hidden, the Share pictures, Ask for approval, At the shop, Plan as a message, Print at real size and Before and after now say to show one instead of telling you to add a tattoo or mark one as planned.', show: 'flatFiles' },
   { id: 'emptyExports', date: '2026-11-30', title: 'Artist files wait for a tattoo', how: 'In a project with no tattoos, Artist sheet, Full artist packet and Layers for Procreate in Share now say to add a tattoo first, like the other pictures, instead of making a file of a bare body. With every tattoo hidden, the layered file says none are showing.', show: 'flatFiles' },
   { id: 'cardRows', date: '2026-11-30', title: 'Share, Plan and Procreate lists line up', how: 'Open Share: where two choices sit side by side, like At the shop and Full artist packet, their names now start at the same height even when one says more than the other. Plan and the Procreate menu line up the same way.', show: 'atShop' },
