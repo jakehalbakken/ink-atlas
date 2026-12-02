@@ -61,6 +61,8 @@ float hsField(vec3 p, vec3 n) {
   body.add(mesh);
   return {
     mesh,
+    // would showing this style take a build (most of a second for long hair)?
+    slow(style) { const key = body.geometry.userData[fkey]; return styles.includes(style) && !!key && !kept.has(key + '|' + style); },
     set(style, colour) {
       mesh.visible = style === 'crop' || style === 'medium' || style === 'long';
       U.uThick.value = style === 'crop' ? 0.012 : 0.0035; // under strands, only a thin dark base
@@ -119,12 +121,31 @@ else if ( follow > 0.0 ) {
   let timer = 0, tucked = false, near = null;
   const NEAR = 0.025, nkey = (x, y, z) => Math.floor(x / NEAR) + ',' + Math.floor(y / NEAR) + ',' + Math.floor(z / NEAR);
   const keyFor = () => body.geometry.userData[fkey] + '|' + want;
+  // The last two builds are kept, so going back and forth between Medium and Long while choosing
+  // is instant after the first time (long hair takes most of a second to grow). A shape change
+  // makes a new key, so an old body's hair is never shown.
+  const kept = new Map();
+  function keep(k, e) {
+    kept.delete(k); kept.set(k, e);
+    while (kept.size > 2) { const [old, o] = kept.entries().next().value; kept.delete(old); if (o.g !== mesh.geometry) o.g.dispose(); }
+  }
+  function show(e) {
+    hang = e.hang; uBent.value = 0; bentFor = '';
+    if (mesh.geometry !== e.g && ![...kept.values()].some((o) => o.g === mesh.geometry)) mesh.geometry.dispose();
+    mesh.geometry = e.g; mesh.userData.strands = e.strands;
+    anchors = e.anchors; restCopy = e.restCopy; chest = e.chest; chestRest = e.chestRest;
+    if (e.k) { uCol.value[0].fromArray(e.k.nb); uCol.value[1].fromArray(e.k.nt); uCol.value[2].fromArray(e.k.c); uCol.value[3].set(e.k.rn, e.k.rh, 0); }
+    else uCol.value[3].set(0, 0, 0);
+    near = e.near; mesh.visible = !tucked; onChange();
+  }
   function rebuild() {
     const geo = body.geometry, key = geo.userData[fkey];
     if (!want || !key || keyFor() === builtFor || !geo.attributes[field]) return;
+    const had = kept.get(keyFor());
+    if (had) { builtFor = keyFor(); keep(builtFor, had); if (had.g) show(had); else mesh.visible = false; return; }
     const R = geo.attributes.rest ? geo.attributes.rest.array : geo.attributes.position.array;
     const s = build(R, geo.attributes.normal.array, geo.index.array, geo.attributes[field].array, want);
-    builtFor = keyFor(); if (!s) { mesh.visible = false; return; }
+    builtFor = keyFor(); if (!s) { keep(builtFor, { g: null }); mesh.visible = false; return; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -132,18 +153,14 @@ else if ( follow > 0.0 ) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('follow', new THREE.BufferAttribute(s.follow || new Float32Array(s.shade.length), 1));
     g.setIndex(new THREE.BufferAttribute(s.index, 1));
-    hang = s.follow && s.segs && s.collide ? { per: (s.segs + 1) * 2, strands: s.strands, rest: s.position, follow: s.follow, collide: s.collide } : null;
-    if (hang) g.setAttribute('bent', new THREE.BufferAttribute(new Float32Array(s.position.length), 3));
-    uBent.value = 0; bentFor = '';
-    mesh.geometry.dispose(); mesh.geometry = g; mesh.userData.strands = s.strands;
+    const hg = s.follow && s.segs && s.collide ? { per: (s.segs + 1) * 2, strands: s.strands, rest: s.position, follow: s.follow, collide: s.collide } : null;
+    if (hg) g.setAttribute('bent', new THREE.BufferAttribute(new Float32Array(s.position.length), 3));
     const grab = (list) => Float32Array.from(list.flatMap((v) => [R[v * 3], R[v * 3 + 1], R[v * 3 + 2]]));
-    anchors = s.anchors; restCopy = grab(anchors);
-    chest = s.chest || null; chestRest = chest ? grab(chest) : null;
-    if (s.collide) { const k = s.collide; uCol.value[0].fromArray(k.nb); uCol.value[1].fromArray(k.nt); uCol.value[2].fromArray(k.c); uCol.value[3].set(k.rn, k.rh, 0); }
-    else uCol.value[3].set(0, 0, 0);
+    const ch = s.chest || null;
     // where the hair hangs, in cells, for telling whether it covers a spot on the body
-    near = new Set(); for (let i = 0; i < s.position.length; i += 6) near.add(nkey(s.position[i], s.position[i + 1], s.position[i + 2]));
-    mesh.visible = !tucked; onChange();
+    const nr = new Set(); for (let i = 0; i < s.position.length; i += 6) nr.add(nkey(s.position[i], s.position[i + 1], s.position[i + 2]));
+    const e = { g, hang: hg, strands: s.strands, anchors: s.anchors, restCopy: grab(s.anchors), chest: ch, chestRest: ch ? grab(ch) : null, k: s.collide || null, near: nr };
+    keep(builtFor, e); show(e);
   }
   mesh.onBeforeRender = () => {
     // in a pose the body's geometry is the posed one while it draws
@@ -167,6 +184,8 @@ else if ( follow > 0.0 ) {
   };
   return {
     mesh,
+    // would showing this style take a build (most of a second for long hair)?
+    slow(style) { const key = body.geometry.userData[fkey]; return styles.includes(style) && !!key && !kept.has(key + '|' + style); },
     set(style, colour) {
       want = styles.includes(style) ? style : null; mesh.visible = !!want && !!anchors && builtFor === keyFor() && !tucked;
       if (colour) { mat.color.set(colour); mat.sheenColor.set(colour).lerp(new THREE.Color('#ffffff'), 0.15); }

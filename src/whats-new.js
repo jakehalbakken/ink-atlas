@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'hairWorking', date: '2026-12-02', title: 'Hair says when it is growing', how: 'In Body, tap Long or Medium hair, or a Full beard. The button now shows it is working while the hair grows, instead of the screen looking stuck, and going back and forth between Medium and Long is instant after the first time.', show: 'hairLong' },
   { id: 'cardWorking', date: '2026-12-02', title: 'Share pictures say they are being made', how: 'In Share, tap a picture like How it ages or As you move. The card now says Making the picture while it works, instead of looking stuck, and a second tap no longer makes a second copy.', show: 'agingSheet' },
   { id: 'readTime', date: '2026-12-01', title: 'Longer messages stay up long enough to read', how: 'A message with more to say, like the one after Ask for approval in Share, now stays on screen longer instead of going after five seconds. Short ones are unchanged.', show: 'approval' },
   { id: 'keysList', date: '2026-12-01', title: 'The ? key lists every shortcut', how: 'With a keyboard on the iPad, press ? (Shift and /). The list now includes / or Cmd+K to find any tool, says Shift makes turning and sizing bigger too, and stays up long enough to read.', show: 'keys' },

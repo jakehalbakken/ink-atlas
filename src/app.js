@@ -3671,14 +3671,31 @@ async function hairFromFile(file) {
 }
 $('#hairPhotoBtn').addEventListener('click', () => { const f = $('#hairPhotoFile'); f.value = ''; f.click(); });
 $('#hairPhotoFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) hairFromFile(f); });
-document.querySelectorAll('#beardRow [data-beard]').forEach((b) => b.addEventListener('click', () => {
+// Long hair, Medium and a full beard take a moment to grow the first time. The pressed button says so
+// for that moment (it is drawn before the work starts). A tap on the row meanwhile waits its turn, and
+// only the last one counts.
+const growing = new Map();
+function growTap(b, slow, run) {
+  const row = b.parentElement;
+  if (growing.has(row)) { growing.set(row, () => growTap(b, slow, run)); return; }
+  if (!slow()) { run(); return; }
+  b.classList.add('working'); b.setAttribute('aria-busy', 'true'); markTried('hairWorking');
+  growing.set(row, null);
+  requestAnimationFrame(() => setTimeout(() => {
+    try { run(); } finally {
+      b.classList.remove('working'); b.removeAttribute('aria-busy');
+      const next = growing.get(row); growing.delete(row); if (next) next();
+    }
+  }, 0));
+}
+document.querySelectorAll('#beardRow [data-beard]').forEach((b) => b.addEventListener('click', () => growTap(b, () => beardStrands.slow(b.dataset.beard), () => {
   const was = beard; setBeard(b.dataset.beard);
   if (was === 'none' && beard !== 'none') viewFace();
-}));
-document.querySelectorAll('#hairRow [data-hair]').forEach((b) => b.addEventListener('click', () => {
+})));
+document.querySelectorAll('#hairRow [data-hair]').forEach((b) => b.addEventListener('click', () => growTap(b, () => hairStrands.slow(b.dataset.hair), () => {
   const was = hair.style; setHair(b.dataset.hair);
   if (was === 'none' && hair.style !== 'none') viewFace();
-}));
+})));
 const hairShell = createHairShell({ THREE, body });
 const hairStrands = createHairStrands({ THREE, body, skullMove, moving: () => poseView.motion.playing, build: (R, N, I, H, style) => buildStrands(R, N, I, H, COUNTS.body, style), onChange: () => { needsRender = true; } });
 const beardStrands = createHairStrands({ THREE, body, skullMove, field: 'beard', styles: ['full'], build: (R, N, I, B) => buildBeard(R, N, I, B, COUNTS.body), onChange: () => { needsRender = true; } });
