@@ -19,7 +19,8 @@ export default async function (p) {
   await p.evaluate(() => document.querySelector('#full').click()); await wait(1200);
   await p.waitForFunction((i) => window.__ink.inkOnSkin(i), { timeout: 8000 }, id); await wait(500);
   const shot = async () => {
-    await p.evaluate(() => { document.querySelector('#share').hidden = false; });
+    // the title is cleared first: the picture is made a frame after the tap (the card says it is working)
+    await p.evaluate(() => { document.querySelector('#share').hidden = false; document.querySelector('#pvTitle').textContent = ''; });
     await p.click('#cLabels');
     await p.waitForFunction(() => document.querySelector('#pvTitle').textContent === 'Picture with sizes' && window.__ink.labels(), { timeout: 30000 });
     const L = (await p.evaluate(() => window.__ink.labels())).find((x) => x.lines[0] === 'Block'), ink = await p.evaluate((i) => window.__ink.inkBox(i), id);

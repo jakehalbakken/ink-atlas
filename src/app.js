@@ -1850,6 +1850,7 @@ function toastTime(msg, action, ms = 5200) {
   return Math.max(ms, Math.min(16000, read));
 }
 function toast(msg, action, fn, ms = 5200) {
+  if (typeof workDone === 'function') workDone();
   ms = toastTime(msg, action, ms);
   const t = $('#toast'); t.replaceChildren(el('span', { text: msg })); if (action) t.append(el('button', { type: 'button', text: action, onclick: () => { fn(); t.hidden = true; } }));
   // below a bar that is showing at the top, never behind it
@@ -7129,7 +7130,35 @@ async function artistSheet() {
   return c.toDataURL('image/png');
 }
 let previewFile = null;
+// The Share pictures take a second or three to draw, and the work holds the screen still, so a tap
+// used to look like nothing happened and a second tap made a second picture. The tapped card now
+// says it is making the picture, the iPad draws that first, then the work runs; other taps on these
+// cards wait until it is done (QA batch 52).
+const SLOW_CARDS = new Set(['cSheet', 'cLabels', 'cView', 'cCompare', 'cSizes', 'cPoses', 'cMirror', 'cSleeve', 'cDistance', 'cAging', 'cBodyChange']);
+var workingCard = null, workingTimer = 0, workEnded = -1e9; // var: toast() can run before this line
+function workDone() {
+  const c = workingCard; if (!c) return; workingCard = null; workEnded = performance.now(); clearTimeout(workingTimer);
+  c.classList.remove('working'); c.removeAttribute('aria-busy');
+  const s = c.querySelector('span'); if (s && s.dataset.was != null) { s.textContent = s.dataset.was; delete s.dataset.was; }
+}
+document.addEventListener('click', (e) => {
+  const c = e.target && e.target.closest && e.target.closest('.card[id]'); if (!c || !SLOW_CARDS.has(c.id)) return;
+  if (c.dataset.go) return; // the run itself, after the card has been drawn
+  e.stopImmediatePropagation(); e.preventDefault();
+  // a tap made while the picture was being drawn arrives after it: it is the same tap twice, not a new ask
+  if (workingCard || c.closest('[hidden]') || performance.now() - workEnded < 500) return;
+  workingCard = c; c.classList.add('working'); c.setAttribute('aria-busy', 'true'); markTried('cardWorking');
+  const s = c.querySelector('span'); if (s) { s.dataset.was = s.textContent; s.textContent = 'Making the picture…'; }
+  let ran = false;
+  const go = () => {
+    if (ran) return; ran = true; c.dataset.go = '1';
+    try { c.click(); } finally { delete c.dataset.go; setTimeout(() => { if (workingCard === c && $('#share').hidden) workDone(); }, 0); }
+  };
+  requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 150);
+  workingTimer = setTimeout(workDone, 20000);
+}, true);
 function showPreview(url, filename, title) {
+  workDone();
   previewFile = { url, filename }; $('#pvImg').src = url; $('#pvTitle').textContent = title;
   $('#pvSave').hidden = false;
   $('#pvNote').textContent = canShareFiles()

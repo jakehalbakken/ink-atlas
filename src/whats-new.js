@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'cardWorking', date: '2026-12-02', title: 'Share pictures say they are being made', how: 'In Share, tap a picture like How it ages or As you move. The card now says Making the picture while it works, instead of looking stuck, and a second tap no longer makes a second copy.', show: 'agingSheet' },
   { id: 'readTime', date: '2026-12-01', title: 'Longer messages stay up long enough to read', how: 'A message with more to say, like the one after Ask for approval in Share, now stays on screen longer instead of going after five seconds. Short ones are unchanged.', show: 'approval' },
   { id: 'keysList', date: '2026-12-01', title: 'The ? key lists every shortcut', how: 'With a keyboard on the iPad, press ? (Shift and /). The list now includes / or Cmd+K to find any tool, says Shift makes turning and sizing bigger too, and stays up long enough to read.', show: 'keys' },
   { id: 'findMore', date: '2026-12-01', title: 'Find any tool understands more ways of asking', how: 'Tap the magnifier at the top right and type opacity, blur, new project, undo, or a word spelt a letter off like stencel. Each leads to its control, small words like how and to are left out, and buttons with a count beside them read plainly, like Hide planned.', show: 'findTool' },
