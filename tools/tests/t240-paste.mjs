@@ -59,5 +59,5 @@ export default async function (p) {
   await p.evaluate(async () => { const i = document.createElement('input'); i.id = 'tmpBox'; document.body.append(i); i.focus(); await window.pasteEvent('one', i); });
   await wait(1500);
   assert.equal((await st()).tattoos.length, s2.tattoos.length, 'a paste in a text box adds no tattoo');
-  console.log('PASS t232 paste a picture');
+  console.log('PASS t240 paste a picture');
 }
