@@ -1,3 +1,4 @@
+import { sessionKeys } from './cleanup-store.js';
 // Planning metadata lives inside the parent project. This module never persists,
 // publishes, or replaces active state itself: the caller's applyState owns undo,
 // validation and saving. Image keys referenced by snapshots must remain in backups.
@@ -75,7 +76,7 @@ export function planningImageKeys(state) {
   const keys = new Set();
   const add = s => {
     for (const tattoo of s?.tattoos || []) for (const key of ['img','sourceImg']) if (typeof tattoo[key] === 'string') keys.add(tattoo[key]);
-    for (const artwork of Object.values(s?.artworks || {})) for (const field of ['source','output','mask']) if (typeof artwork?.[field] === 'string') keys.add(artwork[field]);
+    for (const artwork of Object.values(s?.artworks || {})) for (const field of ['source','output','mask']) if (typeof artwork?.[field] === 'string') keys.add(artwork[field]); for (const artwork of Object.values(s?.artworks || {})) for (const k of sessionKeys(artwork)) keys.add(k);
   };
   add(state); for (const key of ['layouts','checkpoints']) for (const row of state?.[key] || []) add(row.state || row);
   return [...keys];

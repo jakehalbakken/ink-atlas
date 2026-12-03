@@ -21,6 +21,7 @@ import { editArtwork, edgeKind } from './cleanup.js';
 import { readDraft, clearDraft, draftFits } from './cleanup-draft.js';
 import { inkBounds } from './cleanup-select.js';
 import { applyArtworkRevision } from './cleanup-links.js';
+import { fullSession, storedSession, liftSessions, hasInlineSessions } from './cleanup-store.js';
 import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage, normalisePicture } from './procreate-edit.js';
 import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-paste.js';
 import * as SC from './sleeve-canvas.js';
@@ -204,6 +205,10 @@ let warpPanel = null; // Bend and warp on the body (src/warp-panel.js)
 const undoStack = [];
 const redoStack = [];
 const uid = () => Math.random().toString(36).slice(2, 10);
+// A Clean up session's two pictures go to picture records, kept by key (src/cleanup-store.js), so undo
+// steps and saves never copy them whole.
+const putPicture = (u) => { const k = uid(); images[k] = u; return k; };
+const liftInline = (s) => (hasInlineSessions(s) ? liftSessions(s, putPicture) : 0);
 
 /* ---------- three setup ---------- */
 const stage = $('#stage');
@@ -1346,6 +1351,7 @@ function keepRecovery(reason) { return store && store.ok && !looksBlank(state) ?
 async function openProject(rawState, imgs) {
   imgs = imgs && typeof imgs === 'object' ? imgs : {};
   const c = cleanState(rawState, (k) => isPicUrl(imgs[k]));
+  liftInline(c.state); // a save from before batch 56 keeps its Clean up pictures inline: they move out to picture records here
   for (const k of imageKeysFor(c.state)) if (!images[k] && isPicUrl(imgs[k])) images[k] = imgs[k];
   // opened a few at a time, and a picture only hidden layers use is checked and let go straight away,
   // so a big project never holds every picture open at once (2026-11-29: 87 layers, about 640 MB)
@@ -1389,11 +1395,11 @@ function whenText(at) {
 }
 
 /* ---------- history ---------- */
-function snapshot() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0; refreshUndo(); }
+function snapshot() { liftInline(state); undoStack.push(JSON.stringify(state)); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0; refreshUndo(); }
 // The record of approval pages sent is not undone, so replies still match.
 // What the body's shape depends on: an undo that leaves these alone (a name, a folder, a move) skips the shape refresh, which would rebuild every tattoo's ink.
 const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), +(s.weight ?? 0.5), s.fit || {}, s.figure === 'male' && s.genitals !== false]);
-function restore(json) { const asks = state.asks, was = shapeSig(state); state = JSON.parse(json); if (asks) state.asks = asks; else delete state.asks; if (!state.tattoos.find((t) => t.id === selectedId)) selectedId = null; skinMat.color.set(skinColor()); if (shapeSig(state) !== was) applyShape(); else if (state.tattoos.length >= 20) markTried('undoQuick'); syncDecals(); renderUI(); save(); if (wrapStudio) wrapStudio.refresh(); notePlaces(); }
+function restore(json) { const asks = state.asks, was = shapeSig(state); state = JSON.parse(json); liftInline(state); if (asks) state.asks = asks; else delete state.asks; if (!state.tattoos.find((t) => t.id === selectedId)) selectedId = null; skinMat.color.set(skinColor()); if (shapeSig(state) !== was) applyShape(); else if (state.tattoos.length >= 20) markTried('undoQuick'); syncDecals(); renderUI(); save(); if (wrapStudio) wrapStudio.refresh(); notePlaces(); }
 // each undo and redo says in a toast what it put back, so a tap never changes something unseen
 function stepWords(a, b) { try { return changeWords(a, b); } catch { return ''; } }
 function undo() { if (skinDraw) { drawUndo(); return; } if (!undoStack.length) return; const now = JSON.stringify(state), back = undoStack.pop(), words = stepWords(JSON.parse(back), state); redoStack.push(now); restore(back); refreshUndo(); toast(undoToast(words)); markTried('undoWords'); if (words === 'the folders' || /^(putting|taking) /.test(words)) markTried('undoFolders'); }
@@ -2538,7 +2544,7 @@ async function cleanupSelectedNow(linked=false) {
   if (draft) markTried('cleanupKept');
   // Clean up keeps its own draft on the device, so it is given the pictures as data URLs, never blob: URLs
   let srcData, priorData; try { priorData = await dataOf(images[prior]); srcData = images[source] ? await dataOf(images[source]) : priorData; } catch (e) { toast('That picture could not be read back. Nothing changed.'); return; }
-  const result = await editArtwork(srcData, priorData, art?.cleanupSession, { linkedCount, linked, widthInches: inchesOf(t).w, draft, keep: { tattooId: id, img: prior, name: t.name || '' } });
+  const result = await editArtwork(srcData, priorData, await fullSession(art?.cleanupSession, (k) => dataOf(images[k]).catch(() => null)), { linkedCount, linked, widthInches: inchesOf(t).w, draft, keep: { tattooId: id, img: prior, name: t.name || '' } });
   if (!result) return;
   if (result.used?.includes('select')) markTried('cleanupSelect');
   if (result.used?.includes('move')) markTried('cleanupMove');
@@ -2551,7 +2557,7 @@ async function cleanupSelectedNow(linked=false) {
   if(!await loadImg(key)){delete images[key];toast('The cleaned image could not be opened. Nothing changed.');return;}
   snapshot();
   const was=new Map(state.tattoos.map(q=>[q.id,q]));
-  const revision=applyArtworkRevision(state,id,key,result.aspect,{linked,session:result.session,settings:result.settings});
+  const revision=applyArtworkRevision(state,id,key,result.aspect,{linked,session:result.session?storedSession(result.session,putPicture):null,settings:result.settings});
   state=revision.nextState;
   for(const cid of revision.changedIds){const q=state.tattoos.find(x=>x.id===cid);keepVersion(was.get(cid),q);
     // the picture grew, was cropped or was trimmed to its ink: the tattoo's box changes with it, so every piece

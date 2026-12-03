@@ -1,4 +1,5 @@
 import {validateCleanupSession} from './cleanup.js';
+import {validStoredSession} from './cleanup-store.js';
 // Pure state revision for a newly cleaned artwork image. Caller owns image storage,
 // undo, validation at import boundaries and persistence. Historical snapshots stay
 // unchanged and all previous artwork records remain available for undo/restore.
@@ -27,7 +28,8 @@ export function applyArtworkRevision(state, tattooId, newImageKey, aspect, {link
   const revision={...previous,source,output:newImageKey};
   // A new output must not accidentally inherit a session bound to the previous output.
   delete revision.cleanupSession;
-  if(session)revision.cleanupSession=validateCleanupSession(session);
+  // the project keeps a session's two pictures by key (src/cleanup-store.js); the older form with the pictures inline is still taken
+  if(session)revision.cleanupSession=typeof session.working==='string'?validStoredSession(session):validateCleanupSession(session);
   if(settings&&typeof settings==='object')revision.cleanup={paperThreshold:Math.max(100,Math.min(255,Number(settings.paperThreshold)||235)),contrast:Math.max(-80,Math.min(150,Number(settings.contrast)||0))};
   // Some import formats also store the identity inside each record.
   if(Object.prototype.hasOwnProperty.call(revision,'id'))revision.id=artworkId;

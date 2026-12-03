@@ -1,3 +1,4 @@
+import { sessionKeys } from './cleanup-store.js';
 // Checks and repairs a project state before it is allowed to replace the working one.
 // Used for the save on this device, backup files and recovery copies alike.
 // Throws if the data is not a project at all; never changes its input. Anything it has
@@ -180,6 +181,7 @@ export function imageKeysFor(state) {
     for(const board of Array.isArray(s?.artworkBoards)?s.artworkBoards:[])for(const entry of Object.values(board?.entries||{}))for(const k of [entry?.sourceKey,entry?.outputKey])if(typeof k==='string')keys.add(k);
     for (const a of Object.values(s?.artworks || {})) {
       for (const k of [a?.source, a?.output, a?.mask]) if (typeof k === 'string') keys.add(k);
+      for (const k of sessionKeys(a)) keys.add(k); // the pictures a later Clean up carries on from (src/cleanup-store.js)
     }
   };
   scan(state);
