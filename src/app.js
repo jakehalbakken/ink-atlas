@@ -624,6 +624,8 @@ const CROWD = 20; // more showing pieces than this is a big project
 let crowd = 0; // how many pieces show, counted by syncDecals
 const decodeWait = new Set(), decodeFailed = new Set(), decodeQueue = []; let releaseTimer = 0, decodeFreed = 0, decodeGot = false, decodeHoldUntil = 0;
 const FILE_PANELS = ['#share', '#pcMenu', '#planMenu'];
+// buttons there that need no opened pictures, or must open a chooser or share sheet during the tap
+const NO_WAIT = '[data-close], #cRestore, #cPainted, #cModelOpen, #cRecover, #cAnswers, #cMessage, #cBackup, #pm3dBack, #pmSleeveBack';
 const filesOpen = () => FILE_PANELS.some((id) => { const n = $(id); return !!n && !n.hidden; });
 function decodedWanted() {
   const want = new Set(), all = filesOpen() || Date.now() < decodeHoldUntil || crowd <= CROWD;
@@ -678,6 +680,10 @@ function watchFilePanels() {
     // a tap there before they are all open waits for them, then goes through, so no file leaves a piece out
     n.addEventListener('click', (e) => {
       const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
+      // Done, and anything that opens a file chooser or a share sheet straight away, goes through at
+      // once: the iPad lets those open only during the tap itself, so a wait first turned the tap
+      // into nothing (2026-12-03). Plan only opens other panels, so it never waits.
+      if (b.matches(NO_WAIT) || b.closest('#planMenu')) { if (!b.matches('[data-close]')) decodeHoldUntil = Date.now() + 120000; return; }
       decodeHoldUntil = Date.now() + 120000; // what it starts may close the panel and carry on for a while
       if (b.dataset.waited === '1' || !shownUnopened()) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -7656,7 +7662,9 @@ document.addEventListener('click', (e) => {
   if (c.dataset.go) return; // the run itself, after the card has been drawn
   e.stopImmediatePropagation(); e.preventDefault();
   // a tap made while the picture was being drawn arrives after it: it is the same tap twice, not a new ask
-  if (workingCard || c.closest('[hidden]') || performance.now() - workEnded < 500) return;
+  // (the tap pressed again once a big project's pictures are open is the first press going through,
+  // not a second one: the wait's own toast ended the card's work, so it is often under half a second)
+  if (workingCard || c.closest('[hidden]') || (performance.now() - workEnded < 500 && c.dataset.waited !== '1')) return;
   workingCard = c; c.classList.add('working'); c.setAttribute('aria-busy', 'true'); markTried('cardWorking');
   const s = c.querySelector('span'); if (s) { s.dataset.was = s.textContent; s.textContent = 'Making the picture…'; }
   let ran = false;
@@ -8337,7 +8345,7 @@ $('#cUsdz').addEventListener('click', () => exportPainted('usdz'));
 $('#cUsdzLayers').addEventListener('click', () => exportLayered());
 $('#cPsd').addEventListener('click', () => exportLayers());
 $('#cPainted').addEventListener('click', () => { toggle('#share', false); $('#paintedFile').click(); });
-$('#paintedFile').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await bringBack(f); });
+$('#paintedFile').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { await decodeShown(); await bringBack(f); } }); // its chooser opened during the tap, so the pictures are opened only now
 $('#cObjBaked').addEventListener('click', () => exportPainted('obj'));
 $('#cModelOpen').addEventListener('click',()=>$('#modelFile').click());
 $('#modelFile').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;toggle('#share',false);try{if(file.size>25*1024*1024)throw new Error('Use a GLB under 25 MiB.');const {openModelPreview}=await import('./model-preview.js');await openModelPreview({THREE,buffer:await file.arrayBuffer(),name:file.name});}catch(e){toast('Could not preview model: '+e.message);}});
