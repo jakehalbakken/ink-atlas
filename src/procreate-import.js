@@ -239,18 +239,8 @@ export function paintLayer({ pixels, baseline, map, size, skin, quiet = null }) 
 // the OBJ picture the right way up), so compare both with the expected skin and keep
 // the one that matches. Returns the pixels the right way up.
 export function uprightPixels(pixels, baseline, map, size) {
-  let same = 0, flip = 0;
-  for (let p = 0; p < map.length; p += 7) {
-    if (map[p] < 0) continue;
-    const x = p % size, y = (p / size) | 0, q = ((size - 1 - y) * size + x) * 4;
-    // count clear mismatches, so a slightly different skin tone everywhere does not decide it
-    if (diff(pixels, baseline, p * 4) > PAINT_MIN) same++;
-    if (Math.hypot(pixels[q] - baseline[p * 4], pixels[q + 1] - baseline[p * 4 + 1], pixels[q + 2] - baseline[p * 4 + 2]) > PAINT_MIN) flip++;
-  }
-  if (!(flip < same * 0.8)) return pixels; // the right way up, or no way to tell
-  const out = new Uint8ClampedArray(pixels.length), row = size * 4;
-  for (let y = 0; y < size; y++) out.set(pixels.subarray((size - 1 - y) * row, (size - y) * row), y * row);
-  return out;
+  if (!upsideDown(pixels, baseline, map, size)) return pixels; // the right way up, or no way to tell
+  return flipRows(new Uint8ClampedArray(pixels), size);
 }
 
 // One paint layer as ink on white paper (see-through round it), for photographing back onto
@@ -271,21 +261,40 @@ export function layerInk(pixels, map, size, opacity = 1) {
 export function inkZone(baseline, map, size, skin, grow = 3) {
   let zone = new Uint8Array(size * size);
   for (let p = 0; p < map.length; p++) if (map[p] >= 0 && Math.hypot(baseline[p * 4] - skin[0], baseline[p * 4 + 1] - skin[1], baseline[p * 4 + 2] - skin[2]) > PAINT_MIN) zone[p] = 1;
+  // grown one step at a time from the last step into a second buffer, then the two swap places,
+  // so a 2048 picture needs two 4 MB buffers rather than a new one each step
+  let next = grow > 0 ? new Uint8Array(zone.length) : null;
   for (let g = 0; g < grow; g++) {
-    const next = zone.slice();
+    next.set(zone);
     for (let p = 0; p < zone.length; p++) {
       if (zone[p]) continue; const x = p % size;
       if ((x > 0 && zone[p - 1]) || (x < size - 1 && zone[p + 1]) || (p >= size && zone[p - size]) || (p < zone.length - size && zone[p + size])) next[p] = 1;
     }
-    zone = next;
+    const t = zone; zone = next; next = t;
   }
   return zone;
 }
 
 // Which way up a picture is, from the skin it should match: true when it is upside down.
-export function upsideDown(pixels, baseline, map, size) { return uprightPixels(pixels, baseline, map, size) !== pixels; }
+// It only counts, so nothing is copied.
+export function upsideDown(pixels, baseline, map, size) {
+  let same = 0, flip = 0;
+  for (let p = 0; p < map.length; p += 7) {
+    if (map[p] < 0) continue;
+    const x = p % size, y = (p / size) | 0, q = ((size - 1 - y) * size + x) * 4;
+    // count clear mismatches, so a slightly different skin tone everywhere does not decide it
+    if (diff(pixels, baseline, p * 4) > PAINT_MIN) same++;
+    if (Math.hypot(pixels[q] - baseline[p * 4], pixels[q + 1] - baseline[p * 4 + 1], pixels[q + 2] - baseline[p * 4 + 2]) > PAINT_MIN) flip++;
+  }
+  return flip < same * 0.8;
+}
+// Turns the rows over in place and gives back the same array (the one caller keeps only the
+// turned copy, so a second picture is not needed).
 export function flipRows(pixels, size) {
-  const out = new Uint8ClampedArray(pixels.length), row = size * 4;
-  for (let y = 0; y < size; y++) out.set(pixels.subarray((size - 1 - y) * row, (size - y) * row), y * row);
-  return out;
+  const row = size * 4, tmp = new Uint8ClampedArray(row);
+  for (let a = 0, b = size - 1; a < b; a++, b--) {
+    const ra = a * row, rb = b * row;
+    tmp.set(pixels.subarray(ra, ra + row)); pixels.copyWithin(ra, rb, rb + row); pixels.set(tmp, rb);
+  }
+  return pixels;
 }

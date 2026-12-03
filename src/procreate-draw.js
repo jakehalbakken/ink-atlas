@@ -48,10 +48,13 @@ export function drawGuide({ size = GUIDE_SIZE, mask, highlight = [], skin = '#e0
     for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) eg.drawImage(h, dx, dy);
     eg.globalCompositeOperation = 'destination-out'; eg.drawImage(h, 0, 0);
     g.globalAlpha = 0.9; g.drawImage(e, 0, 0); g.globalAlpha = 1;
+    // drawn in now; let their pixels go (a canvas holds its picture until it is sized to 0)
+    raw.width = raw.height = 0; h.width = h.height = 0; e.width = e.height = 0;
   }
   // turn the patch picture so the body reads upright, then write the notes on top
   const o = document.createElement('canvas'); o.width = o.height = size; g = o.getContext('2d');
   g.save(); g.translate(flipX ? size : 0, flipY ? size : 0); g.scale(flipX ? -1 : 1, flipY ? -1 : 1); g.drawImage(c, 0, 0); g.restore();
+  c.width = c.height = 0;
   const f = size / 768;
   g.fillStyle = 'rgba(30,30,34,.82)'; g.font = `600 ${Math.round(16 * f)}px system-ui, sans-serif`;
   g.fillText(`${label}${widthCm > 0 ? `  ·  this square is ${(widthCm / 2.54).toFixed(1)} in (${widthCm.toFixed(1)} cm) wide` : ''}`, 18 * f, 30 * f, size - 36 * f);

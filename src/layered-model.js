@@ -9,7 +9,7 @@
 // on here, src/decal.js), lifted a fraction of a millimetre, with its own texture laid out
 // from the artwork's own coordinates. Its picture is the ink multiplied over the skin
 // colour, so where there is no ink it matches the skin around it.
-import { bakeSkin, texturedBody } from './uv-bake.js';
+import { bakeSkin, texturedBody, usdzPng, standIn, usdzTextureName, swapUsdzTextures } from './uv-bake.js';
 
 const LIFT = 0.0006; // body units (1.75 tall), about 0.6 mm over the skin
 const PAD = 0.04;    // share of the artwork added round each part's texture
@@ -125,37 +125,48 @@ export async function exportLayeredModel({ THREE, renderer, bodyGeometry, skinCo
   if (!Number.isFinite(height) || height < 50 || height > 300) throw new Error('Invalid body height');
   const scale = height / 175, max = renderer.capabilities.maxTextureSize || 4096;
   // the skin alone: no tattoos in it, paint on top
-  const baked = bakeSkin({ THREE, renderer, bodyGeometry, skinColor, decals: [], size });
-  const skinCanvas = document.createElement('canvas'); skinCanvas.width = skinCanvas.height = baked.size;
-  const sg = skinCanvas.getContext('2d'); sg.putImageData(new ImageData(baked.pixels, baked.size, baked.size), 0, 0);
-  if (paint) { sg.imageSmoothingQuality = 'high'; sg.drawImage(paint, 0, 0, baked.size, baked.size); }
-  const owned = [], used = new Set(), names = new Map(), scene = new THREE.Scene(), parts = [];
-  const surface = (canvas, label) => {
-    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.flipY = true; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+  let baked = bakeSkin({ THREE, renderer, bodyGeometry, skinColor, decals: [], size });
+  const bakedSize = baked.size, maxTextureSize = Math.max(bakedSize, 2048);
+  let skinCanvas = document.createElement('canvas'); skinCanvas.width = skinCanvas.height = bakedSize;
+  const sg = skinCanvas.getContext('2d'); sg.putImageData(new ImageData(baked.pixels, bakedSize, bakedSize), 0, 0);
+  if (paint) { sg.imageSmoothingQuality = 'high'; sg.drawImage(paint, 0, 0, bakedSize, bakedSize); }
+  baked = null; // the canvas holds the picture now
+  // Each picture is encoded as soon as it is made and its canvas let go; the exporter gets a
+  // 1 x 1 stand-in per material and the real PNGs are swapped in after (exactly the bytes it
+  // would have written), so the pictures and the exporter's copies are never all alive at once.
+  const owned = [], used = new Set(), names = new Map(), scene = new THREE.Scene(), parts = [], pngs = [];
+  const surface = async (canvas, label) => {
+    const map = new THREE.CanvasTexture(standIn()); map.colorSpace = THREE.SRGBColorSpace; map.flipY = true; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
     const material = new THREE.MeshStandardMaterial({ map, roughness: 0.75, metalness: 0 });
-    owned.push(map, material); names.set(material.id, label); return material;
+    owned.push(map, material); names.set(material.id, label);
+    try { pngs.push([usdzTextureName(map), await usdzPng(canvas, { flipY: map.flipY, maxTextureSize })]); }
+    finally { canvas.width = canvas.height = 0; }
+    return material;
   };
   try {
-    const skinName = usdName('Skin', used), bodyMesh = new THREE.Mesh(texturedBody({ THREE, bodyGeometry, scale }), surface(skinCanvas, skinName));
+    const skinName = usdName('Skin', used), bodyMesh = new THREE.Mesh(texturedBody({ THREE, bodyGeometry, scale }), await surface(skinCanvas, skinName));
+    skinCanvas = null;
     bodyMesh.name = skinName; owned.push(bodyMesh.geometry); scene.add(bodyMesh);
     for (const { t, part, label, longest } of partsFor({ bodyGeometry, tattoos, scale, max, used })) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(part.positions, 3)); g.setAttribute('normal', new THREE.BufferAttribute(part.normals, 3)); g.setAttribute('uv', new THREE.BufferAttribute(part.st, 2));
       g.setIndex(part.positions.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(part.index, 1) : new THREE.Uint16BufferAttribute(part.index, 1));
       owned.push(g);
-      const mesh = new THREE.Mesh(g, surface(bakePart({ THREE, renderer, part, material: t.material, skinColor, longest }), label)); mesh.name = label;
+      const mesh = new THREE.Mesh(g, await surface(bakePart({ THREE, renderer, part, material: t.material, skinColor, longest }), label)); mesh.name = label;
       scene.add(mesh); parts.push({ name: label, triangles: part.triangles });
     }
     const { USDZExporter } = await import('three/examples/jsm/exporters/USDZExporter.js');
     const { unzipSync, zipSync, strFromU8, strToU8 } = await import('three/examples/jsm/libs/fflate.module.js');
-    const data = await new USDZExporter().parseAsync(scene, { quickLookCompatible: true, maxTextureSize: Math.max(baked.size, 2048), ar: { anchoring: { type: 'plane' }, planeAnchoring: { alignment: 'horizontal' } } });
+    const data = await new USDZExporter().parseAsync(scene, { quickLookCompatible: true, maxTextureSize, ar: { anchoring: { type: 'plane' }, planeAnchoring: { alignment: 'horizontal' } } });
+    // the real pictures in place of the stand-ins
+    const files = swapUsdzTextures(unzipSync(new Uint8Array(data)), pngs), list = Object.keys(files);
+    pngs.length = 0;
     // name each material after its part, so Procreate's texture sets read Skin, Rose, ...
-    const files = unzipSync(new Uint8Array(data)), list = Object.keys(files);
     const model = list.find((n) => /\.usda$/.test(n));
     let text = strFromU8(files[model]);
     for (const [id, label] of names) text = text.replace(new RegExp(`Material_${id}(?![0-9])`, 'g'), label);
     files[model] = strToU8(text);
     const zip = zipAligned([model, ...list.filter((n) => n !== model)].map((n) => [n, files[n]]), zipSync);
-    return { blob: new Blob([zip], { type: 'model/vnd.usdz+zip' }), name: 'ink-atlas-model-layers.usdz', size: baked.size, parts };
-  } finally { for (const o of owned) o.dispose(); }
+    return { blob: new Blob([zip], { type: 'model/vnd.usdz+zip' }), name: 'ink-atlas-model-layers.usdz', size: bakedSize, parts };
+  } finally { for (const o of owned) o.dispose(); if (skinCanvas) skinCanvas.width = skinCanvas.height = 0; }
 }

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { BASE, INDEX } from '../../src/mesh.js';
 import { UV_TRIS, UV_BODY_TRIS } from '../../src/body-uv.js';
-import { bodyCornerUVs, dilate } from '../../src/uv-bake.js';
+import { bodyCornerUVs, dilate, flipRowsInPlace, swapUsdzTextures, usdzTextureName } from '../../src/uv-bake.js';
 
 const uv = bodyCornerUVs();
 assert.equal(UV_TRIS, INDEX.length / 3, 'one UV triangle per body and eye triangle');
@@ -38,4 +38,23 @@ assert.ok(shifted > right * 3 && rotated > right * 3, `a misaligned order would 
   assert.equal(px[(3 * w + 6) * 4 + 3], 0, 'three steps out still empty');
   assert.equal(px[(3 * w + 5) * 4], 200);
 }
-console.log(`PASS uv bake: ${UV_TRIS} triangles aligned (median shape error ${right.toFixed(3)} vs ${shifted.toFixed(3)} misaligned), dilation`);
+// rows turned over in place give exactly what a copy turned over did, odd and even heights
+{
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24;
+  for (const [w, h] of [[1, 1], [3, 1], [5, 2], [4, 7], [33, 16], [17, 33]]) {
+    const src = Uint8Array.from({ length: w * h * 4 }, rnd), want = new Uint8Array(src.length), row = w * 4;
+    for (let y = 0; y < h; y++) want.set(src.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+    const got = flipRowsInPlace(src.slice(), w, h);
+    assert.deepEqual(got, want, `flipRowsInPlace ${w}x${h}`);
+  }
+}
+// a stand-in's picture swapped for the real one, and a missing name refused
+{
+  const files = { 'model.usda': new Uint8Array([1]), 'textures/Texture_5_true.png': new Uint8Array([0]) };
+  swapUsdzTextures(files, [['textures/Texture_5_true.png', new Uint8Array([9, 9])]]);
+  assert.deepEqual([...files['textures/Texture_5_true.png']], [9, 9]);
+  assert.deepEqual(Object.keys(files), ['model.usda', 'textures/Texture_5_true.png'], 'order kept');
+  assert.throws(() => swapUsdzTextures(files, [['textures/Texture_6_true.png', new Uint8Array(1)]]));
+  assert.equal(usdzTextureName({ source: { id: 12 }, flipY: true }), 'textures/Texture_12_true.png');
+}
+console.log(`PASS uv bake: ${UV_TRIS} triangles aligned (median shape error ${right.toFixed(3)} vs ${shifted.toFixed(3)} misaligned), dilation, rows turned in place, pictures swapped in`);

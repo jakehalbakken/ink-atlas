@@ -53,22 +53,25 @@ export async function readPhoto(source, focal35 = null) {
   const k2 = Math.min(1, 1024 / Math.max(w, h)), sw = Math.round(w * k2), sh = Math.round(h * k2);
   const small = document.createElement('canvas'); small.width = sw; small.height = sh;
   small.getContext('2d').drawImage(canvas, 0, 0, sw, sh);
-  const finder = await loadPoseFinder();
-  const res = finder.detect(small);
-  const lm2 = res.landmarks && res.landmarks[0], lmW = res.worldLandmarks && res.worldLandmarks[0];
-  const pm = res.segmentationMasks && res.segmentationMasks[0];
-  if (!lm2 || !lmW) { if (pm) pm.close(); throw new Error('I could not find you in that photo. Try one where your shoulders and hips show.'); }
-  let person = pm ? maskAt(pm, sw, sh) : null; if (pm) pm.close();
-  let skin = null;
+  let lm2, lmW, person = null, skin = null;
   try {
-    const seg = await loadSkinFinder(), r = seg.segment(small), masks = r.confidenceMasks || [];
-    if (masks.length >= 4) {
-      const body = maskAt(masks[2], sw, sh), face = maskAt(masks[3], sw, sh), bg = maskAt(masks[0], sw, sh);
-      skin = new Float32Array(sw * sh); for (let i = 0; i < skin.length; i++) skin[i] = Math.min(1, body[i] + face[i]);
-      if (!person) { person = new Float32Array(sw * sh); for (let i = 0; i < person.length; i++) person[i] = 1 - bg[i]; }
-    }
-    for (const m of masks) m.close();
-  } catch (_) { /* no skin model: the person's outline is used instead */ }
+    const finder = await loadPoseFinder();
+    const res = finder.detect(small);
+    lm2 = res.landmarks && res.landmarks[0]; lmW = res.worldLandmarks && res.worldLandmarks[0];
+    const pm = res.segmentationMasks && res.segmentationMasks[0];
+    if (!lm2 || !lmW) { if (pm) pm.close(); throw new Error('I could not find you in that photo. Try one where your shoulders and hips show.'); }
+    person = pm ? maskAt(pm, sw, sh) : null; if (pm) pm.close();
+    try {
+      const seg = await loadSkinFinder(), r = seg.segment(small), masks = r.confidenceMasks || [];
+      if (masks.length >= 4) {
+        const body = maskAt(masks[2], sw, sh), face = maskAt(masks[3], sw, sh), bg = maskAt(masks[0], sw, sh);
+        skin = new Float32Array(sw * sh); for (let i = 0; i < skin.length; i++) skin[i] = Math.min(1, body[i] + face[i]);
+        if (!person) { person = new Float32Array(sw * sh); for (let i = 0; i < person.length; i++) person[i] = 1 - bg[i]; }
+      }
+      for (const m of masks) m.close();
+    } catch (_) { /* no skin model: the person's outline is used instead */ }
+  } catch (e) { canvas.width = canvas.height = 0; throw e; }
+  finally { small.width = small.height = 0; } // read by the models; not needed after
   return { canvas, w, h, lm2: Array.from(lm2), lmW: Array.from(lmW), skin, person, sw, sh, focal35 };
 }
 
@@ -230,12 +233,25 @@ export function createOnPhoto(api) {
       line.append(b, eye); box.append(line);
     }
   }
-  // each layer as its own little canvas, made once per photo
+  // each layer as its own little canvas, made once per photo, and again from its own pixels
+  // when the photo comes back on screen (only the photo on screen keeps its canvases)
+  const layerCanvas = (L) => { const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').putImageData(new ImageData(L.px, L.w, L.h), 0, 0); return c; };
+  function dropLayerCanvases(p) { for (const L of (p && p.layers) || []) if (L.canvas) { L.canvas.width = L.canvas.height = 0; L.canvas = null; } }
+  // a photo off the screen keeps what it needs to come back as it was (its read, fit, layers'
+  // pixels and nudges) but lets its canvases go: the layers' and the skin veil
+  function letGo(p) {
+    if (!p) return;
+    dropLayerCanvases(p);
+    if (p.veil) { p.veil.width = p.veil.height = 0; p.veil = null; p.veilFor = undefined; }
+  }
+  // every photo's canvases, the photo itself too (closing, or starting again)
+  function dropPhotos() {
+    for (const p of S.photos) { letGo(p); if (p.read && p.read.canvas) p.read.canvas.width = p.read.canvas.height = 0; p.read = null; p.layers = null; p.bodyPx = null; }
+    S.photos = []; S.onScreen = null;
+  }
   function takeLayers(p, r) {
-    p.layers = r ? r.layers.map((L) => {
-      const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').putImageData(new ImageData(L.px, L.w, L.h), 0, 0);
-      return { ...L, canvas: c, nudge: still() };
-    }) : null;
+    dropLayerCanvases(p);
+    p.layers = r ? r.layers.map((L) => ({ ...L, canvas: layerCanvas(L), nudge: still() })) : null;
     p.bodyPx = r ? r.body : null; p.off = new Set();
   }
   function renderInk() {
@@ -292,6 +308,9 @@ export function createOnPhoto(api) {
   }
   function show() {
     const p = cur(); if (!p) return;
+    if (S.onScreen && S.onScreen !== p) letGo(S.onScreen);
+    S.onScreen = p;
+    for (const L of p.layers || []) if (!L.canvas) L.canvas = layerCanvas(L);
     pic.width = p.read ? p.read.w : 1; pic.height = p.read ? p.read.h : 1;
     if (p.read) pic.getContext('2d').drawImage(p.read.canvas, 0, 0);
     else for (const c of [over, fitC, selC]) { c.width = 1; c.height = 1; } // nothing read: no photo to show
@@ -304,7 +323,7 @@ export function createOnPhoto(api) {
     const p = cur(); if (!p || !p.read) return;
     try { p.fit = fitRead(p.read, api.rest(), api.head(), { mirror: p.mirror, turn: p.turn }); p.error = null; }
     catch (e) { p.fit = null; p.error = e.message || 'I could not read how you stand in this photo.'; }
-    p.layers = null; p.bodyPx = null; S.sel = null;
+    dropLayerCanvases(p); p.layers = null; p.bodyPx = null; S.sel = null;
     show();
   }
   function pickLayer(id) { S.sel = id || null; if (id) api.tried('photoLayers'); compose(); describe(); controls(); }
@@ -323,6 +342,7 @@ export function createOnPhoto(api) {
           const buf = await p.file.arrayBuffer(), focal = exifFocal35(buf);
           const img = await openImage(p.file);
           p.read = await readPhoto(img, focal); if (img.close) img.close();
+          if (run !== S.run) { p.read.canvas.width = p.read.canvas.height = 0; p.read = null; return; } // closed while it was read
           p.fit = fitRead(p.read, api.rest(), api.head());
         } catch (e) { p.error = e.message || 'That photo could not be read.'; }
         p.file = null;
@@ -339,14 +359,14 @@ export function createOnPhoto(api) {
 
   function start() {
     api.closeOthers();
-    root.hidden = false; root.setAttribute('aria-modal', 'true'); S.photos = []; S.at = 0; S.sel = null; say('Pick one or more photos of you. Your shoulders and hips need to show.'); controls();
+    root.hidden = false; root.setAttribute('aria-modal', 'true'); dropPhotos(); S.at = 0; S.sel = null; say('Pick one or more photos of you. Your shoulders and hips need to show.'); controls();
     for (const c of [pic, over, fitC, selC]) { c.width = 1; c.height = 1; }
   }
   function open() { start(); $('#opFile').click(); }
   // straight onto photos already picked (from Match photos of me)
   function openWith(files) { start(); return addFiles(files); }
   function close() {
-    S.run++; root.hidden = true; root.removeAttribute('aria-modal'); S.photos = []; S.pts.clear(); S.g = null; S.sel = null;
+    S.run++; root.hidden = true; root.removeAttribute('aria-modal'); dropPhotos(); S.pts.clear(); S.g = null; S.sel = null;
     for (const c of [pic, over, fitC, selC]) { c.width = 1; c.height = 1; } // the photos go
     $('#opLayersList').textContent = ''; delete $('#opLayersList').dataset.key;
     $('#opFile').value = '';
@@ -359,6 +379,7 @@ export function createOnPhoto(api) {
     const g = c.getContext('2d'); g.drawImage(p.read.canvas, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(over, 0, 0);
     S.sel = sel; drawSel();
     const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+    c.width = c.height = 0;
     if (!blob) { api.toast('The picture could not be made.'); return; }
     await api.save(`tattoos on my photo${S.photos.length > 1 ? ' ' + (S.at + 1) : ''}.jpg`, blob);
   }
@@ -474,6 +495,6 @@ export function createOnPhoto(api) {
       at: S.at, which: S.which, sel: S.sel, down: S.down || null, text: $('#opText').textContent, view: S.view && { k: S.view.k, L: S.view.L + S.view.box.left, T: S.view.T + S.view.box.top },
     }),
     layerPixels: () => { const p = cur(); if (!p || !p.read) return null; return over.getContext('2d').getImageData(0, 0, p.read.w, p.read.h); },
-    refresh: () => { const p = cur(); if (p) { p.layers = null; show(); } },
+    refresh: () => { const p = cur(); if (p) { dropLayerCanvases(p); p.layers = null; show(); } },
   };
 }

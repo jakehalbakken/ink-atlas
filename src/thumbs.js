@@ -8,10 +8,14 @@
 //
 // Each picture is now made once as a small PNG (160 px on its long side, sharp at 3x on a 48 px
 // line), one at a time so only one full picture is ever decoded for it, and kept as an object URL
-// for as long as the page is open. A line shows its thumbnail as soon as it is made.
+// (the last THUMB_KEEP used). A line shows its thumbnail as soon as it is made.
 
 export const THUMB_PX = 160;
-const made = new Map(); // id -> object URL, or null when the picture could not be read
+// At most this many are kept, the least lately used let go first (its object URL revoked), so a
+// long session that opens many projects does not keep every thumbnail it ever made. One asked for
+// again is simply made again. Far more than any one list shows, so a list on screen keeps its own.
+export const THUMB_KEEP = 400;
+const made = new Map(); // id -> object URL, or null when the picture could not be read; oldest use first
 const want = new Map(); // id -> { src, imgs: Set<HTMLImageElement> }
 const order = [];
 let running = false;
@@ -32,12 +36,23 @@ const idFor = (key, src) => { const id = idOf(key, src); return alias.get(id) ||
 
 function setSrc(im, url) { if (url) im.src = url; else im.removeAttribute('src'); }
 
+// A made thumbnail, moved to the newest end as it is used.
+function use(id) { const url = made.get(id); made.delete(id); made.set(id, url); return url; }
+function keep(id, url) {
+  made.delete(id); made.set(id, url);
+  while (made.size > THUMB_KEEP) {
+    const [old, u] = made.entries().next().value; made.delete(old);
+    if (u) URL.revokeObjectURL(u);
+    for (const [to, from] of alias) if (from === old) alias.delete(to); // the new source is made under its own id next time
+  }
+}
+
 // An <img> for a list line: shows the small picture now when it is made, or as soon as it is.
 export function thumbImg(key, src, alt = '') {
   const im = document.createElement('img'); im.alt = alt; im.decoding = 'async'; im.draggable = false;
   if (typeof src !== 'string' || !src) return im;
   const id = idFor(key, src);
-  if (made.has(id)) { setSrc(im, made.get(id)); return im; }
+  if (made.has(id)) { setSrc(im, use(id)); return im; }
   let w = want.get(id); if (!w) { w = { src, imgs: new Set() }; want.set(id, w); order.push(id); }
   w.imgs.add(im); im.dataset.thumb = id;
   pump();
@@ -65,7 +80,7 @@ async function pump() {
       const id = order.shift(), w = want.get(id); want.delete(id); if (!w) continue;
       // nothing on screen wants it any more (the list was drawn again): make it anyway, it is wanted next time
       let url = null; try { url = await shrink(w.src); } catch (e) { url = null; }
-      made.set(id, url);
+      keep(id, url);
       for (const im of w.imgs) if (im.dataset.thumb === id) { setSrc(im, url); delete im.dataset.thumb; }
       // a gap between pictures keeps the page answering while a long list is made
       await new Promise((r) => setTimeout(r, 0));

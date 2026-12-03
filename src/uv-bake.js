@@ -95,18 +95,76 @@ export function bakeSkin({ THREE, renderer, bodyGeometry, skinColor, decals, siz
     target.dispose(); for (const o of owned) o.dispose();
   }
   dilate(raw, size, size, 8);
-  // anything still empty becomes plain skin, so the picture is opaque everywhere
+  // anything still empty becomes plain skin, so the picture is opaque everywhere. Done in
+  // place in `raw`, then turned the right way up one row at a time, so the picture (64 MB
+  // at 4096) is never held twice.
   const s = skinColor.clone().convertLinearToSRGB(), fill = [Math.round(s.r * 255), Math.round(s.g * 255), Math.round(s.b * 255)];
-  const pixels = new Uint8ClampedArray(size * size * 4), row = size * 4;
-  for (let y = 0; y < size; y++) {
-    const from = (size - 1 - y) * row, to = y * row; // GL rows start at the bottom
-    for (let x = 0; x < row; x += 4) {
-      if (raw[from + x + 3]) { pixels[to + x] = raw[from + x]; pixels[to + x + 1] = raw[from + x + 1]; pixels[to + x + 2] = raw[from + x + 2]; }
-      else { pixels[to + x] = fill[0]; pixels[to + x + 1] = fill[1]; pixels[to + x + 2] = fill[2]; }
-      pixels[to + x + 3] = 255;
-    }
+  for (let p = 0; p < raw.length; p += 4) {
+    if (!raw[p + 3]) { raw[p] = fill[0]; raw[p + 1] = fill[1]; raw[p + 2] = fill[2]; }
+    raw[p + 3] = 255;
   }
-  return { pixels, size, inked };
+  flipRowsInPlace(raw, size, size); // GL rows start at the bottom
+  return { pixels: new Uint8ClampedArray(raw.buffer, raw.byteOffset, raw.length), size, inked };
+}
+
+// Turn a picture of w x h RGBA pixels upside down where it lies, one row at a time.
+export function flipRowsInPlace(px, w, h) {
+  const row = w * 4, tmp = new Uint8Array(row);
+  for (let a = 0, b = h - 1; a < b; a++, b--) {
+    const ra = a * row, rb = b * row;
+    tmp.set(px.subarray(ra, ra + row)); px.copyWithin(ra, rb, rb + row); px.set(tmp, rb);
+  }
+  return px;
+}
+
+// The PNG three's USDZExporter writes for a texture (its imageToCanvas, then toBlob): the
+// picture drawn upside down when flipY, made smaller only past maxTextureSize, encoded as
+// PNG. Made here so an export can hand the exporter a 1 x 1 stand-in and swap these bytes
+// in afterwards (swapUsdzTextures), with one picture in memory at a time. The canvas made
+// here is let go before it returns.
+export async function usdzPng(image, { flipY = true, maxTextureSize = 1024 } = {}) {
+  const scale = maxTextureSize / Math.max(image.width, image.height);
+  const c = document.createElement('canvas');
+  try {
+    c.width = image.width * Math.min(1, scale); c.height = image.height * Math.min(1, scale);
+    const g = c.getContext('2d');
+    if (flipY === true) { g.translate(0, c.height); g.scale(1, -1); }
+    g.drawImage(image, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('Could not make a picture for the model');
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally { c.width = c.height = 0; }
+}
+
+// A 1 x 1 picture for the exporter to encode in place of a real one.
+export function standIn() { const c = document.createElement('canvas'); c.width = c.height = 1; return c; }
+
+// The name three's USDZExporter gives a texture's picture in the file.
+export const usdzTextureName = (texture) => `textures/Texture_${texture.source.id}_${texture.flipY}.png`;
+
+// Put each texture's real PNG bytes in place of its stand-in in an unzipped USDZ.
+export function swapUsdzTextures(files, pngs) {
+  for (const [name, bytes] of pngs) {
+    if (!(name in files)) throw new Error('The model is missing a picture');
+    files[name] = bytes;
+  }
+  return files;
+}
+
+// The exporter's own packing (USDZExporter.parseAsync's last step, copied exactly): a
+// stored ZIP with its 64-byte padding, for a file whose pictures were swapped in after.
+export function zipLikeExporter(files, zipSync) {
+  const out = {};
+  let offset = 0;
+  for (const filename in files) {
+    const file = files[filename];
+    const headerSize = 34 + filename.length;
+    offset += headerSize;
+    const offsetMod64 = offset & 63;
+    out[filename] = offsetMod64 !== 4 ? [file, { extra: { 12345: new Uint8Array(64 - offsetMod64) } }] : file;
+    offset = file.length;
+  }
+  return zipSync(out, { level: 0, mtime: new Date() });
 }
 
 // One mesh, split at UV seams: a vertex for every distinct (position, uv) pair.
@@ -138,37 +196,46 @@ export function objText(geometry) {
   return out.join('\n') + '\n';
 }
 
-async function pngOf(pixels, size, paint) {
+function skinCanvasOf(pixels, size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'); g.putImageData(new ImageData(pixels, size, size), 0, 0);
   // paint from Procreate (paint-layer.js), in the same layout, painted over skin and ink
   if (paint) { g.imageSmoothingQuality = 'high'; g.drawImage(paint, 0, 0, size, size); }
-  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-  if (!blob) throw new Error('Could not make the skin picture');
-  return { blob, canvas: c };
+  return c;
 }
 
 // kind: 'usdz' (one file: Procreate, Files, AR Quick Look) or 'obj' (ZIP: model.obj, model.mtl, skin.png).
 export async function exportPaintedModel({ THREE, renderer, bodyGeometry, skinColor, decals, state, kind = 'usdz', size, paint = null }) {
   const height = state.heightCm ?? 175;
   if (!Number.isFinite(height) || height < 50 || height > 300) throw new Error('Invalid body height');
-  const baked = bakeSkin({ THREE, renderer, bodyGeometry, skinColor, decals, size });
+  let baked = bakeSkin({ THREE, renderer, bodyGeometry, skinColor, decals, size });
+  const bakedSize = baked.size, inked = baked.inked;
   const geometry = texturedBody({ THREE, bodyGeometry, scale: height / 175 });
-  const { blob: png, canvas } = await pngOf(baked.pixels, baked.size, paint);
+  let canvas = skinCanvasOf(baked.pixels, bakedSize, paint);
+  baked = null; // the canvas holds the picture now
   try {
     if (kind === 'usdz') {
       const { USDZExporter } = await import('three/examples/jsm/exporters/USDZExporter.js');
-      const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.flipY = true;
+      const { unzipSync, zipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+      // The exporter gets a 1 x 1 stand-in and the real picture is swapped in after, so the
+      // skin picture and the exporter's own copy of it are never in memory together.
+      const map = new THREE.CanvasTexture(standIn()); map.colorSpace = THREE.SRGBColorSpace; map.flipY = true;
       const material = new THREE.MeshStandardMaterial({ map, roughness: 0.75, metalness: 0 });
       const mesh = new THREE.Mesh(geometry, material); mesh.name = 'body';
       const scene = new THREE.Scene(); scene.add(mesh);
       try {
-        const data = await new USDZExporter().parseAsync(scene, { quickLookCompatible: true, maxTextureSize: baked.size, ar: { anchoring: { type: 'plane' }, planeAnchoring: { alignment: 'horizontal' } } });
-        return { blob: new Blob([data], { type: 'model/vnd.usdz+zip' }), name: 'ink-atlas-model.usdz', size: baked.size, inked: baked.inked };
+        const png = await usdzPng(canvas, { flipY: map.flipY, maxTextureSize: bakedSize });
+        canvas.width = canvas.height = 0; canvas = null;
+        const data = await new USDZExporter().parseAsync(scene, { quickLookCompatible: true, maxTextureSize: bakedSize, ar: { anchoring: { type: 'plane' }, planeAnchoring: { alignment: 'horizontal' } } });
+        const files = swapUsdzTextures(unzipSync(new Uint8Array(data)), [[usdzTextureName(map), png]]);
+        return { blob: new Blob([zipLikeExporter(files, zipSync)], { type: 'model/vnd.usdz+zip' }), name: 'ink-atlas-model.usdz', size: bakedSize, inked };
       } finally { map.dispose(); material.dispose(); }
     }
+    const png = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    if (!png) throw new Error('Could not make the skin picture');
+    canvas.width = canvas.height = 0; canvas = null;
     const { zipStored } = await import('./obj-export.js');
-    const enc = new TextEncoder(), manifest = { format: 'obj-uv-baked', units: 'meters', heightCm: height, texture: `${baked.size}x${baked.size}`, tattoos: baked.inked, uvBaked: true, includesNotes: false, includesSourceArtwork: false };
+    const enc = new TextEncoder(), manifest = { format: 'obj-uv-baked', units: 'meters', heightCm: height, texture: `${bakedSize}x${bakedSize}`, tattoos: inked, uvBaked: true, includesNotes: false, includesSourceArtwork: false };
     const files = [
       { name: 'model.obj', data: enc.encode(objText(geometry)) },
       { name: 'model.mtl', data: enc.encode('newmtl skin\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nillum 1\nmap_Kd skin.png\n') },
@@ -176,6 +243,6 @@ export async function exportPaintedModel({ THREE, renderer, bodyGeometry, skinCo
       { name: 'README.txt', data: enc.encode('Ink Atlas body with your tattoos painted into one skin texture (skin.png).\nUnzip, keep the three files together, and open model.obj in your 3D app.\nUnits are meters. The body is in its standing pose.\n') },
       { name: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 2)) },
     ];
-    return { blob: zipStored(files), name: 'ink-atlas-model-obj.zip', size: baked.size, inked: baked.inked };
-  } finally { geometry.dispose(); }
+    return { blob: zipStored(files), name: 'ink-atlas-model-obj.zip', size: bakedSize, inked };
+  } finally { geometry.dispose(); if (canvas) canvas.width = canvas.height = 0; }
 }
