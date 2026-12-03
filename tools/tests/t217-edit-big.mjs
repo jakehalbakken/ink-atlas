@@ -41,13 +41,13 @@ export default async function (p) {
   assert.equal(tex.count, 87, 'all 87 show');
   assert.ok(Math.max(...small) <= 512, 'a 3 cm piece holds 512 at most');
   assert.equal(Math.max(...bigger), 1024, 'an 8 cm piece that is picked keeps 1024');
-  assert.ok(bigger.filter((v) => v === 1024).length <= 1 && bigger.some((v) => v === 768), 'with 87 showing, the 8 cm pieces not picked are drawn at 768');
+  assert.ok(bigger.filter((v) => v === 1024).length <= 1 && bigger.some((v) => v === 512), 'with 87 showing, the 8 cm pieces not picked are drawn at 512');
   assert.ok(tex.mb < 650, `87 showing layers hold far less than before (${tex.mb} MB, was about 1000)`);
   // a small piece made bigger gets its sharper picture back
   await p.evaluate(() => { const s = JSON.parse(JSON.stringify(window.__ink.state())); s.tattoos.find((t) => t.id === 'big5').width = 0.1; window.__ink.loadState(s); });
   await wait(1500);
   // with 87 showing, a piece not picked is drawn a step smaller, and the picked one at full size (2026-12-03)
-  assert.equal((await p.evaluate(() => window.__ink.inkCaps())).big5, 768, 'grown to 10 cm among 87 showing and not picked, it is drawn at 768');
+  assert.equal((await p.evaluate(() => window.__ink.inkCaps())).big5, 512, 'grown to 10 cm among 87 showing and not picked, it is drawn at 512');
   await p.evaluate(() => window.__ink.select('big5'));
   await p.waitForFunction(() => (window.__ink.inkCaps() || {}).big5 === 1024, { timeout: 8000 });
   assert.equal((await p.evaluate(() => window.__ink.inkCaps())).big5, 1024, 'picked, it is drawn at 1024 again');

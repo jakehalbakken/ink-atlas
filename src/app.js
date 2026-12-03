@@ -681,7 +681,7 @@ function asDrawn(t, max = 2048) {
 // 768 to 512): still about 5 texels a millimetre on a 15 cm piece, far more than the screen shows of
 // it from where the whole body or a limb is in view, and a little over half the memory. The picked
 // one is drawn at full size, so a close look at what is being worked on stays sharp (2026-12-03).
-function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)), cap = longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; return crowd > CROWD && t.id !== selectedId ? Math.max(512, cap === 1024 ? 768 : 512) : cap; }
+function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)), cap = longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; if (t.id === selectedId || crowd <= CROWD) return cap; return crowd > CROWD * 1.75 ? 512 : Math.max(512, cap === 1024 ? 768 : 512); } // more than 35 showing: the ones not picked at 512 (2026-12-03, Jake still closed with about 50 showing)
 function inkTexture(t, enc = 'screen') {
   const wa = imgEls[t.img] ? warpArt(t) : null, im = wa ? wa.canvas : imgEls[t.img], aspect = wa ? wa.aspect : t.aspect, topDown = wa ? true : t.imageTopDown; const c = document.createElement('canvas');
   // On screen a piece gets about 16 texels a millimetre of skin (512 at least, 1024 at most) along its
@@ -2458,7 +2458,10 @@ async function cleanupSelectedNow(linked=false) {
   const art = state.artworks?.[t.artworkId];
   const source = art?.source || prior;
   const linkedCount = t.artworkId ? state.tattoos.filter(x => x.artworkId === t.artworkId).length : 1;
-  markTried('cleanupStudio');
+  markTried('cleanupStudio'); if (crowd > CROWD) markTried('cleanupLight');
+  // Clean up takes the whole screen and its own pictures: the caches made for the body view go first, so
+  // its memory comes on top of less (2026-12-03, Jake: still closing while cleaning up a new tattoo)
+  warpSrcCache.clear(); for (const a of warpArtCache.values()) if (a && a.canvas) a.canvas.width = a.canvas.height = 0; warpArtCache.clear(); inkPixels = new WeakMap(); try { releaseDecoded(true); } catch (e) { /* only a tidy-up */ }
   // a Clean up of this picture that the iPad closed part way comes back as it was (src/cleanup-draft.js)
   const kept = await readDraft(), draft = draftFits(kept, t) ? kept : null;
   if (draft) markTried('cleanupKept');
@@ -4023,6 +4026,7 @@ const SHOW = {
   realSize: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bRealSize', 'Real size on screen shows it at its true size. Hold the iPad to your skin.']; },
   handles: () => { if (!needTattoo()) return null; return ['#hSize', 'Drag this corner to resize. Drag the dot above the tattoo to turn it.']; },
   palette: () => { toggle('#share', true); paletteReady = buildPalette(); return ['#cSwatches', 'Saves your skin and ink colours as a palette Procreate opens.']; },
+  cleanupLight: () => { if (!needTattoo()) return null; return ['#bCleanup', 'With lots of tattoos showing, open Clean up on a new one. The body view lets go of what it was holding first, and the cutout tool lets go when you close it.']; },
   cleanup: () => { if (!needTattoo()) return null; return ['#bCleanup', 'Opens the cleanup. Pick a tool on the left, pinch to zoom, and tap Done when it looks right.']; },
   editProcreate: () => { if (!needTattoo()) return null; return ['#bProcreate', 'Sends this tattoo to Procreate. Copy All there, then tap Paste here.']; },
   moreFolds: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#editorAdvanced details.fold[data-fold=check] > summary', 'More controls opens to short headings now. Tap one to open it, and it stays open next time.']; },

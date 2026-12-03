@@ -149,6 +149,13 @@ export function loadSegmenter() {
   }
   return ready;
 }
+// Let the model and its WebAssembly memory go (2026-12-03: kept for the whole visit, it sat on top of a
+// big project's ink while Jake placed and cleaned up a new tattoo, and the iPad closed the page).
+// The next Cut out loads it again.
+export function releaseSegmenter() {
+  const was = ready; ready = null;
+  if (was) was.then((s) => { try { s.close(); } catch (e) { /* already gone */ } }, () => {});
+}
 // Confidence (0..1) at the canvas's size for a tap at canvas pixel (x, y).
 export async function segmentAt(canvas, x, y) {
   const segmenter = await loadSegmenter();

@@ -294,7 +294,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
   const linkedCount = Math.max(0, Math.floor(+options.linkedCount || 0));
 
   return new Promise(resolve => {
-    const made = madeHere = [];
+    const made = madeHere = []; let cutoutUsed = false;
     const previousFocus = document.activeElement;
     const host = document.createElement('div'); host.id = 'ink-cleanup'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-labelledby', 'ic-title');
     const keyOf = m => Object.keys(TOOL_KEYS).find(k => TOOL_KEYS[k] === m)?.toUpperCase();
@@ -740,6 +740,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (cutting) return; cutting = true; endLive(); const keep = $('#ic-cutout-keep').value;
       say('Finding the tattoo. The first time takes a moment while the cutout tool loads.', true); host.setAttribute('aria-busy', 'true');
       try {
+        cutoutUsed = true; // its model is let go when Clean up closes
         const { segmentAt, tapMask, applyCutout } = await import('./auto-cutout.js');
         if (!cut || cut.w !== work.width || cut.h !== work.height) { const base = wctx.getImageData(0, 0, work.width, work.height), canvas = canvasOf(work.width, work.height); canvas.getContext('2d').putImageData(base, 0, 0); cut = { base, canvas, w: work.width, h: work.height, masks: [], steps: [] }; }
         const conf = await segmentAt(cut.canvas, p.x, p.y); if (settled || !cut) return;
@@ -913,7 +914,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const onHide = () => { if (document.hidden) saveDraft(); };
     if (options.keep) { draftTimer = setInterval(draftTick, 1500); document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', onHide); }
     const stopDrafting = (thrownAway) => { clearInterval(draftTimer); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onHide); if (thrownAway && ownDraft) clearDraft(); };
-    const finish = result => { if (settled) return; settled = true; stopDrafting(result == null); if (livePending) cancelAnimationFrame(livePending); document.removeEventListener('keydown', keyOutside, true); document.removeEventListener('paste', onPaste, true); window.removeEventListener('blur', cancelStroke); observer.disconnect(); host.remove(); previousFocus?.focus?.(); resolve(result); emptyAll(made, new Set()); for (const c of host.querySelectorAll('canvas')) c.width = c.height = 0; if (madeHere === made) madeHere = null; };
+    const finish = result => { if (settled) return; settled = true; stopDrafting(result == null); if (livePending) cancelAnimationFrame(livePending); document.removeEventListener('keydown', keyOutside, true); document.removeEventListener('paste', onPaste, true); window.removeEventListener('blur', cancelStroke); observer.disconnect(); host.remove(); previousFocus?.focus?.(); resolve(result); emptyAll(made, new Set()); for (const c of host.querySelectorAll('canvas')) c.width = c.height = 0; if (madeHere === made) madeHere = null; if (cutoutUsed) import('./auto-cutout.js').then((m) => m.releaseSegmenter(), () => {}); };
     const askCancel = () => { if (!dirty()) return finish(null); confirmBox.hidden = false; button('keep').focus(); };
 
     // Pointers: one finger or the Pencil uses the tool, two fingers pinch and pan in every tool.
