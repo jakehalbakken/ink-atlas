@@ -130,7 +130,7 @@ export class SkinDrawing {
     else this.bg.clearRect(r[0], r[1], r[2], r[3]);
     this.redraw(r);
   }
-  cut(img, r) { const c = canvasOf(img.width, img.height), g = ctx(c); g.putImageData(img, 0, 0); return g.getImageData(r[0], r[1], r[2], r[3]); }
+  cut(img, r) { const c = canvasOf(img.width, img.height), g = ctx(c); g.putImageData(img, 0, 0); const out = g.getImageData(r[0], r[1], r[2], r[3]); c.width = c.height = 0; return out; }
   apply(step, which) {
     for (const p of step.patches) { const g = p.on === 'mask' ? this.mg : this.g; if (!g) continue; g.putImageData(p[which], p.rect[0], p.rect[1]); this.redraw(p.rect); }
     this.changed = true;
@@ -148,6 +148,9 @@ export class SkinDrawing {
     const c = canvasOf(box.w, box.h); c.getContext('2d').drawImage(this.art, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
     const url = c.toDataURL('image/png'); c.width = c.height = 0; return url;
   }
-  dispose() { for (const c of [this.art, this.buf, this.tmp]) c.width = c.height = 0; if (this.mask) this.mask.width = this.mask.height = 0; this.history = new StrokeHistory(); }
+  // The view and its texture are this drawing's own: app.js swaps the layer back to its saved
+  // picture in the same task (closeSkinDraw is always followed by syncDecals), so nothing draws
+  // them again. Disposing twice is harmless if the layer frees the texture as well.
+  dispose() { for (const c of [this.art, this.buf, this.tmp, this.view]) c.width = c.height = 0; if (this.mask) this.mask.width = this.mask.height = 0; this.tex.dispose(); this.history = new StrokeHistory(); }
 }
 function same(a, b) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i += 4) if (a[i + 3] !== b[i + 3] || a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) return false; return true; }
