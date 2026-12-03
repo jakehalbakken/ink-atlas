@@ -127,7 +127,46 @@ const freshState = () => ({ app: 'ink-atlas-proto', v: 2, tattoos: [], skin: 1, 
 let state = freshState();
 // every saved file is numbered from the last export of its kind in this project (export-names.js)
 setFileNamer(makeNamer(() => state.projectName));
-let images = {}; // key -> dataURL
+let images = {}; // key -> data URL, or a blob: URL once the picture is on this device's disk (below)
+// Pictures held as Blobs (2026-12-03, Jake: "still crashing when im trying to place and clean up a new
+// tattoo"). Every picture of the project was kept in the page as its data URL text, about 3 MB each
+// for real artwork and 170 MB for 50 pieces, on top of the ink. Once a picture is safely in its own
+// record on this device it is held instead as a Blob behind a blob: URL, which an <img> opens just the
+// same while the bytes stay outside the page's own memory. Anything that keeps or sends a picture
+// (saves, earlier saves, Projects, backup files, the artist pages, Clean up's draft) reads it back
+// as its data URL first through dataOf, and the store and the shelf refuse to keep a blob: URL.
+const blobByUrl = new Map(); // blob: URL -> Blob
+const isPicUrl = (v) => typeof v === 'string' && (v.startsWith('data:image/') || (v.startsWith('blob:') && blobByUrl.has(v)));
+const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('A picture could not be read back')); r.readAsDataURL(b); });
+async function dataOf(v) {
+  if (typeof v !== 'string' || !v.startsWith('blob:')) return v;
+  const b = blobByUrl.get(v); if (!b) throw new Error('A picture could not be read back');
+  return blobToDataUrl(b);
+}
+// a map of pictures with every one as its data URL, for anything that keeps or sends them
+async function asDataMap(map) { const o = {}; for (const k of Object.keys(map)) o[k] = await dataOf(map[k]); return o; }
+let blobsOk = null; // each picture is checked: read back from its Blob it must be the very same text
+const toBlobQueue = []; let toBlobRunning = false;
+function holdAsBlobs(keys) {
+  for (const k of keys) if (!toBlobQueue.includes(k)) toBlobQueue.push(k);
+  if (toBlobRunning) return; toBlobRunning = true;
+  (async () => {
+    try {
+      while (toBlobQueue.length) {
+        const k = toBlobQueue.shift(), v = images[k];
+        if (typeof v !== 'string' || !v.startsWith('data:image/') || !store || !store.isStored || !store.isStored(k) || loadingImg.has(k)) continue;
+        let b = null; try { b = await (await fetch(v)).blob(); } catch (e) { b = null; }
+        if (!b || !b.size) continue;
+        let back = null; try { back = await blobToDataUrl(b); } catch (e) { back = null; }
+        if (back !== v) { blobsOk = blobsOk || false; continue; } // read back differently: this one stays as text
+        blobsOk = true;
+        if (images[k] !== v) continue; // given a new picture meanwhile
+        const u = URL.createObjectURL(b); blobByUrl.set(u, b); images[k] = u; markTried('picsLight');
+        await new Promise((r) => setTimeout(r, 30)); // the page keeps answering while a big project is done
+      }
+    } finally { toBlobRunning = false; }
+  })();
+}
 const imgEls = {}; // key -> HTMLImageElement
 let selectedId = null;
 let tapPlaceId = null;
@@ -541,7 +580,7 @@ function reshape(fn) { const an = anchorsNow(); fn(); applyShape(); applyAnchors
 /* ---------- decals ---------- */
 const loadingImg = new Map(); // one picture opening is shared by everything asking for it
 function loadImg(keyName) {
-  if(typeof images[keyName]!=='string'||!images[keyName].startsWith('data:image/'))return Promise.resolve(null);
+  if(!isPicUrl(images[keyName]))return Promise.resolve(null);
   if (imgEls[keyName]) return Promise.resolve(imgEls[keyName]);
   if (loadingImg.has(keyName)) return loadingImg.get(keyName);
   const p = new Promise((res) => { const im = new Image(); im.onload = () => { loadingImg.delete(keyName); if (images[keyName] === src) imgEls[keyName] = im; res(im); }; im.onerror = () => { loadingImg.delete(keyName); res(null); }; const src = images[keyName]; im.src = src; });
@@ -1171,6 +1210,8 @@ function renderFollow() {
 }
 let account = null, store = null, saveTimer = 0, saving = false, saveAgain = false, dirty = false, warnedSave = false, saveFails = 0, saveRetry = 0, askedPersist = false, lastAuto = Date.now();
 function usedImages() { const o = {}; for (const k of imageKeysFor(state)) if (images[k]) o[k] = images[k]; return o; }
+// the same, every picture as its data URL, for anything that keeps a copy or sends a file
+const usedData = () => asDataMap(usedImages());
 // A project with nothing of yours in it: no tattoos but the samples, no paint, wraps, references or comments.
 // Such a project is never saved over an unreadable save, kept as an earlier copy, or sent over the account copy.
 const isSample = (t) => /\(sample\)$/.test(String((t && t.name) || ''));
@@ -1218,6 +1259,7 @@ async function flushSave() {
     const res = await store.save(state, usedImages());
     if (res && res.other && !toldOther) { toldOther = true; toast('This project was also changed in another window. That version is kept in Share > Find my saves.', null, null, 10000); }
     if (!dirty) { setSaved(saveFails ? 'Saved on this device again' : 'Saved on this device'); if (account) account.saved(); }
+    holdAsBlobs(Object.keys(usedImages()).filter((k) => typeof images[k] === 'string' && images[k].startsWith('data:image/')));
     saveFails = 0; clearTimeout(saveRetry);
     if (!askedPersist) { askedPersist = true; store.persist(); }
     if (Date.now() - lastAuto > 5 * 60000) { lastAuto = Date.now(); keepRecovery('While you were working'); }
@@ -1274,8 +1316,8 @@ function keepRecovery(reason) { return store && store.ok && !looksBlank(state) ?
 // project on screen is left exactly as it was.
 async function openProject(rawState, imgs) {
   imgs = imgs && typeof imgs === 'object' ? imgs : {};
-  const c = cleanState(rawState, (k) => typeof imgs[k] === 'string' && imgs[k].startsWith('data:image'));
-  for (const k of imageKeysFor(c.state)) if (!images[k] && typeof imgs[k]==='string' && imgs[k].startsWith('data:image/')) images[k] = imgs[k];
+  const c = cleanState(rawState, (k) => isPicUrl(imgs[k]));
+  for (const k of imageKeysFor(c.state)) if (!images[k] && isPicUrl(imgs[k])) images[k] = imgs[k];
   // opened a few at a time, and a picture only hidden layers use is checked and let go straight away,
   // so a big project never holds every picture open at once (2026-11-29: 87 layers, about 640 MB)
   const shownKeys = new Set(c.state.tattoos.filter((t) => !t.hidden).map((t) => t.img)), opened = new Set(), aspects = {};
@@ -2465,7 +2507,9 @@ async function cleanupSelectedNow(linked=false) {
   // a Clean up of this picture that the iPad closed part way comes back as it was (src/cleanup-draft.js)
   const kept = await readDraft(), draft = draftFits(kept, t) ? kept : null;
   if (draft) markTried('cleanupKept');
-  const result = await editArtwork(images[source] || images[prior], images[prior], art?.cleanupSession, { linkedCount, linked, widthInches: inchesOf(t).w, draft, keep: { tattooId: id, img: prior, name: t.name || '' } });
+  // Clean up keeps its own draft on the device, so it is given the pictures as data URLs, never blob: URLs
+  let srcData, priorData; try { priorData = await dataOf(images[prior]); srcData = images[source] ? await dataOf(images[source]) : priorData; } catch (e) { toast('That picture could not be read back. Nothing changed.'); return; }
+  const result = await editArtwork(srcData, priorData, art?.cleanupSession, { linkedCount, linked, widthInches: inchesOf(t).w, draft, keep: { tattooId: id, img: prior, name: t.name || '' } });
   if (!result) return;
   if (result.used?.includes('select')) markTried('cleanupSelect');
   if (result.used?.includes('move')) markTried('cleanupMove');
@@ -4001,6 +4045,7 @@ const SHOW = {
   sleeveCanvas: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pmSleeveSend', 'Tap this and pick an arm or leg. The file opens in Procreate with that limb flat at real size and each tattoo on its own layer. Draw on Draw new pieces here or on a tattoo\'s layer, share it back as PSD and tap Bring the sleeve back.']; },
   bigLight: () => { layersDock.setOpen(true, true); return ['#ldList', 'Leave lots of tattoos showing here and edit one. The others hold a lighter copy of their picture while you work, so the page has room to stay open.']; },
   plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
+  picsLight: () => [null, 'Nothing to tap: once a picture is saved on this iPad, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In ChatGPT, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
@@ -6493,7 +6538,7 @@ $('#openPhotoFit').addEventListener('click',oneAtATime(async()=>{
  try{const {openPhotoFit}=await import('./photo-fit.js');await openPhotoFit({THREE,state:JSON.parse(before),bodyMaterial:skinMat,onApplyCopy:async params=>{
   if(JSON.stringify(state)!==before)throw new Error('The project changed. Reopen the fitting preview.');
   const proposed=cleanState({...state,figure:params.figure,muscle:params.muscle,weight:params.weight,heightCm:params.heightCm,fit:params.fit},k=>!!images[k]).state;
-  const shelf=await openProjectShelf();try{await shelf.create((state.projectName||'My tattoos')+' · before fitting',{state,images:usedImages()});}finally{shelf.close();}
+  const shelf=await openProjectShelf();try{await shelf.create((state.projectName||'My tattoos')+' · before fitting',{state,images:await usedData()});}finally{shelf.close();}
   if(JSON.stringify(state)!==before)throw new Error('The project changed. Its earlier copy is safely kept, but fitting was not applied.');
   snapshot();reshape(()=>{for(const k of ['figure','muscle','weight','heightCm','fit'])state[k]=proposed[k];});state.projectName=(state.projectName||'My tattoos')+' · fitted copy';if(account)account.unbind();commit();fullBody();toast('Fitted copy opened. The original is kept in Projects.');
  }});}catch(e){toast('Could not open photo fitting: '+e.message);}
@@ -6652,7 +6697,7 @@ $('#openPlanning').addEventListener('click',oneAtATime(async()=>{
 $('#openProjects').addEventListener('click', oneAtATime(async () => {
  cancelGesture();toggle('#planMenu',false);
  try {
-  const result = await openShelf({ current: () => ({state,images:usedImages()}), currentName:state.projectName || 'My tattoos' });
+  const result = await openShelf({ current: async () => ({state,images:await usedData()}), currentName:state.projectName || 'My tattoos' });
   if (!result) return;
   snapshot();
   if (result.action === 'new') { state = freshState(); state.projectName='New project'; selectedId=null; }
@@ -7524,7 +7569,8 @@ function posesSheet() {
   return out.toDataURL('image/png');
 }
 let posesLast = null;
-function artistPacket() {
+async function artistPacket() {
+  const pics = await usedData(); // every picture as its data URL, written into the page
   const oldCur = {...cur}, oldGoal = {...goal}, oldGlide = glide, oldSolo = soloIds, oldKinds = {...kindOff};
   const views = [];
   try {
@@ -7533,7 +7579,7 @@ function artistPacket() {
       fullBody(theta); Object.assign(cur, goal); applyCam();
       views.push({label,dataUrl:shot(false)});
     }
-    return makeArtistPacket({name:state.projectName || 'My tattoo plan',heightCm:state.heightCm,views,tattoos:state.tattoos,images,artworks:state.artworks || {},notes:state.notes || '',drawings:state.drawings || [],bodySurface:{positions:bodyGeo.attributes.position.array,index:bodyGeo.index.array}});
+    return makeArtistPacket({name:state.projectName || 'My tattoo plan',heightCm:state.heightCm,views,tattoos:state.tattoos,images:pics,artworks:state.artworks || {},notes:state.notes || '',drawings:state.drawings || [],bodySurface:{positions:bodyGeo.attributes.position.array,index:bodyGeo.index.array}});
   } finally {
     Object.assign(cur,oldCur); Object.assign(goal,oldGoal); glide=oldGlide; soloIds=oldSolo; Object.assign(kindOff, oldKinds);
     applyCam(); syncDecals(); needsRender=true;
@@ -7780,7 +7826,7 @@ $('#cSwatches').addEventListener('click', async () => {
   toggle('#share', false); paletteReady = null;
   await saveFile(p.file, p.blob);
 });
-$('#cPacket').addEventListener('click', () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } const html=artistPacket(); toggle('#share',false); saveFile('ink-atlas-artist-packet.html',new Blob([html],{type:'text/html'})); });
+$('#cPacket').addEventListener('click', async () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } let html; try { html = await artistPacket(); } catch (e) { toast('The artist page could not be made: a picture could not be read back.'); return; } toggle('#share',false); saveFile('ink-atlas-artist-packet.html',new Blob([html],{type:'text/html'})); });
 function bodySignature(){return JSON.stringify([state.figure,state.muscle,state.weight,Object.keys(state.fit||{}).sort().map(k=>[k,state.fit[k]]),state.genitals,state.heightCm]);}
 async function sketchPatch() {
   cancelGesture();toggle('#share',false);
@@ -8274,7 +8320,7 @@ $('#cModelOpen').addEventListener('click',()=>$('#modelFile').click());
 $('#modelFile').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;toggle('#share',false);try{if(file.size>25*1024*1024)throw new Error('Use a GLB under 25 MiB.');const {openModelPreview}=await import('./model-preview.js');await openModelPreview({THREE,buffer:await file.arrayBuffer(),name:file.name});}catch(e){toast('Could not preview model: '+e.message);}});
 $('#cV47Source').addEventListener('click',()=>{const source=state.v47Source;if(source)saveFile('ink-atlas-original-import.ink.json',JSON.stringify({format:'ink-atlas-portable',project:source.project,assets:source.assets}));});
 $('#cV47').addEventListener('click',async()=>{
- toggle('#share',false);try{const {exportV47Project}=await import('./v47-export.js');const bundle=exportV47Project({state,images:usedImages(),savedAt:new Date().toISOString()});
+ toggle('#share',false);try{const {exportV47Project}=await import('./v47-export.js');const bundle=exportV47Project({state,images:await usedData(),savedAt:new Date().toISOString()});
  const host=el('section',{class:'scrim',id:'v47Export',role:'dialog','aria-modal':'true','aria-label':'Original v47 compatibility export'});host.style.zIndex=10000;
  const panel=el('div',{class:'modal glass'},el('h2',{text:'Original v47 compatibility export'}),el('p',{text:'Not a lossless or visually identical round trip. Keep the full rebuild backup. The original app has not been runtime-tested with this export.'}));
  const details=el('details',{},el('summary',{text:'What carries across and what stays in the backup'}));const list=el('ul');for(const text of bundle.report.limitations||[])list.append(el('li',{text}));details.append(list);panel.append(details);
@@ -8283,12 +8329,13 @@ $('#cV47').addEventListener('click',async()=>{
 });
 // The backup is built in pieces, one per picture, so a big project never needs the whole file as one
 // string in memory first (with 87 layers that was a few hundred megabytes at once). Same file as before.
-function backupBlob(d = new Date()) {
-  const imgs = usedImages(), parts = [JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: d.toISOString(), state }).slice(0, -1), ',"images":{'];
-  let first = true; for (const k of Object.keys(imgs)) { if (imgs[k] === undefined) continue; parts.push((first ? '' : ',') + JSON.stringify(k) + ':' + JSON.stringify(imgs[k])); first = false; }
-  parts.push('}}'); return new Blob(parts, { type: 'application/json' });
+// A picture held as a Blob is read back one at a time and added to the file as it goes (2026-12-03).
+async function backupBlob(d = new Date()) {
+  const imgs = usedImages(); let out = new Blob([JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: d.toISOString(), state }).slice(0, -1), ',"images":{']);
+  let first = true; for (const k of Object.keys(imgs)) { if (imgs[k] === undefined) continue; const v = await dataOf(imgs[k]); out = new Blob([out, (first ? '' : ',') + JSON.stringify(k) + ':' + JSON.stringify(v)]); first = false; }
+  return new Blob([out, '}}'], { type: 'application/json' });
 }
-function backupNow() { const d = new Date(), p2 = (n) => String(n).padStart(2, '0'); saveFile(`ink-atlas-backup-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`, backupBlob(d)); }
+async function backupNow() { const d = new Date(), p2 = (n) => String(n).padStart(2, '0'); let b; try { b = await backupBlob(d); } catch (e) { toast('The backup could not be made: a picture could not be read back. Nothing was lost.'); return; } saveFile(`ink-atlas-backup-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`, b); }
 $('#cBackup').addEventListener('click', () => { toggle('#share', false); backupNow(); });
 /* ---------- find my saves: every copy kept on this device ---------- */
 const tatText = (n, real) => { const k = real == null ? n : real; return k ? `${k} tattoo${k === 1 ? '' : 's'}` : n ? 'Only the samples' : 'No tattoos'; };
@@ -8340,7 +8387,7 @@ async function offerFindSaves() {
 // Bring back pictures a kept copy has lost: from this device (the screen, any record, set-aside
 // saves, projects) and then the account's artwork, which is never deleted. A tattoo whose picture
 // is still nowhere gets a plain stand-in with its name, so its place, size and name come back.
-const goodImg = (v) => typeof v === 'string' && v.startsWith('data:image/');
+const goodImg = (v) => isPicUrl(v);
 function standIn(name) {
   const c = document.createElement('canvas'); c.width = 400; c.height = 400; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.strokeStyle = '#555'; g.lineWidth = 10; g.setLineDash([26, 18]); g.strokeRect(14, 14, 372, 372);
@@ -8538,7 +8585,7 @@ function tick(now) {
 
 /* ---------- boot ---------- */
 (async function boot() {
-  store = await openStore();
+  store = await openStore(); if (store.setResolver) store.setResolver(dataOf);
   // before the project opens, so its tattoos sit on the scan they were placed on; a storage that does
   // not answer must never hold the project back, so it gives up after a few seconds
   scanSaved = await Promise.race([scanRead(), new Promise((res) => setTimeout(() => res(null), 3000))]);
@@ -8584,7 +8631,7 @@ function tick(now) {
 /* ---------- your account (src/account.js, src/cloud.js) ---------- */
 // The project on screen stays on this device first; the account keeps a second copy in step.
 function startAccount() {
-  const keepOnShelf = async (reason) => { const shelf = await openProjectShelf(); try { await shelf.create(reason + ' · ' + new Date().toLocaleString(), { state, images: usedImages() }); } finally { shelf.close(); } };
+  const keepOnShelf = async (reason) => { const shelf = await openProjectShelf(); try { await shelf.create(reason + ' · ' + new Date().toLocaleString(), { state, images: await usedData() }); } finally { shelf.close(); } };
   const clearHistory = () => { undoStack.length = 0; redoStack.length = 0; refreshUndo(); };
   account = createAccount({
     snapshot: () => ({ state, images: usedImages() }),
@@ -8691,13 +8738,14 @@ window.__ink = {
   redraw: () => { needsRender = true; },
   onPhoto: () => onPhoto.state(), onPhotoLayer: () => { const im = onPhoto.layerPixels(); return im && { w: im.width, h: im.height, data: im.data }; },
   gpu: () => ({ ...renderer.info.memory, programs: renderer.info.programs?.length || 0 }),
-  backupSame: async () => { const d = new Date(); return (await backupBlob(d).text()) === JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: d.toISOString(), state, images: usedImages() }); },
+  backupSame: async () => { const d = new Date(); return (await (await backupBlob(d)).text()) === JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: d.toISOString(), state, images: await usedData() }); },
   putImage: (dataUrl) => { const k = uid(); images[k] = dataUrl; return k; }, loadImage: (k) => loadImg(k).then(Boolean),
   thumbs: () => thumbStats(), thumbsIdle: () => thumbsIdle(), inkCaps: () => Object.fromEntries(state.tattoos.filter((t) => decals[t.id] && decals[t.id].tex && decals[t.id].tex.image).map((t) => [t.id, Math.max(decals[t.id].tex.image.width, decals[t.id].tex.image.height)])),
   // what the page holds, for the memory checks (2026-11-29): pictures as text, decoded pictures, ink pictures, undo
 releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   mem: () => { const strs = Object.values(images).filter((v) => typeof v === 'string'), els = Object.values(imgEls).filter(Boolean), held = Object.values(decals).filter((d) => d.tex && d.tex.image);
-    return { images: strs.length, imageMB: Math.round(strs.reduce((a, v) => a + v.length, 0) / 1048576), decoded: els.length, decodedMB: Math.round(els.reduce((a, im) => a + (im.naturalWidth || 0) * (im.naturalHeight || 0) * 4, 0) / 1048576), inkTex: held.length, inkMB: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576), undo: undoStack.length, undoMB: +(undoStack.reduce((a, j) => a + j.length, 0) / 1048576).toFixed(1), warpSrc: warpSrcCache.size, warpArt: warpArtCache.size, artInk: artInkByKey.size, decals: Object.keys(decals).length }; },
+    const blobs = strs.filter((v) => v.startsWith('blob:')), texts = strs.filter((v) => !v.startsWith('blob:'));
+    return { images: strs.length, imageMB: Math.round(texts.reduce((a, v) => a + v.length, 0) / 1048576), blobs: blobs.length, blobMB: Math.round(blobs.reduce((a, v) => a + ((blobByUrl.get(v) || {}).size || 0), 0) / 1048576), decoded: els.length, decodedMB: Math.round(els.reduce((a, im) => a + (im.naturalWidth || 0) * (im.naturalHeight || 0) * 4, 0) / 1048576), inkTex: held.length, inkMB: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576), undo: undoStack.length, undoMB: +(undoStack.reduce((a, j) => a + j.length, 0) / 1048576).toFixed(1), warpSrc: warpSrcCache.size, warpArt: warpArtCache.size, artInk: artInkByKey.size, decals: Object.keys(decals).length }; },
   outlines: () => ({ held: Object.entries(decals).filter(([, d]) => d.outline.material.map).map(([id]) => id), shows: Object.entries(decals).filter(([, d]) => d.outline.visible && d.outline.material.visible).map(([id]) => id) }),
   inkTex: () => { const held = Object.values(decals).filter((d) => d.tex && d.tex.image); return { count: held.length, mb: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576) }; }, // canvas plus GPU copy with its smaller sizes
   self: () => ({ mode: selfV.mode, yaw: selfV.yaw, pitch: selfV.pitch, fov: camera.fov, near: camera.near, cam: camera.position.toArray(), look: new V3(0, 0, -1).applyQuaternion(camera.quaternion).toArray(), eye: selfV.mode ? selfFrame().eye : null, flip: canvas.style.transform, text: $('#selfText').textContent, best: selfV.best, base: selfV.bestBase, hand: selfV.mode === 'mirror' ? selfHand() : null, share: (id) => { const t = state.tattoos.find((x) => x.id === id); return t ? selfShare(t) : null; }, washOn: !!(selfV.mesh && selfV.mesh.visible), phone: !!(selfV.phone && selfV.phone.visible) }), selfDrag: (dx, dy) => selfDrag(dx, dy), selfPinch: (r) => selfPinch(r), selfTap: (x, y) => selfTap(x, y), selfiePicture: () => selfiePicture(),
@@ -8767,7 +8815,7 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   loadState: (s) => { state = s; selectedId = null; skinMat.color.set(skinColor()); adoptState(); commit(); },
   positions: () => bodyGeo.attributes.position.array, bodyIndex: () => bodyGeo.index.array, v1Positions: shapePositionsV1,
   store: () => store, flush: flushSave, looksBlank: () => looksBlank(state), blankHold: () => ({ guardSave, holdBlank }), lostLook: (o) => findLostPictures(o), lostCount: () => state.tattoos.filter(isLost).length, account: () => account && account.status(), accountApi: () => account, undo, saved: () => ({ dirty, saving, text: $('#saved').textContent }),
-  surfaceAt: (o, d) => surfaceAt(new V3(...o), new V3(...d)), gapNow: (id) => { const t0 = performance.now(), g = nearestGap(state.tattoos.find((q) => q.id === id)); return { g, ms: performance.now() - t0 }; }, addArt: (url, name, place) => addImage(url, name, place), commitTest: commit, grabsAt: (x, y, slop = 0) => onSelectedInk(x, y, slop), closeUp: (id) => closeUpShot(state.tattoos.find((q) => q.id === id)), uvAt: (x, y) => { const t = sel(), d = t && decals[t.id], h = hitBody(x, y); if (!d || !h) return null; ray.setFromCamera(ndc(x, y), camera); const q = poseView.withPosed(() => ray.intersectObject(d.mesh, false), [d.mesh]).find((q) => Math.abs(q.distance - h.distance) < 0.012); return q && q.uv ? [q.uv.x, q.uv.y] : null; }, wrapShare: (id) => { const w = wrapInfo(state.tattoos.find((q) => q.id === id)); return w ? { share: w.share, limb: w.L.key, r: w.at.r } : null; }, wrapRound: (id) => wrapRound(state.tattoos.find((q) => q.id === id)), girthHere: (id) => girthHere(state.tattoos.find((q) => q.id === id)), gestMode: () => (gest ? (gest.limb ? 'wrap' : gest.mode) : null), aim: (t, r, theta = goal.theta, phi = goal.phi) => { Object.assign(goal, { tx: t[0], ty: t[1], tz: t[2], r, theta, phi, roll: 0 }); Object.assign(cur, goal); needsRender = true; }, cam: () => [camera.position.x, camera.position.y, camera.position.z].map((v) => +v.toFixed(4)), select: (id) => select(id, false), showMe: (key) => showMe({ show: key }), screenOfPos: (p) => { const v = screenOf(new V3(...p)); return { x: v.x, y: v.y }; }, pins: () => ({ on: pins.on, n: pinNotes().length, openCount: pinNotes().filter((n) => !n.done).length, listShown: !$('#pinList').hidden, listItems: [...document.querySelectorAll('#pinListItems li')].map((li) => li.textContent), replies: document.querySelectorAll('#pinReplies li').length, resolveLabel: $('#pinResolve').textContent, canDelete: !$('#pinDelete').hidden, pending: !!pins.pending, open: pins.open, shown: [...pins.els.values()].filter((e) => !e.b.hidden).length, label: $('#pinsBtn').textContent }), pinsOn, openPin, turnToPin, answerShown: () => !$('#approveRow').hidden, imageOf: (k) => images[k], commentOnly: () => commentOnly, suggesting: () => (suggesting ? suggesting.id : null), undoLen: () => undoStack.length, refs: () => ({ open: !$('#refs').hidden, viewing: refsUi.open, tiles: document.querySelectorAll('#refsGrid .refTile').length, count: $('#bRefs').textContent }),
+  surfaceAt: (o, d) => surfaceAt(new V3(...o), new V3(...d)), gapNow: (id) => { const t0 = performance.now(), g = nearestGap(state.tattoos.find((q) => q.id === id)); return { g, ms: performance.now() - t0 }; }, addArt: (url, name, place) => addImage(url, name, place), commitTest: commit, grabsAt: (x, y, slop = 0) => onSelectedInk(x, y, slop), closeUp: (id) => closeUpShot(state.tattoos.find((q) => q.id === id)), uvAt: (x, y) => { const t = sel(), d = t && decals[t.id], h = hitBody(x, y); if (!d || !h) return null; ray.setFromCamera(ndc(x, y), camera); const q = poseView.withPosed(() => ray.intersectObject(d.mesh, false), [d.mesh]).find((q) => Math.abs(q.distance - h.distance) < 0.012); return q && q.uv ? [q.uv.x, q.uv.y] : null; }, wrapShare: (id) => { const w = wrapInfo(state.tattoos.find((q) => q.id === id)); return w ? { share: w.share, limb: w.L.key, r: w.at.r } : null; }, wrapRound: (id) => wrapRound(state.tattoos.find((q) => q.id === id)), girthHere: (id) => girthHere(state.tattoos.find((q) => q.id === id)), gestMode: () => (gest ? (gest.limb ? 'wrap' : gest.mode) : null), aim: (t, r, theta = goal.theta, phi = goal.phi) => { Object.assign(goal, { tx: t[0], ty: t[1], tz: t[2], r, theta, phi, roll: 0 }); Object.assign(cur, goal); needsRender = true; }, cam: () => [camera.position.x, camera.position.y, camera.position.z].map((v) => +v.toFixed(4)), select: (id) => select(id, false), showMe: (key) => showMe({ show: key }), screenOfPos: (p) => { const v = screenOf(new V3(...p)); return { x: v.x, y: v.y }; }, pins: () => ({ on: pins.on, n: pinNotes().length, openCount: pinNotes().filter((n) => !n.done).length, listShown: !$('#pinList').hidden, listItems: [...document.querySelectorAll('#pinListItems li')].map((li) => li.textContent), replies: document.querySelectorAll('#pinReplies li').length, resolveLabel: $('#pinResolve').textContent, canDelete: !$('#pinDelete').hidden, pending: !!pins.pending, open: pins.open, shown: [...pins.els.values()].filter((e) => !e.b.hidden).length, label: $('#pinsBtn').textContent }), pinsOn, openPin, turnToPin, answerShown: () => !$('#approveRow').hidden, imageOf: (k) => images[k], imageData: (k) => dataOf(images[k]), blobsNow: () => ({ ok: blobsOk, held: Object.values(images).filter((v) => typeof v === 'string' && v.startsWith('blob:')).length, queue: toBlobQueue.length }), commentOnly: () => commentOnly, suggesting: () => (suggesting ? suggesting.id : null), undoLen: () => undoStack.length, refs: () => ({ open: !$('#refs').hidden, viewing: refsUi.open, tiles: document.querySelectorAll('#refsGrid .refTile').length, count: $('#bRefs').textContent }),
   // how much of each artwork lands on the skin (share of its rectangle covered) and how evenly
   // (the worst 10% of triangles' skin area per picture area, against the piece's own scale)
   // where the ink itself lies on the skin, read from the decal and its own texture: the middle and the area

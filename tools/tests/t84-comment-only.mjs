@@ -119,7 +119,7 @@ export default async function (p) {
     await until(q, () => window.__ink.refs().tiles === 1, null, 'the picture is on the board');
     const ref = await q.evaluate(() => window.__ink.state().refs[0]);
     assert.equal(ref.tattooId, t0, 'pinned to the tattoo it was added from'); assert.equal(ref.by, 'Mara'); assert.ok(Math.abs(ref.aspect - 1.6) < 0.01, 'keeps its shape');
-    assert.match(await q.evaluate((k) => window.__ink.imageOf(k) || '', ref.img), /^data:image\/jpeg/, 'kept as a JPEG');
+    assert.match(await q.evaluate(async (k) => (await window.__ink.imageData(k)) || '', ref.img), /^data:image\/jpeg/, 'kept as a JPEG');
     await q.screenshot({ path: 'shots/t84-refs.png' });
     await q.click('.refTile'); await wait(200);
     await q.type('#refText', 'This line weight');

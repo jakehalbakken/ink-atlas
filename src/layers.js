@@ -92,7 +92,7 @@ export function openLayers({getState,change,select,getImages=()=>({}),onTransfor
       const item=el('div','il-item'+(selected.has(t.id)?' on':'')+(t.hidden?' hidden':'')),line=el('div','il-line');
       const label=el('label','il-check'),check=el('input');check.type='checkbox';check.checked=selected.has(t.id);check.setAttribute('aria-label',`Tick ${t.name}`);
       check.addEventListener('change',()=>{if(check.checked)selected.add(t.id);else selected.delete(t.id);render();});label.append(check,el('span','il-box'));
-      const thumb=el('span','il-thumb');if(typeof images[t.img]==='string'&&images[t.img].startsWith('data:image/'))thumb.append(thumbImg(t.img,images[t.img]));
+      const thumb=el('span','il-thumb');if(typeof images[t.img]==='string'&&/^(data:image\/|blob:)/.test(images[t.img]))thumb.append(thumbImg(t.img,images[t.img]));
       const group=groupOf(state,t),bits=[t.status==='existing'?'On my skin':'Planned'];if(group)bits.push(group.name);if(t.locked&&t.status!=='existing')bits.push('Locked');if(t.hidden)bits.push('Hidden');
       const name=btn('',()=>{close();select(t.id);},'il-name');name.append(el('b','',t.name||'Tattoo'),el('small','',bits.join(' · ')));name.setAttribute('aria-label',`Edit ${t.name}`);
       const eye=btn('',()=>{endSolo();mutate(s=>changeSelected(s,[t.id],{hidden:!t.hidden}));note(t.hidden?`${t.name} hidden.`:`${t.name} showing.`);},'btn il-icon il-eye'+(t.hidden?' off':''));

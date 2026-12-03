@@ -5,6 +5,8 @@ const nameOf = (v) => String(v || 'Untitled project').trim().slice(0, 80) || 'Un
 const idOf = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 function snapshotOf(value) {
   if (!value || !value.state || !Array.isArray(value.state.tattoos) || !value.images || typeof value.images !== 'object') throw new Error('This project cannot be copied safely.');
+  // a picture held as a blob: URL lives only as long as the page, so it is never kept as one
+  if (Object.values(value.images).some((v) => typeof v === 'string' && v.startsWith('blob:'))) throw new Error('This project cannot be copied safely.');
   return copy({state: value.state, images: value.images});
 }
 export async function openProjectShelf() {

@@ -78,7 +78,20 @@ export async function openStore() {
   // A picture this page already wrote is checked, not trusted: another copy of the app open on the same
   // device (a second tab, the home-screen app and Safari) can have removed it since, and a save that
   // only named it would then point at nothing (2026-11-20).
-  const putImages = (s, imgs, keys) => { for (const k of keys) { if (!stored.has(k)) { s.put(imgs[k], 'img:' + k); continue; } const c = s.count('img:' + k); c.onsuccess = guarded(s, () => { if (!c.result) s.put(imgs[k], 'img:' + k); }); } };
+  // A picture the page holds as a Blob (a blob: URL, 2026-12-03) is never written as that URL: one not on
+  // disk yet is turned back into its data URL before the transaction (`ready`), and one found missing from
+  // disk inside it is listed in `late` and written straight after, in a transaction of its own.
+  const isData = (v) => typeof v === 'string' && v.startsWith('data:image/');
+  const putImages = (s, imgs, keys, ready = {}, late = []) => {
+    for (const k of keys) {
+      const v = isData(imgs[k]) ? imgs[k] : ready[k];
+      if (!stored.has(k)) { if (!isData(v)) throw new Error('A picture could not be read back to save it'); s.put(v, 'img:' + k); continue; }
+      const c = s.count('img:' + k); c.onsuccess = guarded(s, () => { if (c.result) return; if (isData(v)) s.put(v, 'img:' + k); else late.push(k); });
+    }
+  };
+  let resolve = null; // blob: URL -> data URL, given by the page
+  const readyFor = async (imgs, keys) => { const out = {}; for (const k of keys) if (!stored.has(k) && !isData(imgs[k])) { const v = resolve && typeof imgs[k] === 'string' ? await resolve(imgs[k]) : null; if (!isData(v)) throw new Error('A picture could not be read back to save it'); out[k] = v; } return out; };
+  const putLate = async (imgs, late) => { if (!late.length) return; const vals = {}; for (const k of late) { const v = isData(imgs[k]) ? imgs[k] : resolve ? await resolve(imgs[k]) : null; if (!isData(v)) throw new Error('A picture could not be read back to save it'); vals[k] = v; } await tx('readwrite', (s) => { for (const k of late) s.put(vals[k], 'img:' + k); }); };
   // Every picture key a stored record names: the project, each earlier save, the list of them and each set-aside save.
   const namedBy = (key, v, into) => {
     if (!v || typeof v !== 'object') return;
@@ -91,6 +104,10 @@ export async function openStore() {
 
   return {
     ok: startedOk,
+    // How a picture held as a blob: URL is read back as its data URL when it has to be written.
+    setResolver(fn) { resolve = typeof fn === 'function' ? fn : null; },
+    // True when this picture is known to be in its own record on this device.
+    isStored(k) { return stored.has(k); },
     // How many times the connection was opened again after it was lost (for the checks).
     get reopened() { return reopened; },
     // For the checks only: drop the connection the way WebKit does.
@@ -112,8 +129,9 @@ export async function openStore() {
       if (!startedOk) throw new Error('Storage is off');
       const keys = Object.keys(imgs).filter((k) => typeof imgs[k] === 'string');
       const sid = newId(); let other = false;
+      const ready = await readyFor(imgs, keys); let late = [];
       await tx('readwrite', (s) => {
-        putImages(s, imgs, keys);
+        late = []; putImages(s, imgs, keys, ready, late);
         const g = s.get('project');
         g.onsuccess = guarded(s, () => {
           const cur = g.result, write = () => s.put({ format: 2, state, imageKeys: keys, savedAt: Date.now(), sid }, 'project');
@@ -125,6 +143,7 @@ export async function openStore() {
           } else write();
         });
       });
+      await putLate(imgs, late);
       mine = sid; keys.forEach((k) => stored.add(k));
       return { other };
     },
@@ -141,8 +160,9 @@ export async function openStore() {
       const json = JSON.stringify(state), sig = sigOf(json);
       if (index.length && index[0].sig === sig) return false;
       const keys = imageKeysFor(state).filter((k) => typeof imgs[k] === 'string');
-      let added = false;
-      await tx('readwrite', (s) => { putImages(s, imgs, keys); pushRecovery(s, JSON.parse(json), keys, reason, (kept) => { added = kept; }); });
+      let added = false; const ready = await readyFor(imgs, keys); let late = [];
+      await tx('readwrite', (s) => { late = []; putImages(s, imgs, keys, ready, late); pushRecovery(s, JSON.parse(json), keys, reason, (kept) => { added = kept; }); });
+      await putLate(imgs, late);
       keys.forEach((k) => stored.add(k)); return added;
     },
     async loadRecovery(id) {
@@ -151,7 +171,7 @@ export async function openStore() {
       return { state: rec.state, images: await imagesFor(Array.isArray(rec.imageKeys) ? rec.imageKeys : []) };
     },
     // Set an unreadable project aside, artwork included, so nothing later can overwrite it.
-    async quarantine(raw, images) { if (!startedOk) return false; try { await tx('readwrite', (s) => { s.put({ raw, images, at: Date.now() }, 'quarantine:' + Date.now()); }); return true; } catch (e) { return false; } },
+    async quarantine(raw, images) { if (!startedOk) return false; try { if (images && typeof images === 'object' && Object.values(images).some((v) => typeof v === 'string' && v.startsWith('blob:'))) { const out = {}; for (const [k, v] of Object.entries(images)) out[k] = typeof v === 'string' && v.startsWith('blob:') && resolve ? await resolve(v) : v; images = out; } await tx('readwrite', (s) => { s.put({ raw, images, at: Date.now() }, 'quarantine:' + Date.now()); }); return true; } catch (e) { return false; } },
     // The project record exactly as stored, set aside before anything replaces it. False when it cannot be read.
     async setAsideCurrent() {
       if (!startedOk) return false;
