@@ -146,6 +146,24 @@ async function dataOf(v) {
 // a map of pictures with every one as its data URL, for anything that keeps or sends them
 async function asDataMap(map) { const o = {}; for (const k of Object.keys(map)) o[k] = await dataOf(map[k]); return o; }
 let blobsOk = null; // each picture is checked: read back from its Blob it must be the very same text
+// The Blob reads back as the very same text: a plain base64 data URL of the same type, as many bytes
+// as the text holds, and the same last group of letters (the one place base64 can be written two ways),
+// which says so without making a second copy of the text. Anything else is read back whole and compared.
+const B64URL = /^data:(image\/[a-z0-9.+-]+);base64,[A-Za-z0-9+/]*={0,2}$/;
+async function sameAsText(b, v) {
+  const m = B64URL.exec(v);
+  if (m && b.type === m[1]) {
+    const comma = v.indexOf(',') + 1, len = v.length - comma;
+    const pad = v.endsWith('==') ? 2 : v.endsWith('=') ? 1 : 0;
+    if (len % 4 === 0 && b.size === len / 4 * 3 - pad) {
+      if (!b.size) return true;
+      const r = b.size % 3 || 3, tail = new Uint8Array(await b.slice(b.size - r).arrayBuffer());
+      return btoa(String.fromCharCode(...tail)) === v.slice(-4);
+    }
+  }
+  let back = null; try { back = await blobToDataUrl(b); } catch (e) { back = null; }
+  return back === v;
+}
 const toBlobQueue = [], later = new Set(); let toBlobRunning = false;
 function holdAsBlobs(keys) {
   for (const k of keys) if (!toBlobQueue.includes(k)) toBlobQueue.push(k);
@@ -158,8 +176,7 @@ function holdAsBlobs(keys) {
         if (loadingImg.has(k)) { later.add(k); continue; } // still being opened: tried again once it is
         let b = null; try { b = await (await fetch(v)).blob(); } catch (e) { b = null; }
         if (!b || !b.size) continue;
-        let back = null; try { back = await blobToDataUrl(b); } catch (e) { back = null; }
-        if (back !== v) { blobsOk = blobsOk || false; continue; } // read back differently: this one stays as text
+        if (!(await sameAsText(b, v))) { blobsOk = blobsOk || false; continue; } // reads back differently: this one stays as text
         blobsOk = true;
         if (images[k] !== v) continue; // given a new picture meanwhile
         const u = URL.createObjectURL(b); blobByUrl.set(u, b); sameThumb(k, v, u); images[k] = u;
