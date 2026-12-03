@@ -86,6 +86,7 @@ import { painMap, painFor, smoothLevels, painColour, painWords, painLine, vertex
 import { OFF_LIMITS, clearance, inkSeeds, vertexAreas, halfGirth, acrossAt, roomByRegion, roomColour, roomSummary, inchWords, coveredArea, coveredByArea, coveredText } from './room.js';
 import { whereItSits } from './where.js';
 import { areaFor, frameFor, followAreas, dropEmptyAreas } from './body-areas.js';
+import { isCodeName, plainName } from './tattoo-name.js';
 import { sessionHours, sessionText, planText } from './estimate.js';
 import { evenness, evennessText, limbLine, straighten, readsFor } from './symmetry.js';
 import { planSittings, dayWords, sittingHours, sittingsCalendar, clearOn, tripClash, sleepLine, sittingCost, planCalendar, planCalendarText, planCalendarFile } from './sittings.js';
@@ -513,10 +514,19 @@ function inkIdsAt(x,y,bodyHit=hitBody(x,y)) {
 let lastInkTap=null;
 
 function nearestIndex(p) { const P = bodyGeo.attributes.position.array, end = vertEnd(); let best = 0, bd = Infinity; for (let i = 0; i < end; i += 3) { const d = (P[i] - p[0]) ** 2 + (P[i + 1] - p[1]) ** 2 + (P[i + 2] - p[2]) ** 2; if (d < bd) { bd = d; best = i / 3; } } return best; }
+// The skin under a point on the body: of everything the line in from just off the skin meets, the
+// spot nearest the point itself. The first thing met was used before, and with the arms hanging at the
+// sides that was the hand or forearm over a piece on the outside of the thigh (2026-12-03: a thigh
+// piece said how far round "your arm" it went).
+function skinHit(pos, normal, far = 0.25, out = 0.06) {
+  const n = new V3(...normal).normalize(), p = new V3(...pos); ray.set(p.clone().addScaledVector(n, out), n.clone().negate()); ray.far = far;
+  const hits = ray.intersectObject(body, false); ray.far = Infinity;
+  let best = null, bd = Infinity; for (const h of hits) { const d = h.point.distanceToSquared(p); if (d < bd) { bd = d; best = h; } }
+  return best;
+}
 function anchorsNow() {
   return state.tattoos.map((t) => {
-    const n = new V3(...t.normal).normalize(); ray.set(new V3(...t.pos).addScaledVector(n, 0.06), n.clone().negate()); ray.far = 0.25;
-    const h = ray.intersectObject(body, false)[0]; ray.far = Infinity;
+    const h = skinHit(t.pos, t.normal);
     if (h && h.face && h.barycoord) return { v: [h.face.a, h.face.b, h.face.c], w: [h.barycoord.x, h.barycoord.y, h.barycoord.z] };
     const i = nearestIndex(t.pos); return { v: [i, i, i], w: [1, 0, 0] };
   });
@@ -529,40 +539,90 @@ function applyAnchors(an) {
 }
 function reshape(fn) { const an = anchorsNow(); fn(); applyShape(); applyAnchors(an); }
 /* ---------- decals ---------- */
+const loadingImg = new Map(); // one picture opening is shared by everything asking for it
 function loadImg(keyName) {
   if(typeof images[keyName]!=='string'||!images[keyName].startsWith('data:image/'))return Promise.resolve(null);
   if (imgEls[keyName]) return Promise.resolve(imgEls[keyName]);
-  return new Promise((res) => { const im = new Image(); im.onload = () => { imgEls[keyName] = im; res(im); }; im.onerror = () => res(null); im.src = images[keyName]; });
+  if (loadingImg.has(keyName)) return loadingImg.get(keyName);
+  const p = new Promise((res) => { const im = new Image(); im.onload = () => { loadingImg.delete(keyName); if (images[keyName] === src) imgEls[keyName] = im; res(im); }; im.onerror = () => { loadingImg.delete(keyName); res(null); }; const src = images[keyName]; im.src = src; });
+  loadingImg.set(keyName, p); return p;
 }
 // A hidden layer keeps no opened picture (2026-11-29, Jake: "randomly refreshing while I'm trying to
 // place a tattoo"): 87 layers held every picture open at full size, about 7 MB each and 640 MB in all,
 // with only 17 showing, and an iPad closes a page that holds that much. What is showing, the tattoo
 // that is picked, a version being looked at and the paint keep theirs; the rest is let go a couple of
 // seconds after it is hidden and opened again (from the saved picture, nothing lost) when it shows.
-const decodeWait = new Set(), decodeFailed = new Set(); let releaseTimer = 0, decodeFreed = 0, decodeGot = false;
+// Showing pieces in a big project keep no opened picture either, once their ink is on the body
+// (2026-12-03, Jake: "still fucking having crashes", 50 layers with 49 showing): the ink picture on the
+// body is made from the opened one and then holds everything the screen needs, so keeping both was
+// about 7 MB a piece twice over. The picked tattoo, one whose ink still has to be made (a new look,
+// an undo), a version being looked at and the paint keep theirs, and while Share, Procreate or Plan is
+// open every showing picture is opened again, a few at a time, for the files made there.
+const CROWD = 20; // more showing pieces than this is a big project
+let crowd = 0; // how many pieces show, counted by syncDecals
+const decodeWait = new Set(), decodeFailed = new Set(), decodeQueue = []; let releaseTimer = 0, decodeFreed = 0, decodeGot = false, decodeHoldUntil = 0;
+const FILE_PANELS = ['#share', '#pcMenu', '#planMenu'];
+const filesOpen = () => FILE_PANELS.some((id) => { const n = $(id); return !!n && !n.hidden; });
 function decodedWanted() {
-  const want = new Set();
-  for (const t of state.tattoos) if (!t.hidden || t.id === selectedId) want.add(t.img);
+  const want = new Set(), all = filesOpen() || Date.now() < decodeHoldUntil || crowd <= CROWD;
+  for (const t of state.tattoos) {
+    if (t.id === selectedId) { want.add(t.img); continue; }
+    if (t.hidden) continue;
+    if (all) { want.add(t.img); continue; }
+    const d = decals[t.id]; if (!d || !d.tex || d.texKey !== texKeyOf(t)) want.add(t.img); // its ink still has to be made
+  }
   if (peek && peek.v) want.add(peek.v.img);
   if (state.paint && state.paint.img) want.add(state.paint.img);
+  if (skinDraw && skinDraw.id) { const t = state.tattoos.find((q) => q.id === skinDraw.id); if (t) want.add(t.img); }
   return want;
 }
-function keepDecodedRight() {
-  const want = decodedWanted();
-  for (const k of want) {
-    if (imgEls[k] || decodeWait.has(k) || decodeFailed.has(k) || typeof images[k] !== 'string') continue;
+// opens what is wanted, four at a time, so showing many layers at once never opens them all together
+function pumpDecode() {
+  while (decodeWait.size < 4 && decodeQueue.length) {
+    const k = decodeQueue.shift(); if (imgEls[k] || decodeWait.has(k) || typeof images[k] !== 'string') continue;
     decodeWait.add(k);
     loadImg(k).then((im) => {
       decodeWait.delete(k); if (im) decodeGot = true; else decodeFailed.add(k); // one that will not open is not tried again and again
-      if (!decodeWait.size && decodeGot) { decodeGot = false; syncDecals(); renderUI(); }
+      pumpDecode();
+      if (!decodeWait.size && !decodeQueue.length && decodeGot) { decodeGot = false; syncDecals(); renderUI(); }
     });
   }
+}
+function keepDecodedRight() {
+  const want = decodedWanted();
+  for (const k of want) if (!imgEls[k] && !decodeWait.has(k) && !decodeFailed.has(k) && typeof images[k] === 'string' && !decodeQueue.includes(k)) decodeQueue.push(k);
+  pumpDecode();
   clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000);
 }
 function releaseDecoded(now) {
-  if (!now && (merging || exporting || skinDraw)) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
+  if (!now && (merging || exporting || skinDraw || filesOpen() || Date.now() < decodeHoldUntil)) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
   const want = decodedWanted(), tattooKeys = new Set(state.tattoos.map((t) => t.img));
   for (const k of Object.keys(imgEls)) if (tattooKeys.has(k) && !want.has(k) && typeof images[k] === 'string') { delete imgEls[k]; decodeFreed++; }
+}
+// Every showing picture opened, for something that reads them all (a file, a print, a sleeve). Keeps
+// them for two minutes after, so a file made in steps never finds one let go half way.
+async function decodeShown(hold = true) {
+  if (hold) decodeHoldUntil = Date.now() + 120000;
+  const keys = [...new Set(state.tattoos.filter((t) => !t.hidden || t.id === selectedId).map((t) => t.img))].filter((k) => !imgEls[k] && typeof images[k] === 'string');
+  for (let i = 0; i < keys.length; i += 4) await Promise.all(keys.slice(i, i + 4).map((k) => loadImg(k)));
+  if (hold) decodeHoldUntil = Date.now() + 120000;
+}
+const shownUnopened = () => state.tattoos.some((t) => !t.hidden && !imgEls[t.img] && typeof images[t.img] === 'string' && !decodeFailed.has(t.img));
+function watchFilePanels() {
+  for (const id of FILE_PANELS) {
+    const n = $(id); if (!n) continue;
+    // opening one opens every showing picture in the background
+    new MutationObserver(() => { if (!n.hidden) decodeShown(false); else keepDecodedRight(); }).observe(n, { attributes: true, attributeFilter: ['hidden'] });
+    // a tap there before they are all open waits for them, then goes through, so no file leaves a piece out
+    n.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
+      decodeHoldUntil = Date.now() + 120000; // what it starts may close the panel and carry on for a while
+      if (b.dataset.waited === '1' || !shownUnopened()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      toast('Getting your pictures ready.', null, null, 1500);
+      decodeShown().then(() => { b.dataset.waited = '1'; try { b.click(); } finally { delete b.dataset.waited; } });
+    }, true);
+  }
 }
 /* ---------- warped artwork (src/ink-warp.js) ---------- */
 // A warped tattoo's picture is its artwork bent into the warp's shape, drawn upright (as it looks
@@ -617,7 +677,11 @@ function asDrawn(t, max = 2048) {
 // enc: 'screen' (the body on screen), 'raw' (plain multiply of the adjusted ink, for files that
 // carry their own blend mode, like the PSD), 'linear' (for skin pictures baked in linear light).
 // The long side of a piece's picture on screen, in three steps so a resize remakes it at most twice.
-function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)); return longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; }
+// With more than CROWD pieces showing, the ones not picked are drawn a step smaller (1024 to 768,
+// 768 to 512): still about 5 texels a millimetre on a 15 cm piece, far more than the screen shows of
+// it from where the whole body or a limb is in view, and a little over half the memory. The picked
+// one is drawn at full size, so a close look at what is being worked on stays sharp (2026-12-03).
+function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)), cap = longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; return crowd > CROWD && t.id !== selectedId ? Math.max(512, cap === 1024 ? 768 : 512) : cap; }
 function inkTexture(t, enc = 'screen') {
   const wa = imgEls[t.img] ? warpArt(t) : null, im = wa ? wa.canvas : imgEls[t.img], aspect = wa ? wa.aspect : t.aspect, topDown = wa ? true : t.imageTopDown; const c = document.createElement('canvas');
   // On screen a piece gets about 16 texels a millimetre of skin (512 at least, 1024 at most) along its
@@ -709,8 +773,7 @@ let startTriRays = 0;
 function startTriangle(t) {
   const key = t.id != null ? t.id : null, hit = key != null && startTriCache.get(key);
   if (hit && hit.idx === bodyGeo.index && onTriangle(hit.tri, t.pos, t.normal)) return hit.tri;
-  const n = new V3(...t.normal).normalize(); ray.set(new V3(...t.pos).addScaledVector(n, 0.06), n.clone().negate()); ray.far = 0.3;
-  const h = ray.intersectObject(body, false)[0]; ray.far = Infinity; startTriRays++;
+  const h = skinHit(t.pos, t.normal, 0.3); startTriRays++;
   if (h && h.faceIndex != null) { if (key != null) { startTriCache.set(key, { tri: h.faceIndex, idx: bodyGeo.index }); if (startTriCache.size > 2000) startTriCache.delete(startTriCache.keys().next().value); } return h.faceIndex; }
   const I = bodyGeo.index.array, P = bodyGeo.attributes.position.array; let best = 0, bd = Infinity;
   for (let tri = 0; tri < I.length / 3; tri++) { const a = I[tri * 3] * 3, b = I[tri * 3 + 1] * 3, c = I[tri * 3 + 2] * 3; const cx = (P[a] + P[b] + P[c]) / 3 - t.pos[0], cy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3 - t.pos[1], cz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3 - t.pos[2]; const d = cx * cx + cy * cy + cz * cz; if (d < bd) { bd = d; best = tri; } }
@@ -941,6 +1004,7 @@ function freeTexture(tex) {
 }
 function syncDecals() {
   keepSelectedInView();
+  crowd = state.tattoos.reduce((n, t) => n + (t.hidden ? 0 : 1), 0);
   const ids = new Set(state.tattoos.map((t) => t.id));
   for (const id of Object.keys(decals)) if (!ids.has(id)) { const d = decals[id]; decalGroup.remove(d.mesh, d.outline); d.mesh.geometry.dispose(); freeTexture(d.tex); d.mesh.material.dispose(); freeTexture(d.outline.material.map); d.outline.material.dispose(); delete decals[id]; }
   state.tattoos.forEach((t0, i) => {
@@ -1232,7 +1296,20 @@ async function openProject(rawState, imgs) {
   for (const t of usable) if (!t.aspect) t.aspect = aspects[t.img];
   state = c.state; selectedId = null; skinMat.color.set(skinColor()); adoptState();
   for (const id of c.replace) { const t = state.tattoos.find((x) => x.id === id); if (t) { const h = nextSlot(); t.pos = h.pos; t.normal = h.normal; } }
+  try { plainNames(); } catch (e) { /* a name is never a reason not to open */ }
   return { dropped, replaced: c.replace.length };
+}
+// A tattoo named with a file's code ("AF364765-CF99-...", what the iPad calls some shared photos) is
+// named for where it sits instead ("Left thigh piece"), once, when the project opens. Only the name
+// changes. Returns how many were renamed.
+function plainNames() {
+  let n = 0; if (commentOnly) return 0;
+  for (const t of state.tattoos) {
+    if (!isCodeName(t.name)) continue;
+    const was = t.name; t.name = plainName(was, areaOfTattoo(t), state.tattoos.filter((q) => q !== t).map((q) => q.name)); n++;
+    const a = state.artworks && t.artworkId && state.artworks[t.artworkId]; if (a && a.name === was) a.name = t.name;
+  }
+  return n;
 }
 function whenText(at) {
   const d = new Date(at), now = new Date(), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -1324,6 +1401,7 @@ async function addImage(dataUrl, name, place) {
   }
   const k = uid(); images[k] = src; await loadImg(k);
   const p = place || nextSlot();
+  if (isCodeName(name)) { let area = null; try { area = areaOfTattoo({ pos: p.pos }); } catch (e) { /* named plainly */ } name = plainName(name, area, state.tattoos.map((q) => q.name)); } // never a file's code as its name
   const t = { id: uid(), name: name || 'Tattoo', img: k, imageTopDown:true, aspect: im.naturalWidth / im.naturalHeight, pos: p.pos, normal: p.normal, width: p.width || 0.11, rot: p.rot || 0, opacity: p.opacity ?? 0.92, flip: false, locked: false, hidden: false };
   for (const k of ['wrap', 'bend', 'taper']) if (p[k]) t[k] = p[k];
   if (p.warp) t.warp = structuredClone(p.warp);
@@ -1424,9 +1502,7 @@ function limbMove(G, x, y) {
 // A tattoo's middle moved by a step over the skin, kept on the skin (rest positions, like everything
 // placed), or null where there is no skin there.
 function followSkin(t, delta) {
-  const n = new V3(...t.normal).normalize(), p = new V3(...t.pos).add(delta);
-  ray.set(p.clone().addScaledVector(n, 0.04), n.clone().negate()); ray.far = 0.1;
-  const h = ray.intersectObject(body, false)[0]; ray.far = Infinity;
+  const p = new V3(...t.pos).add(delta), h = skinHit(p.toArray(), t.normal, 0.1, 0.04);
   return h ? { pos: h.point.toArray(), normal: h.normal.clone().normalize().toArray() } : null;
 }
 function two() { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; }
@@ -3920,6 +3996,9 @@ const SHOW = {
   drawNew: () => ['#drawNew', 'Tap Procreate, then Draw on a spot you paint.'],
   drawSkin: () => { layersDock.setOpen(true, true); return ['#drawSkin', 'Tap the brush, paint a spot of skin, then tap Draw here.']; },
   sleeveCanvas: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pmSleeveSend', 'Tap this and pick an arm or leg. The file opens in Procreate with that limb flat at real size and each tattoo on its own layer. Draw on Draw new pieces here or on a tattoo\'s layer, share it back as PSD and tap Bring the sleeve back.']; },
+  bigLight: () => { layersDock.setOpen(true, true); return ['#ldList', 'Leave lots of tattoos showing here and edit one. The others hold a lighter copy of their picture while you work, so the page has room to stay open.']; },
+  plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
+  legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In ChatGPT, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
@@ -4203,8 +4282,7 @@ function suggestEnd(send) {
   suggesting = null; document.body.classList.remove('suggesting'); $('#suggestBar').hidden = true;
   const moved = after && SUGGEST_KEYS.some((k) => JSON.stringify(after[k]) !== JSON.stringify(was[k]));
   if (!send || !moved) { commit(); refreshUndo(); if (send) toast('Move, size or turn it first, then send.'); return; }
-  const n = new V3(...after.normal).normalize(); ray.set(new V3(...after.pos).addScaledVector(n, 0.06), n.clone().negate()); ray.far = 0.25;
-  const h = ray.intersectObject(body, false)[0]; ray.far = Infinity;
+  const h = skinHit(after.pos, after.normal);
   const note = { id: uid(), text: $('#suggestNote').value.trim().slice(0, 500) || `Suggested a new spot for ${was.name || 'this tattoo'}`, by: myName(), at: todayIso(), tattooId: was.id, suggest: { tattooId: was.id, ...after } };
   if (h && h.faceIndex != null && h.barycoord) note.pin = { tri: h.faceIndex, w: [h.barycoord.x, h.barycoord.y, h.barycoord.z] };
   else { const k = nearestIndex(after.pos), I = bodyGeo.index.array; let tri = 0; for (let q = 0; q < I.length; q++) if (I[q] === k) { tri = Math.floor(q / 3); break; } const w = [0, 0, 0]; w[[I[tri * 3], I[tri * 3 + 1], I[tri * 3 + 2]].indexOf(k)] = 1; note.pin = { tri, w }; }
@@ -6422,8 +6500,7 @@ $('#openNotes').addEventListener('click',oneAtATime(async()=>{
   catch(e){toast('Could not open notes: '+e.message);}
 }));
 function projectGroupSurface(position,normal,tattoo) {
-  const n=new V3(...normal).normalize();ray.set(new V3(...position).addScaledVector(n,.12),n.clone().negate());ray.far=.24;
-  const hit=ray.intersectObject(body,false)[0];ray.far=Infinity;if(!hit || hit.faceIndex==null)return null;
+  const hit=skinHit(position,normal,.24,.12);if(!hit || hit.faceIndex==null)return null;
   const start=startTriangle(tattoo),target=hit.faceIndex,I=bodyGeo.index.array,P=bodyGeo.attributes.position.array,A=bodyAdjacency();
   const centre=tri=>{const p=[0,0,0];for(let k=0;k<3;k++)for(let j=0;j<3;j++)p[j]+=P[I[tri*3+k]*3+j]/3;return p;};
   const limit=Math.min(.3,Math.hypot(...position.map((v,i)=>v-tattoo.pos[i]))*3+.045);
@@ -7193,7 +7270,7 @@ function unscaleLayer(L, s) {
 // Inside what it covers on the limb the layer is the new artwork; outside it (an arm piece running
 // onto the chest) the old artwork stays. Returns the new picture key, its aspect and how it sits.
 async function sleeveArtFor(t, back, sentL) {
-  const d = decals[t.id], im = imgEls[t.img]; if (!d || !d.tex || !im || !sentL) return null;
+  const d = decals[t.id], im = imgEls[t.img] || (d && d.tex && sentL ? await loadImg(t.img) : null); if (!d || !d.tex || !im || !sentL) return null;
   const uv = d.mesh.geometry.getAttribute('uv').array, span = 1 - 2 * UV_MARGIN, AW = im.naturalWidth || im.width, AH = im.naturalHeight || im.height;
   const k = Math.min(1, 2400 / Math.max(AW / span, AH / span)), TW = Math.max(16, Math.round(AW / span * k)), TH = Math.max(16, Math.round(AH / span * k)), fy = d.tex.flipY;
   const T = document.createElement('canvas'); T.width = TW; T.height = TH; const g = T.getContext('2d', { willReadFrequently: true });
@@ -8109,6 +8186,7 @@ async function exportLayers() {
 // Print at real size: a PDF with each visible tattoo at its true size.
 async function printRealSize() {
   toggle('#share', false);
+  await decodeShown(); // a big project keeps showing pieces' pictures closed until a file needs them
   const list = state.tattoos.filter((t) => !t.hidden && imgEls[t.img]);
   if (!list.length) { toast(hiddenWhy() || (state.tattoos.length ? 'No visible tattoos to print.' : 'Add a tattoo first, then try this.')); return; }
   try {
@@ -8481,7 +8559,7 @@ function tick(now) {
   let seen = false; try { seen = localStorage.getItem('ia-coach') === '1'; } catch (e) { /* no storage */ }
   $('#coach').hidden = seen;
   $('#coachOk').addEventListener('click', () => { $('#coach').hidden = true; try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ } });
-  booted = true;
+  booted = true; watchFilePanels();
   try { pickUpWhereYouWere(); } catch (e) { /* never holds the app back */ }
   requestAnimationFrame(tick);
   startAccount();
