@@ -41,9 +41,9 @@ export default async function (p) {
   assert.ok(mem.undoMB < 3, `undo steps stay small with three cleaned photos (${mem.undoMB} MB)`);
   // a save from before batch 56 (the pictures inline) opens, moves them out, and still carries on
   const inlineKeys = await p.evaluate(async () => {
-    const i = window.__ink, s = JSON.parse(JSON.stringify(i.state()));
+    const i = window.__ink, s = JSON.parse(JSON.stringify(i.state())), pic = (k) => (i.imageData ? i.imageData(k) : i.imageOf(k));
     const t = s.tattoos.find((q) => q.id === 'k0'), a = s.artworks[t.artworkId], st = a.cleanupSession;
-    a.cleanupSession = { version: 1, sourceHash: st.sourceHash, outputHash: st.outputHash, workingDataUrl: i.imageOf(st.working), restoreDataUrl: i.imageOf(st.restore), crop: st.crop };
+    a.cleanupSession = { version: 1, sourceHash: st.sourceHash, outputHash: st.outputHash, workingDataUrl: await pic(st.working), restoreDataUrl: await pic(st.restore), crop: st.crop };
     i.loadState(s); await i.flush();
     const db = await new Promise((r) => { const q = indexedDB.open('ink-atlas-proto'); q.onsuccess = () => r(q.result); });
     const rec = await new Promise((r) => { const q = db.transaction('kv').objectStore('kv').get('project'); q.onsuccess = () => r(q.result); }); db.close();
@@ -56,7 +56,7 @@ export default async function (p) {
     await i.flush();
     const db = await new Promise((r) => { const q = indexedDB.open('ink-atlas-proto'); q.onsuccess = () => r(q.result); });
     const rec = await new Promise((r) => { const q = db.transaction('kv').objectStore('kv').get('project'); q.onsuccess = () => r(q.result); }); db.close();
-    return { n: s.tattoos.length, key: st && st.working, pic: st && (i.imageOf(st.working) || '').slice(0, 15), inState: JSON.stringify(s).includes('data:image'), inSave: JSON.stringify(rec.state).includes('data:image'), listed: rec.imageKeys.includes(st.working) && rec.imageKeys.includes(st.restore) };
+    return { n: s.tattoos.length, key: st && st.working, pic: st && ((await (i.imageData ? i.imageData(st.working) : i.imageOf(st.working))) || '').slice(0, 15), inState: JSON.stringify(s).includes('data:image'), inSave: JSON.stringify(rec.state).includes('data:image'), listed: rec.imageKeys.includes(st.working) && rec.imageKeys.includes(st.restore) };
   });
   console.log('after reload', JSON.stringify(after));
   assert.equal(after.n, 10);
