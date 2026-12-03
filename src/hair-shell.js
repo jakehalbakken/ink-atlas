@@ -138,6 +138,20 @@ else if ( follow > 0.0 ) {
     else uCol.value[3].set(0, 0, 0);
     near = e.near; mesh.visible = !tucked; onChange();
   }
+  // Let every build go (geometry on the GPU and in memory, 20 MB or more for long hair) once no
+  // strand style has been wanted for a while: kept builds otherwise stayed for as long as the page
+  // was open after hair went to Bald, Short or None. The wait keeps a quick switch while choosing
+  // instant; showing strands again after that grows them again, the same as the first time.
+  const LET_GO_MS = 20000;
+  let letGo = 0;
+  function release() {
+    letGo = 0; clearTimeout(timer); if (want) return;
+    for (const o of kept.values()) if (o.g) o.g.dispose();
+    kept.clear();
+    if (mesh.geometry.attributes.position) { mesh.geometry.dispose(); mesh.geometry = new THREE.BufferGeometry(); }
+    delete mesh.userData.strands; mesh.visible = false;
+    builtFor = null; anchors = null; restCopy = null; chest = null; chestRest = null; hang = null; bentFor = ''; near = null; uBent.value = 0;
+  }
   function rebuild() {
     const geo = body.geometry, key = geo.userData[fkey];
     if (!want || !key || keyFor() === builtFor || !geo.attributes[field]) return;
@@ -189,7 +203,8 @@ else if ( follow > 0.0 ) {
     set(style, colour) {
       want = styles.includes(style) ? style : null; mesh.visible = !!want && !!anchors && builtFor === keyFor() && !tucked;
       if (colour) { mat.color.set(colour); mat.sheenColor.set(colour).lerp(new THREE.Color('#ffffff'), 0.15); }
-      if (want) rebuild();
+      if (want) { clearTimeout(letGo); letGo = 0; rebuild(); }
+      else if (!letGo && (kept.size || anchors)) letGo = setTimeout(release, LET_GO_MS);
     },
     // a shape change: while a slider moves, wait until it settles (long hair takes a moment to grow)
     update() { if (!want) return; clearTimeout(timer); if (!anchors) rebuild(); else timer = setTimeout(rebuild, 250); },
