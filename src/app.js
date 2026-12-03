@@ -665,8 +665,11 @@ function keepDecodedRight() {
 }
 function releaseDecoded(now) {
   if (!now && (merging || exporting || skinDraw || filesOpen() || Date.now() < decodeHoldUntil)) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
-  const want = decodedWanted(), tattooKeys = new Set(state.tattoos.map((t) => t.img));
-  for (const k of Object.keys(imgEls)) if (tattooKeys.has(k) && !want.has(k) && typeof images[k] === 'string') { delete imgEls[k]; decodeFreed++; }
+  // any opened picture nothing on screen needs is let go, not only tattoos' own: the picture a Clean up,
+  // a drawing or a merge replaced stays as a version, and each one used to stay open for good, about
+  // 7 MB a cleaned photo (2026-12-03, QA batch 57). It opens again from its record when asked for.
+  const want = decodedWanted();
+  for (const k of Object.keys(imgEls)) if (!want.has(k) && typeof images[k] === 'string') { delete imgEls[k]; decodeFreed++; }
 }
 // Every showing picture opened, for something that reads them all (a file, a print, a sleeve). Keeps
 // them for two minutes after, so a file made in steps never finds one let go half way.
