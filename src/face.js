@@ -4,9 +4,10 @@
 import { faceCrop, detailTexture, IRIS, FACE_OVAL } from './face-fit.js';
 import { nearestTone, toneColour } from './skin-tone.js';
 
-let ready = null;
+let ready = null, dropTimer = 0;
 const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/';
 export function loadFaceFinder() {
+  clearTimeout(dropTimer); // wanted again: not let go
   if (!ready) {
     ready = (async () => {
       const { FilesetResolver, FaceLandmarker } = await import('@mediapipe/tasks-vision');
@@ -20,10 +21,11 @@ export function loadFaceFinder() {
   }
   return ready;
 }
-// Close the face model and give back the memory it works in; the next use makes it again.
-export function releaseFaceFinder() {
-  const r = ready; ready = null;
-  if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {});
+// Close the face model after a short while and give back the memory it works in (sooner used
+// again, it is kept); the next use makes it again. The same as releasePoseFinder in body-match.js.
+export function releaseFaceFinder(after = 20000) {
+  clearTimeout(dropTimer);
+  dropTimer = setTimeout(() => { const r = ready; ready = null; if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {}); }, after);
 }
 
 // The 478 landmarks in a picture (x, y in 0..1), or null.
@@ -110,8 +112,9 @@ export function makeFaceTexture(full, lm, crop) {
 // ---------- Hair from a photo ----------
 // MediaPipe's hair segmenter (Apache-2.0, vision/hair_segmenter.tflite) marks the hair in a photo
 // on the device; hair-photo.js reads its colour and roughly how long it is around the face.
-let hairReady = null;
+let hairReady = null, hairDropTimer = 0;
 function loadHairFinder() {
+  clearTimeout(hairDropTimer);
   if (!hairReady) {
     hairReady = (async () => {
       const { FilesetResolver, ImageSegmenter } = await import('@mediapipe/tasks-vision');
@@ -125,10 +128,10 @@ function loadHairFinder() {
   }
   return hairReady;
 }
-// Close the hair model and give back the memory it works in; the next use makes it again.
-export function releaseHairFinder() {
-  const r = hairReady; hairReady = null;
-  if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {});
+// Close the hair model after a short while, as releaseFaceFinder does.
+export function releaseHairFinder(after = 20000) {
+  clearTimeout(hairDropTimer);
+  hairDropTimer = setTimeout(() => { const r = hairReady; hairReady = null; if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {}); }, after);
 }
 
 // The hair in a picture: { found, colour, style, volume, reach, cover }. Throws a plain sentence when
