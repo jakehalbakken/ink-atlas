@@ -19,6 +19,13 @@ let C = null; // what the app gives the studio (see initWrapStudio)
 const ui = { printKind: 'stencil', printOut: null, cutDrag: null, ppi: 300, pkgFormat: 'psd', pkg: null, review: null, busy: '', step: 'quick', view: 'all', sub: 'photos', sel: null, mode: null, brush: 4, holdBefore: false, open: false, fitted: false, lmKey: null };
 const $s = (q) => root && root.querySelector(q);
 let root = null, cv = null, ctx2 = null, side = null, insp = null;
+// work under way that reads the masks or the straightened photos: closing leaves those pictures
+// alone until it is done (see releasePictures)
+let held = 0, releaseLater = false;
+async function holding(fn) {
+  held++;
+  try { return await fn(); } finally { held--; if (!held && releaseLater && !ui.open) releasePictures(); }
+}
 // user: the view was zoomed or moved by hand. A change of the canvas size (a warning line coming
 // or going above it, the keyboard) keeps the view as it is; turning the iPad fits it again.
 const view = { s: 1, cx: 0, cy: 0, W: 1, H: 1, fitFor: '', user: false };
@@ -114,12 +121,34 @@ function open(step) {
   if (step) ui.step = step;
   build(); refresh(); aimAt(ui.step === 'design' ? 90 : 270);
   C.markTried && C.markTried('measuredWrap');
+  // the masks were let go at the last close: read them again so the side shows what it did
+  releaseLater = false;
+  if (released) { released = false; masks(false).then(() => { if (ui.open) refresh(); }).catch(() => {}); }
 }
 function close() {
   ui.open = false; ui.mode = null; root.hidden = true; root.replaceChildren(); cv = null;
   if (overlay) overlay.set(null, false);
+  releasePictures();
   C.requestRender();
 }
+// Lets go of the studio's pictures once it closes: the leg's picture and its texture, and,
+// when no work is still using them, the masks with their tints and ring, the straightened
+// photos and the overlap picture. All of them are made again when needed after it opens.
+function releasePictures() {
+  overlayKey = '';
+  if (overlayTex) { overlayTex.dispose(); overlayTex = null; if (overlay) overlay.U.wMap.value = null; }
+  if (overlayCanvas) { overlayCanvas.width = overlayCanvas.height = 0; overlayCanvas = null; }
+  if (held || ui.busy || quickBusy) { releaseLater = true; return; }
+  releaseLater = false; released = true;
+  for (const c of warpCache.values()) c.width = c.height = 0;
+  warpCache.clear();
+  for (const c of [mask.ink, mask.gap]) if (c) { dropTints(c); c.width = c.height = 0; }
+  if (mask.ring) mask.ring.width = mask.ring.height = 0;
+  Object.assign(mask, { key: '', ink: null, gap: null, ring: null, ringFor: '', ringBase: '', dist: null, distFor: '', width: null, widthFor: '' });
+  if (collisions.img) collisions.img.width = collisions.img.height = 0;
+  collisions.img = null; collisions.key = '';
+}
+let released = false;
 
 function build() {
   const r = reg();
@@ -446,7 +475,8 @@ function saveMasks(m, which = ['ink', 'gap'], inStep = false) {
 const toMask = (m, x, y) => [(x - m.o[0]) * m.ppmm, (m.o[1] - y) * m.ppmm];
 const fromMask = (m, mx, my) => [m.o[0] + mx / m.ppmm, m.o[1] - my / m.ppmm];
 
-async function findInk(o = {}) {
+function findInk(o = {}) { return holding(() => findInkNow(o)); }
+async function findInkNow(o) {
   const r = reg(), p = activePhoto(r), st = straightOf(p); if (!p?.fit || !st) return;
   if (!o.inStep) C.toast('Finding the ink…');
   const pic = await warped(p); if (!pic) return;
@@ -473,7 +503,8 @@ async function findInk(o = {}) {
   ui.view = 'protected'; refresh();
   C.toast('Found the ink. Rub out anything that is not the tattoo, then protect the gaps.');
 }
-async function findGaps(o = {}) {
+function findGaps(o = {}) { return holding(() => findGapsNow(o)); }
+async function findGapsNow(o) {
   const m = await masks(true), w = m.w, hh = m.h, a = m.ink.getContext('2d').getImageData(0, 0, w, hh).data, ink = new Uint8Array(w * hh);
   for (let i = 0; i < w * hh; i++) ink[i] = a[i * 4 + 3] > 100 ? 1 : 0;
   const gap = K.gapsBetween(ink, w, hh, Math.round(5 * m.ppmm)), g = m.gap.getContext('2d'), id = g.getImageData(0, 0, w, hh), d = id.data;
@@ -877,14 +908,19 @@ async function printPicture(r, kind, dpi) {
     await drawLayer('garden', g, M, r, s, ppmm);
     const { stencilLines } = await import('./stencil.js');
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const res = stencilLines(g.getImageData(0, 0, c.w, c.h).data, c.w, c.h, { detail: 0.5, line: Math.max(2, Math.round(0.4 * ppmm)), solid: Math.max(6, Math.round(4 * ppmm)) });
+    const px = g.getImageData(0, 0, c.w, c.h).data; cnv.width = cnv.height = 0;
+    const res = stencilLines(px, c.w, c.h, { detail: 0.5, line: Math.max(2, Math.round(0.4 * ppmm)), solid: Math.max(6, Math.round(4 * ppmm)) });
     const data = new Uint8Array(c.w * c.h); for (let i = 0; i < data.length; i++) data[i] = res.lines[i] ? 0 : 255;
     return { w: c.w, h: c.h, channels: 1, data, lines: res.linePixels };
   }
-  const layer = async (key, alpha = 1) => { const tmp = document.createElement('canvas'); tmp.width = c.w; tmp.height = c.h; const tg = tmp.getContext('2d'); await drawLayer(key, tg, M, r, s, ppmm); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha; g.drawImage(tmp, 0, 0); g.globalAlpha = 1; };
-  await layer('grid', 0.45); await layer('gap', 0.5); await layer('ink', 0.75); await layer('garden', 0.35); await layer('landmarks'); await layer('marks');
+  // one canvas for every layer: setting its size clears it and its drawing state, as a new one would be
+  const tmp = document.createElement('canvas');
+  const layer = async (key, alpha = 1) => { tmp.width = c.w; tmp.height = c.h; const tg = tmp.getContext('2d'); await drawLayer(key, tg, M, r, s, ppmm); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha; g.drawImage(tmp, 0, 0); g.globalAlpha = 1; };
+  try { await layer('grid', 0.45); await layer('gap', 0.5); await layer('ink', 0.75); await layer('garden', 0.35); await layer('landmarks'); await layer('marks'); }
+  finally { tmp.width = tmp.height = 0; }
   g.setTransform(1, 0, 0, 1, 0, 0);
   const px = g.getImageData(0, 0, c.w, c.h).data, data = new Uint8Array(c.w * c.h * 3);
+  cnv.width = cnv.height = 0;
   for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { data[j] = px[i]; data[j + 1] = px[i + 1]; data[j + 2] = px[i + 2]; }
   return { w: c.w, h: c.h, channels: 3, data };
 }
@@ -1020,10 +1056,12 @@ async function makePackage() {
     if (s.w * s.h > P.MAX_PIXELS) throw new Error('too big for PNG layers at this resolution; use 300 PPI or the layered PSD');
     const { zipStored } = await import('./obj-export.js');
     const cnv = document.createElement('canvas'); cnv.width = s.w; cnv.height = s.h; const g = cnv.getContext('2d'), files = [];
-    for (const L of P.LAYERS) {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.w, s.h); await drawLayer(L.key, g, M, r, s, ppmm);
-      const b = await new Promise((res) => cnv.toBlob(res, 'image/png')); files.push({ name: P.pngName(L), data: new Uint8Array(await b.arrayBuffer()) });
-    }
+    try {
+      for (const L of P.LAYERS) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.w, s.h); await drawLayer(L.key, g, M, r, s, ppmm);
+        const b = await new Promise((res) => cnv.toBlob(res, 'image/png')); files.push({ name: P.pngName(L), data: new Uint8Array(await b.arrayBuffer()) });
+      }
+    } finally { cnv.width = cnv.height = 0; }
     files.push({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(P.manifest(s, r), null, 2)) });
     blob = new Blob([zipStored(files)], { type: 'application/zip' }); name = s.name + ' layers.zip';
   } else {
@@ -1031,18 +1069,20 @@ async function makePackage() {
     const rows = Math.max(1, Math.min(2048, Math.floor(P.MAX_PIXELS / 2 / s.w)));
     const strip = document.createElement('canvas'), comp = document.createElement('canvas'); strip.width = comp.width = s.w;
     const packs = layers.map(() => new StripPacker(4)), merged = new StripPacker(3);
-    for (let y0 = 0; y0 < s.h; y0 += rows) {
-      const n = Math.min(rows, s.h - y0); strip.height = comp.height = n;
-      const g = strip.getContext('2d', { willReadFrequently: true }), cg = comp.getContext('2d'), Ms = [M[0], M[1], M[2], M[3], M[4], M[5] - y0];
-      cg.setTransform(1, 0, 0, 1, 0, 0); cg.fillStyle = '#fff'; cg.fillRect(0, 0, s.w, n);
-      for (let i = 0; i < layers.length; i++) {
-        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.w, n); await drawLayer(layers[i].key, g, Ms, r, s, ppmm);
-        g.setTransform(1, 0, 0, 1, 0, 0); packs[i].add(g.getImageData(0, 0, s.w, n).data, s.w, n);
-        if (!layers[i].hidden) { cg.globalAlpha = layers[i].opacity / 255; cg.drawImage(strip, 0, 0); cg.globalAlpha = 1; }
+    try {
+      for (let y0 = 0; y0 < s.h; y0 += rows) {
+        const n = Math.min(rows, s.h - y0); strip.height = comp.height = n;
+        const g = strip.getContext('2d', { willReadFrequently: true }), cg = comp.getContext('2d'), Ms = [M[0], M[1], M[2], M[3], M[4], M[5] - y0];
+        cg.setTransform(1, 0, 0, 1, 0, 0); cg.fillStyle = '#fff'; cg.fillRect(0, 0, s.w, n);
+        for (let i = 0; i < layers.length; i++) {
+          g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.w, n); await drawLayer(layers[i].key, g, Ms, r, s, ppmm);
+          g.setTransform(1, 0, 0, 1, 0, 0); packs[i].add(g.getImageData(0, 0, s.w, n).data, s.w, n);
+          if (!layers[i].hidden) { cg.globalAlpha = layers[i].opacity / 255; cg.drawImage(strip, 0, 0); cg.globalAlpha = 1; }
+        }
+        merged.add(cg.getImageData(0, 0, s.w, n).data, s.w, n);
+        await new Promise((res) => setTimeout(res, 0));
       }
-      merged.add(cg.getImageData(0, 0, s.w, n).data, s.w, n);
-      await new Promise((res) => setTimeout(res, 0));
-    }
+    } finally { strip.width = strip.height = comp.width = comp.height = 0; }
     blob = writePsd({ width: s.w, height: s.h, ppi: s.ppi, merged: { packed: merged.packed }, layers: layers.map((L, i) => ({ name: L.name, packed: packs[i].packed, locked: L.locked, hidden: L.hidden, opacity: L.opacity })) });
     name = s.name + '.psd';
   }
@@ -1080,7 +1120,8 @@ async function bringBack(file) {
       const { a } = full(L); tmp.width = lw; tmp.height = lh; tmp.getContext('2d').putImageData(new ImageData(a, lw, lh), 0, 0);
       g.globalAlpha = (L.opacity ?? 255) / 255; g.drawImage(tmp, L.left, L.top); g.globalAlpha = 1; any = true;
     }
-    if (!any) throw new Error('there is nothing drawn on Proposed garden');
+    tmp.width = tmp.height = 0;
+    if (!any) { cnv.width = cnv.height = 0; throw new Error('there is nothing drawn on Proposed garden'); }
     garden = cnv;
   } else if (isZip) {
     const { readProcreate } = await import('./procreate-file.js');
@@ -1092,7 +1133,8 @@ async function bringBack(file) {
       if (isRef(L.name) || L.hidden || !L.tiles) continue;
       tmp.getContext('2d').putImageData(new ImageData(await L.readNative(), w, hgt), 0, 0); g.globalAlpha = L.opacity ?? 1; g.drawImage(tmp, 0, 0); g.globalAlpha = 1; any = true;
     }
-    if (!any) throw new Error('there is nothing drawn on Proposed garden');
+    tmp.width = tmp.height = 0;
+    if (!any) { cnv.width = cnv.height = 0; throw new Error('there is nothing drawn on Proposed garden'); }
     garden = cnv;
   } else {
     const url = URL.createObjectURL(file);
@@ -1111,10 +1153,11 @@ async function bringBack(file) {
   if (!isPsd && !isZip && (flattened || (found && check.ok))) check = { ok: false, how: 'refuse', why: 'This picture has the reference layers flattened into it (the cactus, grid or marks). In Procreate, share just the Proposed garden layer as a PNG, or bring back the PSD.' };
   ui.review = { check, session: s, stale: !!(s && P.staleSession(s, r)), w, h: hgt };
   if (check.ok) {
-    if (s.runOn > 0) { const fb = foldBack(garden, s, check); garden = fb.canvas; ui.review.folded = fb.moved; }
+    if (s.runOn > 0) { const fb = foldBack(garden, s, check); if (fb.canvas !== garden) garden.width = garden.height = 0; garden = fb.canvas; ui.review.folded = fb.moved; }
     const piece = P.returnedPiece(s, check, w, hgt);
     ui.review.piece = { id: uid(), img: C.putImage(garden.toDataURL('image/png')), name: 'From Procreate', from: s.id, x: piece.x, y: piece.y, w: piece.w, aspect: piece.aspect, rot: 0, flip: false, pw: w, ph: hgt, ppi: Math.round(piece.ppi) };
   }
+  garden.width = garden.height = 0; // kept as a picture now, or not used
   ui.busy = ''; ui.view = 'all'; collisions.key = ''; refresh(); scheduleCollisions();
   return { ok: check.ok, how: check.how, why: check.why };
 }
@@ -1129,10 +1172,18 @@ function foldBack(src, s, check) {
   const poly = (pts) => { g.beginPath(); pts.forEach((q, j) => (j ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); };
   g.drawImage(src, 0, 0);
   for (const f of plan) { g.save(); poly(toPic(f.from)); g.clip(); g.clearRect(0, 0, out.width, out.height); g.restore(); }
-  // anything drawn in the strips at all?
-  const probe = document.createElement('canvas'); probe.width = src.width; probe.height = src.height; const pg = probe.getContext('2d', { willReadFrequently: true });
-  for (const f of plan) { pg.save(); pg.beginPath(); toPic(f.from).forEach((q, j) => (j ? pg.lineTo(...q) : pg.moveTo(...q))); pg.closePath(); pg.clip(); pg.drawImage(src, 0, 0); pg.restore(); }
-  const pd = pg.getImageData(0, 0, probe.width, probe.height).data; let moved = false; for (let i = 3; i < pd.length; i += 16) if (pd[i] > 40) { moved = true; break; }
+  // anything drawn in the strips at all? Only the box round the strips is drawn and read, and
+  // in it the same pixels as a whole-picture read looked at (every fourth one in reading order)
+  const W = src.width, H = src.height; let x0 = W, y0 = H, x1 = 0, y1 = 0, moved = false;
+  for (const f of plan) for (const [x, y] of toPic(f.from)) { x0 = Math.min(x0, Math.floor(x) - 1); y0 = Math.min(y0, Math.floor(y) - 1); x1 = Math.max(x1, Math.ceil(x) + 1); y1 = Math.max(y1, Math.ceil(y) + 1); }
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+  if (x1 > x0 && y1 > y0) {
+    const pw = x1 - x0, ph = y1 - y0, probe = document.createElement('canvas'); probe.width = pw; probe.height = ph; const pg = probe.getContext('2d', { willReadFrequently: true });
+    pg.translate(-x0, -y0);
+    for (const f of plan) { pg.save(); pg.beginPath(); toPic(f.from).forEach((q, j) => (j ? pg.lineTo(...q) : pg.moveTo(...q))); pg.closePath(); pg.clip(); pg.drawImage(src, 0, 0); pg.restore(); }
+    const pd = pg.getImageData(0, 0, pw, ph).data; probe.width = probe.height = 0;
+    for (let Y = y0; Y < y1 && !moved; Y++) for (let X = x0 + (4 - ((Y * W + x0) % 4)) % 4; X < x1; X += 4) if (pd[((Y - y0) * pw + X - x0) * 4 + 3] > 40) { moved = true; break; }
+  }
   for (const f of plan) { g.save(); poly(toPic(f.clip)); g.clip(); setAffine(g, Ki, f.m, K); g.drawImage(src, 0, 0); g.restore(); }
   return { canvas: out, moved };
 }
@@ -1154,7 +1205,7 @@ async function checkCollisions() {
   const e = r.existing || {}, ps = shownPieces(r);
   const k = JSON.stringify([e.ink, e.gap, e.buffer ?? 2, ps, e.maskO]);
   if (collisions.key === k) return; collisions.key = k;
-  if (!ps.length || (!e.ink && !e.gap)) { collisions.result = null; collisions.img = null; return; }
+  if (!ps.length || (!e.ink && !e.gap)) { collisions.result = null; if (collisions.img) collisions.img.width = collisions.img.height = 0; collisions.img = null; return; }
   const m = await masks(false); if (!m || !m.ink) { collisions.result = null; return; }
   const w = m.w, hh = m.h, art = document.createElement('canvas'); art.width = w; art.height = hh;
   const g = art.getContext('2d', { willReadFrequently: true });
@@ -1170,10 +1221,12 @@ async function checkCollisions() {
     if (hit) { od[i * 4] = 255; od[i * 4 + 1] = 40; od[i * 4 + 2] = 40; od[i * 4 + 3] = 230; }
   }
   g.clearRect(0, 0, w, hh); g.putImageData(out, 0, 0);
-  collisions.result = { ink, buffer, gap, total: ink + buffer + gap }; collisions.img = art;
+  collisions.result = { ink, buffer, gap, total: ink + buffer + gap };
+  if (collisions.img && collisions.img !== art) collisions.img.width = collisions.img.height = 0; // the last check's picture
+  collisions.img = art;
   if (ui.step === 'design' || ui.step === 'procreate') renderSide(r); draw(); syncOverlay();
 }
-function scheduleCollisions() { clearTimeout(collisions.timer); collisions.timer = setTimeout(() => { checkCollisions().catch(() => {}); }, 120); }
+function scheduleCollisions() { clearTimeout(collisions.timer); collisions.timer = setTimeout(() => { holding(checkCollisions).catch(() => {}); }, 120); }
 
 /* ---------------- drawing the flat view ---------------- */
 // affine helpers: [a, b, c, d, e, f] with X = a x + c y + e, Y = b x + d y + f (canvas order)
@@ -1285,21 +1338,38 @@ function labels(g, r, t, o) {
   const a = toScreen(...G.point(t, -0.5, t.slant / 2)), b = toScreen(...G.point(t, 0.5, t.slant / 2)); g.fillStyle = o.muted; g.save(); g.translate(a[0] - 10, a[1]); g.rotate(-Math.PI / 2); g.fillText('Cut', 0, 0); g.restore(); g.save(); g.translate(b[0] + 10, b[1]); g.rotate(Math.PI / 2); g.fillText('Cut', 0, 0); g.restore();
   g.textAlign = 'start';
 }
+// One tinted copy per mask and colour, painted again in place when the mask changes (a brush
+// stroke changes it on every move, and a new full-size canvas each time piled up).
 const tintCache = new WeakMap();
 function tint(c, colr) {
   let byCol = tintCache.get(c); if (!byCol) { byCol = {}; tintCache.set(c, byCol); }
-  const k = colr + ':' + (c.version || 0); if (byCol[k]) return byCol[k];
-  const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d');
-  g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = colr; g.fillRect(0, 0, o.width, o.height);
-  for (const kk of Object.keys(byCol)) delete byCol[kk]; byCol[k] = o; return o;
+  const v = c.version || 0; let o = byCol[colr];
+  if (o && o.v === v && o.c.width === c.width && o.c.height === c.height) return o.c;
+  if (!o) o = byCol[colr] = { c: document.createElement('canvas'), v: -1 };
+  // setting the size clears the picture and the drawing state, as a new canvas would have them
+  o.c.width = c.width; o.c.height = c.height; o.v = v;
+  const g = o.c.getContext('2d');
+  g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = colr; g.fillRect(0, 0, o.c.width, o.c.height);
+  return o.c;
 }
+function dropTints(c) {
+  const byCol = tintCache.get(c); if (!byCol) return;
+  for (const o of Object.values(byCol)) o.c.width = o.c.height = 0;
+  tintCache.delete(c);
+}
+// the stroke being brushed, if any: the ring round the ink is left as it was until it is saved
+let liveStroke = null;
 function bufferRing(m, bufMm) {
   const k = m.key + ':' + bufMm + ':' + (m.ink.version || 0); if (m.ringFor === k) return m.ring;
+  if (liveStroke && liveStroke.kind === 'brush' && m.ring && m.ringBase === m.key + ':' + bufMm) return m.ring;
   const w = m.w, hh = m.h, a = m.ink.getContext('2d').getImageData(0, 0, w, hh).data, ink = new Uint8Array(w * hh);
   for (let i = 0; i < w * hh; i++) ink[i] = a[i * 4 + 3] > 100 ? 1 : 0;
-  const d = K.distanceField(ink, w, hh), c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'), id = g.createImageData(w, hh), od = id.data, b = bufMm * m.ppmm;
+  const d = K.distanceField(ink, w, hh);
+  // the same canvas each time; putImageData replaces every pixel, see-through ones included
+  const c = m.ring || document.createElement('canvas'); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+  const g = c.getContext('2d'), id = g.createImageData(w, hh), od = id.data, b = bufMm * m.ppmm;
   for (let i = 0; i < w * hh; i++) if (!ink[i] && d[i] <= b) { od[i * 4] = 240; od[i * 4 + 1] = 170; od[i * 4 + 2] = 40; od[i * 4 + 3] = 200; }
-  g.putImageData(id, 0, 0); m.ring = c; m.ringFor = k; return c;
+  g.putImageData(id, 0, 0); m.ring = c; m.ringFor = k; m.ringBase = m.key + ':' + bufMm; return c;
 }
 async function drawPhotoMode(g, r) {
   const p = activePhoto(r); if (!p) return;
@@ -1384,7 +1454,7 @@ function startOne(p, e) {
     for (const l of r.existing?.landmarks || []) { const q = l.src && l.src[ph.id]; if (q) { const s = photoToScreen(...q); if (Math.hypot(s[0] - p[0], s[1] - p[1]) < 24) return { ...g, kind: 'lm', id: l.id }; } }
     return g;
   }
-  if (ui.mode && ui.mode.startsWith('brush:') && !locked) return { ...g, kind: 'brush', stroke: [fromScreen(...p)], pen: e.pointerType === 'pen' };
+  if (ui.mode && ui.mode.startsWith('brush:') && !locked) return (liveStroke = { ...g, kind: 'brush', stroke: [fromScreen(...p)], pen: e.pointerType === 'pen' });
   if (ui.step === 'design') {
     const id = pieceAt(p); if (id) { if (ui.sel !== id) { ui.sel = id; renderSide(r); } const pc = selPiece(r); return { ...g, kind: 'piece', id, p0: { x: pc.x, y: pc.y } }; }
     if (ui.sel) { ui.sel = null; renderSide(r); draw(); }
@@ -1448,7 +1518,7 @@ async function finish(g) {
     ui.mode = next ? 'lm:' + next.key : null;
     C.commit(); refresh(); return;
   }
-  if (g.kind === 'brush') { await brushCommit(g); return; }
+  if (g.kind === 'brush') { await holding(() => brushCommit(g)); return; }
   if (dragSnap) {
     dragSnap = false;
     if (g.kind === 'lm' || g.kind === 'corner') { const ph = activePhoto(r); if (g.kind === 'corner') { const q = ph.quad; ph.quad = g.q0; setQuad(ph, q); } if (ph.fit) storeLandmarkSpots(); }
@@ -1465,6 +1535,7 @@ async function brushPreview(g) {
   m[layer].version = (m[layer].version || 0) + 1; g.dirty = layer; draw();
 }
 async function brushCommit(g) {
+  if (liveStroke === g) liveStroke = null; // the ring is worked out again from the saved mask
   if (!g.dirty) { if (!g.moved) { await brushPreview({ ...g, stroke: [g.stroke[0], g.stroke[0]] }); const m = await masks(true); saveMasks(m, [ui.mode.includes('gap') ? 'gap' : 'ink']); refresh(); } return; }
   const m = await masks(true); saveMasks(m, [g.dirty]); refresh();
 }
@@ -1615,7 +1686,7 @@ let overlayLast = 0;
 function syncOverlay() {
   if (overlayQueued) return; overlayQueued = true;
   const wait = ui.touching ? Math.max(0, 100 - (performance.now() - overlayLast)) : 0;
-  setTimeout(() => requestAnimationFrame(() => { overlayQueued = false; overlayLast = performance.now(); syncOverlayNow().catch((e) => console.warn(e)); }), wait);
+  setTimeout(() => requestAnimationFrame(() => { overlayQueued = false; overlayLast = performance.now(); holding(syncOverlayNow).catch((e) => console.warn(e)); }), wait);
 }
 async function syncOverlayNow() {
   const r = reg(); if (!ui.open || !r || !tpl(r)) { if (overlay) overlay.set(null, false); return; }
