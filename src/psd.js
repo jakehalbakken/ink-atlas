@@ -8,34 +8,41 @@
 // Each layer is cropped to what it actually covers, so mostly-empty tattoo layers
 // stay small.
 
-function packBits(src, out) {
-  // src: one row of bytes. Appends PackBits runs to out (array of numbers). Returns length.
-  const n = src.length, start = out.length;
-  let i = 0;
+// The most bytes PackBits can take for a row of n bytes: a header for every literal of 128
+// and one for the last; a literal cut short by a run is paid for by that run.
+export const packBitsMax = (n) => n + Math.ceil(n / 128) + 1;
+
+// src: one row of bytes. Writes its PackBits runs into out (a Uint8Array with room for
+// packBitsMax(src.length) bytes from at). Returns how many bytes it wrote.
+export function packBits(src, out, at = 0) {
+  const n = src.length;
+  let i = 0, o = at;
   while (i < n) {
     let run = 1;
     while (i + run < n && run < 128 && src[i + run] === src[i]) run++;
-    if (run >= 3 || (run === 2 && i + 2 >= n)) { out.push(257 - run, src[i]); i += run; continue; }
+    if (run >= 3 || (run === 2 && i + 2 >= n)) { out[o++] = 257 - run; out[o++] = src[i]; i += run; continue; }
     let lit = 1;
     while (i + lit < n && lit < 128) {
       if (i + lit + 2 < n && src[i + lit] === src[i + lit + 1] && src[i + lit] === src[i + lit + 2]) break;
       lit++;
     }
-    out.push(lit - 1); for (let k = 0; k < lit; k++) out.push(src[i + k]);
+    out[o++] = lit - 1; for (let k = 0; k < lit; k++) out[o++] = src[i + k];
     i += lit;
   }
-  return out.length - start;
+  return o - at;
 }
 
-// One channel of a w x h region, packed: { counts: row byte counts, bytes }.
+// One channel of a w x h region, packed: { counts: row byte counts, bytes (Uint8Array) }.
 function packChannel(rgba, width, box, ch) {
-  const w = box.right - box.left, h = box.bottom - box.top, row = new Uint8Array(w), counts = new Array(h), bytes = [];
+  const w = box.right - box.left, h = box.bottom - box.top, row = new Uint8Array(w), counts = new Array(h), most = packBitsMax(w);
+  let bytes = new Uint8Array(Math.max(64, Math.min(h, 16) * most)), len = 0;
   for (let y = 0; y < h; y++) {
     const o = ((box.top + y) * width + box.left) * 4 + ch;
     for (let x = 0; x < w; x++) row[x] = rgba[o + x * 4];
-    counts[y] = packBits(row, bytes);
+    if (len + most > bytes.length) { const more = new Uint8Array(Math.max(bytes.length * 2, len + most)); more.set(bytes.subarray(0, len)); bytes = more; }
+    counts[y] = packBits(row, bytes, len); len += counts[y];
   }
-  return { counts, bytes };
+  return { counts, bytes: bytes.slice(0, len) };
 }
 
 // The part of a full-size layer that has anything in it: { box, rgba } with rgba cropped
@@ -61,7 +68,7 @@ export class StripPacker {
   constructor(channels = 4) { this.ch = Array.from({ length: channels }, () => ({ counts: [], chunks: [], length: 0 })); }
   add(rgba, width, rows) {
     const box = { top: 0, left: 0, bottom: rows, right: width };
-    this.ch.forEach((c, k) => { const p = packChannel(rgba, width, box, k); for (const n of p.counts) c.counts.push(n); const u = Uint8Array.from(p.bytes); c.chunks.push(u); c.length += u.length; });
+    this.ch.forEach((c, k) => { const p = packChannel(rgba, width, box, k); for (const n of p.counts) c.counts.push(n); c.chunks.push(p.bytes); c.length += p.bytes.length; });
   }
   // layer channel order is alpha, red, green, blue by channel index 3, 0, 1, 2
   get packed() { return this.ch; }
