@@ -6,7 +6,7 @@ export function whiteToAlphaPixels(data){
 }
 export async function exportSceneGlb({THREE,bodyGeometry,bodyMaterial,decals=[],state={}}){
  const height=state.heightCm??175;if(!Number.isFinite(height)||height<50||height>300)throw new Error('A valid body height is required for meter-scale export');
- const owned=[],own=o=>(owned.push(o),o),limitations=[
+ const owned=[],own=o=>(owned.push(o),o),canvases=[],limitations=[
  'Static current neutral body only; no skeleton, animation, controls or editable project data.',
  'Tattoo artwork is embedded on separate surface meshes, not baked into body UVs.',
  'Procedural eyes, lips, skin landmarks and cavity shading are approximated by a plain skin material.',
@@ -24,7 +24,7 @@ export async function exportSceneGlb({THREE,bodyGeometry,bodyMaterial,decals=[],
   if(converted.has(source))return converted.get(source);
   const image=source?.image,w=image?.naturalWidth||image?.videoWidth||image?.width,h=image?.naturalHeight||image?.videoHeight||image?.height;
   if(!w||!h||w*h>24e6)throw new Error('Tattoo texture must be available and no larger than 24 megapixels');
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);const pixels=context.getImageData(0,0,w,h);pixels.data.set(whiteToAlphaPixels(pixels.data));context.putImageData(pixels,0,0);
+  const canvas=document.createElement('canvas');canvases.push(canvas);canvas.width=w;canvas.height=h;const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);const pixels=context.getImageData(0,0,w,h);pixels.data.set(whiteToAlphaPixels(pixels.data));context.putImageData(pixels,0,0);
   const tex=own(source.clone());tex.image=canvas;tex.userData={};tex.name='Tattoo alpha texture';tex.needsUpdate=true;converted.set(source,tex);textureCount++;convertedCount++;return tex;
  };
  let decalCount=0;
@@ -47,5 +47,5 @@ export async function exportSceneGlb({THREE,bodyGeometry,bodyMaterial,decals=[],
  const binary=await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:true,trs:false,maxTextureSize:4096});
  if(!(binary instanceof ArrayBuffer))throw new Error('GLB exporter did not return binary data');
  return {blob:new Blob([binary],{type:'model/gltf-binary'}),manifest};
- }finally{for(const object of owned)object.dispose();}
+ }finally{for(const object of owned)object.dispose();for(const c of canvases)c.width=c.height=0;} // the GLB holds the pictures by now; a canvas keeps its pixels until sized to 0
 }
