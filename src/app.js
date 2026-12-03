@@ -190,6 +190,13 @@ function holdAsBlobs(keys) {
   })();
 }
 // every stored picture of the project on screen, as soon as it is opened or saved
+// A picture nothing will ask for again is let go whole: its text, its opened copy, and a Blob behind a
+// blob: URL, which otherwise stayed until the page closed (2026-12-03 audit: a drawing saved every few
+// seconds left one behind each time).
+function dropImage(k) {
+  const v = images[k]; delete images[k]; delete imgEls[k];
+  if (typeof v === 'string' && v.startsWith('blob:') && blobByUrl.has(v) && !Object.values(images).includes(v)) { blobByUrl.delete(v); try { URL.revokeObjectURL(v); } catch (e) { /* already gone */ } }
+}
 const holdStored = () => holdAsBlobs(Object.keys(usedImages()).filter((k) => typeof images[k] === 'string' && images[k].startsWith('data:image/')));
 const imgEls = {}; // key -> HTMLImageElement
 let selectedId = null;
@@ -212,7 +219,9 @@ const liftInline = (s) => (hasInlineSessions(s) ? liftSessions(s, putPicture) : 
 
 /* ---------- three setup ---------- */
 const stage = $('#stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+// No multisampling on a sharp (2x) screen: the pixels are already small, and four samples a pixel on an
+// iPad Pro screen held about 180 MB of graphics memory the page is closed for (2026-12-03 audit).
+const renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 stage.appendChild(renderer.domElement);
 const canvas = renderer.domElement;
@@ -628,7 +637,7 @@ function loadImg(keyName) {
 const CROWD = 20; // more showing pieces than this is a big project
 let crowd = 0; // how many pieces show, counted by syncDecals
 const decodeWait = new Set(), decodeFailed = new Set(), decodeQueue = []; let releaseTimer = 0, decodeFreed = 0, decodeGot = false, decodeHoldUntil = 0;
-const FILE_PANELS = ['#share', '#pcMenu', '#planMenu'];
+const FILE_PANELS = ['#share', '#pcMenu']; // Plan only opens other panels, so it opens no pictures (2026-12-03 audit: it held every one open for two minutes)
 // buttons there that need no opened pictures, or must open a chooser or share sheet during the tap
 const NO_WAIT = '[data-close], #cRestore, #cPainted, #cModelOpen, #cRecover, #cAnswers, #cMessage, #cBackup, #pm3dBack, #pmSleeveBack';
 const filesOpen = () => FILE_PANELS.some((id) => { const n = $(id); return !!n && !n.hidden; });
@@ -652,6 +661,10 @@ function pumpDecode() {
     decodeWait.add(k);
     loadImg(k).then((im) => {
       decodeWait.delete(k); if (im) decodeGot = true; else decodeFailed.add(k); // one that will not open is not tried again and again
+      // in a big project the ink is made after every few and those pictures let go straight away, so
+      // showing 49 layers never holds 49 opened pictures and 49 new ink pictures at once (2026-12-03 audit)
+      // a batch is finished before the next starts there, since each one that lands would otherwise start another
+      if (crowd > CROWD) { if (decodeWait.size) return; if (!decodeGot) { pumpDecode(); return; } decodeGot = false; syncDecals(); releaseDecoded(); if (!decodeWait.size && !decodeQueue.length) renderUI(); return; }
       pumpDecode();
       if (!decodeWait.size && !decodeQueue.length && decodeGot) { decodeGot = false; syncDecals(); renderUI(); }
     });
@@ -690,8 +703,8 @@ function watchFilePanels() {
       const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
       // Done, and anything that opens a file chooser or a share sheet straight away, goes through at
       // once: the iPad lets those open only during the tap itself, so a wait first turned the tap
-      // into nothing (2026-12-03). Plan only opens other panels, so it never waits.
-      if (b.matches(NO_WAIT) || b.closest('#planMenu')) { if (!b.matches('[data-close]')) decodeHoldUntil = Date.now() + 120000; return; }
+      // into nothing (2026-12-03).
+      if (b.matches(NO_WAIT)) { if (!b.matches('[data-close]')) decodeHoldUntil = Date.now() + 120000; return; }
       decodeHoldUntil = Date.now() + 120000; // what it starts may close the panel and carry on for a while
       if (b.dataset.waited === '1' || !shownUnopened()) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -816,7 +829,8 @@ function exportMaterial(t, enc) {
   const d = decals[t.id]; if (!d || !d.tex || !d.tex.userData.ratio) return d && d.mesh.material;
   const tex = inkTexture(t, enc), m = inkMaterial(tex); exportOwned.push(tex, m); return m;
 }
-function freeExportMaterials() { for (const x of exportOwned.splice(0)) x.dispose(); }
+// what a file was made from is let go whole, its canvas emptied too, not only its GPU copy (2026-12-03 audit)
+function freeExportMaterials() { for (const x of exportOwned.splice(0)) { x.dispose(); const c = x.isTexture && x.image; if (c && typeof HTMLCanvasElement !== 'undefined' && c instanceof HTMLCanvasElement) c.width = c.height = 0; } }
 function outlineTexture(aspect) {
   const c = document.createElement('canvas'); c.width = 384; c.height = Math.max(24, Math.round(384 / aspect));
   const g = c.getContext('2d'); g.strokeStyle = STENCIL; g.lineWidth = 5; g.setLineDash([14, 10]);
@@ -945,7 +959,8 @@ function artInk(d, W = 256) {
   const byKey = key && artInkByKey.get(key);
   if (byKey) { artInkCache.set(src, { W, flip, w: src.width, h: src.height, fn: byKey }); return byKey; }
   const fn = readArtInk(d, src, W); artInkCache.set(src, { W, flip, w: src.width, h: src.height, fn });
-  if (key) { artInkByKey.set(key, fn); if (artInkByKey.size > 300) artInkByKey.delete(artInkByKey.keys().next().value); }
+  // kept for about two readings a tattoo, not 300 whatever the project (2026-12-03 audit: up to 300 MB)
+  if (key) { artInkByKey.set(key, fn); const cap = Math.max(40, 2 * state.tattoos.length); while (artInkByKey.size > cap) artInkByKey.delete(artInkByKey.keys().next().value); }
   return fn;
 }
 function readArtInk(d, src, W) {
@@ -954,7 +969,9 @@ function readArtInk(d, src, W) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, W, H);
   const px = g.getImageData(0, 0, W, H).data, flipped = d.tex.flipY;
   c.width = c.height = 0;
-  return (u, v) => { const x = Math.min(W - 1, Math.max(0, Math.floor(u * W))), y = Math.min(H - 1, Math.max(0, Math.floor((flipped ? 1 - v : v) * H))), o = (y * W + x) * 4; return 255 - Math.min(px[o], px[o + 1], px[o + 2]) > 70; };
+  // one byte a pixel kept (ink or not), not four: the readings are held for many pieces at once
+  const ink = new Uint8Array(W * H); for (let i = 0, o = 0; i < ink.length; i++, o += 4) ink[i] = 255 - Math.min(px[o], px[o + 1], px[o + 2]) > 70 ? 1 : 0;
+  return (u, v) => { const x = Math.min(W - 1, Math.max(0, Math.floor(u * W))), y = Math.min(H - 1, Math.max(0, Math.floor((flipped ? 1 - v : v) * H))); return ink[y * W + x] === 1; };
 }
 // Where a tattoo actually has ink, as points on the body: each decal triangle is sampled on a
 // small grid and kept where its artwork is dark. Cached per geometry and artwork.
@@ -1061,7 +1078,7 @@ let agingYears = healedLook ? 1 : 0; // view only: how the ink looks after this 
 // Files for Procreate and the bring-back that reads them use the ink as drawn, never aged or
 // healed, so a drawing that comes back is never the softened copy.
 async function withFreshInk(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
-function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + (t.width * (state.heightCm || 175)).toFixed(2) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), inkCap(t)].join('|'); }
+function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), inkCap(t)].join('|'); }
 // A tattoo that is selected is always drawn: one added, duplicated, switched between On my skin and
 // Planned or picked in Layers while the view shows only the other kind brings that kind back into
 // view (2026-11-23: a picture added under On my skin was selected with its handles but drew nothing).
@@ -1358,11 +1375,15 @@ async function openProject(rawState, imgs) {
   for (const k of imageKeysFor(c.state)) if (!images[k] && isPicUrl(imgs[k])) images[k] = imgs[k];
   // opened a few at a time, and a picture only hidden layers use is checked and let go straight away,
   // so a big project never holds every picture open at once (2026-11-29: 87 layers, about 640 MB)
+  // In a big project the showing ones are let go too once checked (2026-12-03 audit): keeping 49 open
+  // while all 49 ink pictures were made at once was about half a gigabyte at the moment of opening, and
+  // an iPad that closes the page then closes it again on every reopen. Their ink is made a few at a time.
   const shownKeys = new Set(c.state.tattoos.filter((t) => !t.hidden).map((t) => t.img)), opened = new Set(), aspects = {};
+  const crowdOpen = c.state.tattoos.filter((t) => !t.hidden).length > CROWD;
   const openOne = async (k) => {
     if (opened.has(k)) return; opened.add(k);
     const had = !!imgEls[k], im = await loadImg(k);
-    if (im) { aspects[k] = im.naturalWidth / im.naturalHeight || 1; if (!had && !shownKeys.has(k)) delete imgEls[k]; }
+    if (im) { aspects[k] = im.naturalWidth / im.naturalHeight || 1; if (!had && (crowdOpen || !shownKeys.has(k))) delete imgEls[k]; }
   };
   const keys = [...new Set(c.state.tattoos.map((t) => t.img))];
   for (let i = 0; i < keys.length; i += 4) await Promise.all(keys.slice(i, i + 4).map(openOne));
@@ -2233,6 +2254,7 @@ async function makeStencil() {
   const blob = (type, q) => new Promise((res) => c.toBlob(res, type, q));
   const png = pngWithDpi(new Uint8Array(await (await blob('image/png')).arrayBuffer()), S.dpi);
   const jpg = new Uint8Array(await (await blob('image/jpeg', 0.95)).arrayBuffer());
+  c.width = c.height = 0; // the print-size canvas, up to about 100 MB, is not kept once its files are made (2026-12-03 audit)
   if (run !== st.run) return;
   const name = t.name || 'Tattoo', note = P.sizeNote(size) + ', stencil' + flipNote(t);
   const pdf = P.buildPrintPdf(P.layoutPrint([{ id: t.id, w: size.w, h: size.h, labelW: (name.length + note.length + 2) * 4.6 }]), { [t.id]: { name, note, jpeg: { width: S.w, height: S.h, data: jpg } } }, { title: name + ': stencil at real size' });
@@ -2246,7 +2268,7 @@ async function makeStencil() {
 }
 function showStencil(on, id = null) {
   $('#stencil').hidden = !on; st.run++; clearTimeout(st.timer);
-  if (!on) return;
+  if (!on) { const v = $('#stCanvas'); if (v) v.width = v.height = 0; st.png = st.pdf = null; return; } // nothing kept once it closes (2026-12-03 audit)
   const t = id ? state.tattoos.find((x) => x.id === id) : sel(); if (!t) { $('#stencil').hidden = true; toast('Select a tattoo first.'); return; }
   markTried('stencil'); st.id = t.id; makeStencil();
   const n = planStencilList().length; $('#stAll').hidden = n < 2; $('#stAll').textContent = `All ${n} planned pieces`;
@@ -2277,7 +2299,7 @@ async function runInkCheck() {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.save(); g.translate(t.flip ? w : 0, t.imageTopDown === false ? h : 0); g.scale(t.flip ? -1 : 1, t.imageTopDown === false ? -1 : 1); g.drawImage(im, 0, 0, w, h); g.restore();
-  const px = g.getImageData(0, 0, w, h).data, skin = hexRgb(skinColor()), op = t.opacity ?? 0.92;
+  const px = g.getImageData(0, 0, w, h).data, skin = hexRgb(skinColor()), op = t.opacity ?? 0.92; c.width = c.height = 0;
   const r = inkCheck(px, w, h, { pxMm, skin, opacity: op });
   if (run !== ic.run) return;
   const view = $('#icCanvas'); view.width = w; view.height = h;
@@ -2309,7 +2331,7 @@ async function runInkCheck() {
 }
 function showInkCheck(on) {
   $('#inkCheck').hidden = !on; ic.run++;
-  if (!on) return;
+  if (!on) { const v = $('#icCanvas'); if (v) v.width = v.height = 0; return; } // nothing kept once it closes (2026-12-03 audit)
   const t = sel(); if (!t) { $('#inkCheck').hidden = true; toast('Select a tattoo first.'); return; }
   markTried('ink-check'); ic.id = t.id; runInkCheck();
 }
@@ -2685,22 +2707,25 @@ async function mergeLayers(ids) {
 // The picked tattoos drawn onto one new picture on the skin, through each body triangle they cover:
 // a first small pass finds where the ink is, a second lays a picture just round it at the sources' detail.
 function flattenOnSkin(list, target) {
-  const saveAge = agingYears, savePeek = peek, own = []; agingYears = 0; peek = null;
+  const saveAge = agingYears, savePeek = peek, own = [], cans = []; peek = null;
   const m = UV_MARGIN, span = 1 - 2 * m;
   try {
-    syncDecals();
+    // the ink on screen is not remade fresh and then healed again around a merge, only the merged pieces' own
+    // pictures are made fresh (2026-12-03 audit: with the healed look on, every layer's ink was made twice)
+    syncDecals(); agingYears = 0;
     const srcs = list.map((t) => {
       const tex = inkTexture(t); own.push(tex); const d = decals[t.id], geo = d && d.mesh.geometry.attributes.position ? d.mesh.geometry : decalGeometry(t); if (geo !== (d && d.mesh.geometry)) own.push(geo);
       let cv = tex.image; if (tex.userData.lift) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); const px = g.getImageData(0, 0, c.width, c.height); doubled(px.data); g.putImageData(px, 0, 0); cv = c; }
       const sw = 96, sh = Math.max(8, Math.round(sw * cv.height / cv.width)), sc = document.createElement('canvas'); sc.width = sw; sc.height = sh; const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(cv, 0, 0, sw, sh);
       const sp = sg.getImageData(0, 0, sw, sh).data, flipY = tex.flipY;
       const inkAt = (u, v) => { const x = Math.min(sw - 1, Math.max(0, Math.floor(u * sw))), y = Math.min(sh - 1, Math.max(0, Math.floor((flipY ? 1 - v : v) * sh))), o = (y * sw + x) * 4; return 255 - Math.min(sp[o], sp[o + 1], sp[o + 2]) > 12; };
+      cans.push(cv, sc);
       return { t, tex, geo, canvas: cv, inkAt, ppu: cv.width * span / Math.max(1e-4, t.width) };
     });
     let R = 0; const O = target.pos;
     for (const s of srcs) { const P = s.geo.attributes.position.array, U = s.geo.attributes.uv.array; for (let i = 0; i < P.length / 3; i++) { const u = U[i * 2], v = U[i * 2 + 1]; if (u < m || u > 1 - m || v < m || v > 1 - m) continue; R = Math.max(R, Math.hypot(P[i * 3] - O[0], P[i * 3 + 1] - O[1], P[i * 3 + 2] - O[2])); } }
     const rot = target.rot || 0, probe = { pos: target.pos, normal: target.normal, rot, width: Math.min(0.9, 2.3 * R + 0.02), aspect: 1 };
-    let res = rasterInto(srcs, probe, 384, 384), box = darkBox(res.px, 384, 384); if (!box) return null;
+    let res = rasterInto(srcs, probe, 384, 384), box = darkBox(res.px, 384, 384); cans.push(res.canvas); if (!box) return null;
     const flatAt = (c, px, py, W, H) => [((px / W - m) / span - 0.5) * c.width, (0.5 - (py / H - m) / span) * c.width / c.aspect];
     const [x0, y0] = flatAt(probe, box.x, box.y, 384, 384), [x1, y1] = flatAt(probe, box.x + box.w, box.y + box.h, 384, 384);
     const mid = { pos: target.pos, normal: target.normal, rot }; slideOnSkin(mid, (x0 + x1) / 2, (y0 + y1) / 2);
@@ -2710,7 +2735,7 @@ function flattenOnSkin(list, target) {
       c = { pos: mid.pos, normal: mid.normal, rot, width: Math.min(0.9, wC), aspect: wC / hC };
       let aw = c.width * ppu, ah = aw / c.aspect; const k = Math.min(1, 1600 / Math.max(aw, ah)); aw *= k; ah *= k;
       W = Math.max(64, Math.round(aw / span)); H = Math.max(64, Math.round(ah / span));
-      res = rasterInto(srcs, c, W, H); box = darkBox(res.px, W, H); if (!box) return null;
+      res = rasterInto(srcs, c, W, H); cans.push(res.canvas); box = darkBox(res.px, W, H); if (!box) return null;
       const mx = m * W + 2, my = m * H + 2, edge = box.x <= mx || box.y <= my || box.x + box.w >= W - mx || box.y + box.h >= H - my;
       if ((!edge && !res.missed) || tries === 2 || c.width >= 0.9) break;
       wC *= 1.35; hC *= 1.35;
@@ -2725,7 +2750,14 @@ function flattenOnSkin(list, target) {
     keepInkInPlace(q, before, { widthScale: b.w / iw, shift: { x: (b.x + b.w / 2 - iw / 2) / iw, y: (b.y + b.h / 2 - ih / 2) / ih } });
     const url = out.toDataURL('image/png'); res.canvas.width = res.canvas.height = art.width = art.height = out.width = out.height = 0;
     return { url, aspect: b.w / b.h, pos: q.pos, normal: q.normal, rot: q.rot, width: q.width, missed: res.missed };
-  } finally { agingYears = saveAge; peek = savePeek; for (const x of own) x.dispose(); syncDecals(); }
+  } finally {
+    // every picture made on the way is emptied, not left for the page to hold (2026-12-03 audit: a merge of
+    // several big pieces left a few hundred MB of canvases behind)
+    agingYears = saveAge; peek = savePeek;
+    for (const x of own) { x.dispose(); const cv = x.isTexture && x.image; if (cv && cv.width !== undefined) cans.push(cv); }
+    for (const cv of cans) if (cv) cv.width = cv.height = 0;
+    syncDecals();
+  }
 }
 // Every source triangle copied, through the body triangle it sits on, into a new decal's picture:
 // each source on white by itself, then multiplied on, the way the body itself darkens the skin.
@@ -3023,7 +3055,7 @@ function closeSkinDraw() {
   D.s.dispose(); renderDrawBar(); refreshUndo(); needsRender = true; return D;
 }
 // A picture saved on the way that nothing points at any more
-function dropAutoKey(D, keepKey) { if (D.autoKey && D.autoKey !== keepKey && !state.tattoos.some((q) => q.img === D.autoKey)) { delete images[D.autoKey]; delete imgEls[D.autoKey]; } D.autoKey = null; }
+function dropAutoKey(D, keepKey) { if (D.autoKey && D.autoKey !== keepKey && !state.tattoos.some((q) => q.img === D.autoKey)) dropImage(D.autoKey); D.autoKey = null; }
 // Cancel: back to exactly how it was before the drawing started.
 function cancelSkinDraw() {
   const D = closeSkinDraw(); if (!D) return;
@@ -3069,7 +3101,7 @@ function autosaveDrawing() {
   const key = uid(); try { images[key] = D.s.encode(); } catch { return; }
   const old = D.autoKey; t.img = key; t.imageTopDown = true; D.autoKey = key;
   if (!D.fresh) keepVersion(D.orig, t); // a page closed now still has the artwork from before as a version
-  if (old && old !== key) { delete images[old]; delete imgEls[old]; }
+  if (old && old !== key && !state.tattoos.some((q) => q.img === old)) dropImage(old);
   D.s.changed = false; save();
 }
 function afterStroke() { const D = skinDraw; if (!D) return; clearTimeout(D.timer); D.timer = setTimeout(autosaveDrawing, 4000); refreshUndo(); renderDrawBar(); needsRender = true; }
@@ -3668,6 +3700,7 @@ function closeBodyMatch(keep) {
   bm.token++;
   if (bm.result && !keep) bmSetShape(bm.before);
   if (bm.result && keep) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); commit(); toast('Body matched to your photo. Undo puts the old one back.'); }
+  if (bm.ink && bm.ink.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0; bm.ink = null; // the photo's pixels and the marked copy (2026-12-03 audit)
   bm.result = null; bm.before = null; bm.files = []; bm.faceFile = null; bm.faceSize = 0; bm.last = null; bm.lastBase = null; bm.frontShape = null; bm.batch++;
   const c = $('#bmPic'); c.width = 1; c.height = 1; $('#bodyPhotoFile').value = ''; // drop the photo
   toggle('#bodyMatch', false); fullBody(0);
@@ -7127,7 +7160,7 @@ function limbPicture(m, pxPerUnit) {
     renderer.readRenderTargetPixels(target, 0, 0, W, H, raw);
   } finally {
     renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevColor, prevAlpha); renderer.setScissorTest(prevScissor);
-    target.dispose(); for (const o of owned) o.dispose();
+    target.dispose(); for (const o of owned) o.dispose(); freeExportMaterials(); // its ink pictures too (2026-12-03 audit)
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const im = new ImageData(W, H), row = W * 4;
@@ -7897,9 +7930,9 @@ async function sketchPatch() {
 $('#cSketch').addEventListener('click',sketchPatch);
 $('#cBlank').addEventListener('click', () => showPreview(shot(true), 'ink-atlas-blank-body.png', 'Blank body to sketch on'));
 $('#cGlb').addEventListener('click',async()=>{
- toggle('#share',false);try{const {exportSceneGlb}=await import('./three-export.js');const result=await exportSceneGlb(previewInput());await saveFile('ink-atlas-neutral-model.glb',result.blob);}catch(e){toast('Could not export 3D model: '+e.message);}
+ toggle('#share',false);try{const {exportSceneGlb}=await import('./three-export.js');let result;try{result=await exportSceneGlb(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-model.glb',result.blob);}catch(e){toast('Could not export 3D model: '+e.message);}
 });
-$('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {exportSceneObjPackage}=await import('./obj-export.js');const result=await exportSceneObjPackage(previewInput());await saveFile('ink-atlas-neutral-obj.zip',result.blob);}catch(e){toast('Could not export OBJ package: '+e.message);}});
+$('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {exportSceneObjPackage}=await import('./obj-export.js');let result;try{result=await exportSceneObjPackage(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-obj.zip',result.blob);}catch(e){toast('Could not export OBJ package: '+e.message);}});
 // Tattoos painted into one skin texture on the body's own UVs (src/uv-bake.js).
 // One big file at a time (2026-12-03 QA): the 3D body and the sleeve canvas take several seconds, and
 // Share or Procreate can be opened again meanwhile. A second tap then made a second file, and the two
@@ -7924,7 +7957,7 @@ async function exportPaintedNow(kind) {
     window.__lastPainted = { kind, bytes: result.blob.size, size: result.size, inked: result.inked, paint: !!(state.paint && !state.paint.hidden) };
     await saveFile(result.name, result.blob);
   } catch (e) { toast('Could not make the 3D model: ' + ((e && e.message) || 'something went wrong')); }
-  finally { needsRender = true; }
+  finally { freeExportMaterials(); needsRender = true; }
 }
 // The 3D body with each tattoo as its own part and material (src/layered-model.js), so
 // Procreate shows the skin and every tattoo as separate, named texture sets in Layers.
@@ -7942,7 +7975,7 @@ async function exportLayeredNow() {
     await saveFile(result.name, result.blob);
     markTried('layers3d');
   } catch (e) { toast('Could not make the 3D model: ' + ((e && e.message) || 'something went wrong')); }
-  finally { needsRender = true; }
+  finally { freeExportMaterials(); needsRender = true; }
 }
 // Back from Procreate: a painted model (USDZ, OBJ in a ZIP, or its skin picture) made
 // from the 3D body sent from here. By default the paint comes back as paint on the body
@@ -8655,6 +8688,9 @@ function tick(now) {
   if (!opened) { if (note) holdBlank = true; cameUpEmpty = true; state = freshState(); selectedId = null; applyShape(); await seedSamples(); }
   skinMat.color.set(skinColor());
   syncDecals(); renderUI();
+  // the saved pictures are held as Blobs from the start, not only after the first change is saved: an
+  // opened project otherwise kept every picture as text all session (2026-12-03 audit)
+  if (opened) holdStored();
   // a fresh project is not written at start: it would replace a save that only failed to open this once
   if (store.ok) { if (opened || !note) { save(); if (opened && !note && !looksBlank(state)) store.gc(Object.keys(usedImages())).catch(() => 0); } else setSaved('Not saved yet, so the save already on this device is kept'); } else setSaved('Not saved: storage is off in this view', true);
   if (note) toast(note, 'Find my saves', openFindSaves, 12000);
