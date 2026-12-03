@@ -7176,9 +7176,11 @@ function sleeveLimbs() {
 async function sendSleeve(key) {
   toggle('#pcMenu', false); markTried('sleeveCanvas');
   if (!bodyGeo.index) return;
-  toast('Making the sleeve canvas. This takes a few seconds.');
-  await new Promise((r) => setTimeout(r, 30));
-  return withFreshInk(() => sendSleeveNow(key));
+  return oneModelAtATime('the sleeve canvas', async () => {
+    toast('Making the sleeve canvas. This takes a few seconds.');
+    await new Promise((r) => setTimeout(r, 30));
+    return withFreshInk(() => sendSleeveNow(key));
+  });
 }
 async function sendSleeveNow(key) {
   const L = LIMBS.find((x) => x.key === key); if (!L) return;
@@ -7809,7 +7811,17 @@ $('#cGlb').addEventListener('click',async()=>{
 });
 $('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {exportSceneObjPackage}=await import('./obj-export.js');const result=await exportSceneObjPackage(previewInput());await saveFile('ink-atlas-neutral-obj.zip',result.blob);}catch(e){toast('Could not export OBJ package: '+e.message);}});
 // Tattoos painted into one skin texture on the body's own UVs (src/uv-bake.js).
-function exportPainted(kind) { return withFreshInk(() => exportPaintedNow(kind)); }
+// One big file at a time (2026-12-03 QA): the 3D body and the sleeve canvas take several seconds, and
+// Share or Procreate can be opened again meanwhile. A second tap then made a second file, and the two
+// runs shared the export materials, so the first one's clean up could pull them from under the second.
+// While one is being made, another ask says so and makes nothing.
+let modelBusy = '';
+function oneModelAtATime(what, fn) {
+  if (modelBusy) { toast(`Still making ${modelBusy}. It saves by itself when it’s ready.`); markTried('modelOnce'); return Promise.resolve(null); }
+  modelBusy = what;
+  return Promise.resolve().then(fn).finally(() => { modelBusy = ''; });
+}
+function exportPainted(kind) { return oneModelAtATime(kind === 'usdz' ? 'the 3D body' : 'the painted model', () => withFreshInk(() => exportPaintedNow(kind))); }
 async function exportPaintedNow(kind) {
   toggle('#share', false);
   const visible = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex);
@@ -7826,7 +7838,7 @@ async function exportPaintedNow(kind) {
 }
 // The 3D body with each tattoo as its own part and material (src/layered-model.js), so
 // Procreate shows the skin and every tattoo as separate, named texture sets in Layers.
-function exportLayered() { return withFreshInk(() => exportLayeredNow()); }
+function exportLayered() { return oneModelAtATime('the 3D body', () => withFreshInk(() => exportLayeredNow())); }
 async function exportLayeredNow() {
   toggle('#share', false); toggle('#pcMenu', false);
   const visible = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex);
