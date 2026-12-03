@@ -14,7 +14,7 @@ import { startFakeSupabase } from '../fake-supabase.mjs';
 export default async function (p) {
   const fake = await startFakeSupabase({ port: 54329 });
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
-  const until = async (pg, fn, arg, what, ms = 20000) => { try { await pg.waitForFunction(fn, { timeout: ms, polling: 100 }, arg); } catch (e) { const st = await pg.evaluate(() => JSON.stringify({ a: window.__ink && window.__ink.account(), panel: (document.querySelector('#account') || {}).textContent, toast: document.querySelector('#toast').textContent })).catch(() => ''); throw new Error('timed out: ' + what + '\n' + st + '\n' + fake.log.slice(-12).join('\n')); } };
+  const until = async (pg, fn, arg, what, ms = 20000) => { try { await pg.waitForFunction(fn, { timeout: ms, polling: 100 }, arg); } catch (e) { const st = await pg.evaluate(() => JSON.stringify({ a: window.__ink && window.__ink.account(), panel: (document.querySelector('#account') || {}).textContent, toast: document.querySelector('#toast').textContent, saved: (document.querySelector('#saved') || {}).textContent, saveErr: localStorage.getItem('ia-save-err'), mem: window.__ink && window.__ink.mem && window.__ink.mem() })).catch(() => ''); throw new Error('timed out: ' + what + '\n' + st + '\n' + fake.log.slice(-12).join('\n')); } };
   const db = async (sql, args) => (await fake.pool.query(sql, args)).rows;
   const acct = (pg) => pg.evaluate(() => window.__ink.account());
   const clickText = async (pg, text) => { const ok = await pg.evaluate((t) => { const b = [...document.querySelectorAll('#account button')].find((x) => x.textContent.trim() === t && !x.disabled && x.offsetParent); if (b) b.click(); return !!b; }, text); assert.ok(ok, 'button ' + text); };

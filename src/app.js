@@ -29,7 +29,7 @@ import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
 import { openPlanning } from './planning.js';
 import { openLayers } from './layers.js';
-import { thumbImg, thumbStats, thumbsIdle } from './thumbs.js';
+import { thumbImg, thumbStats, thumbsIdle, sameThumb } from './thumbs.js';
 import { createLayersDock, kindShown, WIDE as LD_WIDE } from './layers-dock.js';
 import { duplicateTattoo, copyName, mergePlan, applyMerge, affineFor, grow, inkFromDarkening, doubled, darkBox, moveLine } from './layer-ops.js';
 import { createInkLook } from './ink-look-panel.js';
@@ -161,7 +161,7 @@ function holdAsBlobs(keys) {
         if (back !== v) { blobsOk = blobsOk || false; continue; } // read back differently: this one stays as text
         blobsOk = true;
         if (images[k] !== v) continue; // given a new picture meanwhile
-        const u = URL.createObjectURL(b); blobByUrl.set(u, b); images[k] = u; markTried('picsLight');
+        const u = URL.createObjectURL(b); blobByUrl.set(u, b); sameThumb(k, v, u); images[k] = u;
         await new Promise((r) => setTimeout(r, 30)); // the page keeps answering while a big project is done
       }
     } finally { toBlobRunning = false; }

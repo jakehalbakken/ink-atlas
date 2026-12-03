@@ -20,13 +20,23 @@ let running = false;
 // little of the picture itself as well as its key.
 const idOf = (key, src) => (key || '') + '|' + src.length + '|' + src.slice(-48);
 
+// A picture the page swaps from its data URL to a blob: URL (2026-12-03) is the very same picture, so
+// its thumbnail, made or on its way, carries over to the new source and nothing is made again.
+const alias = new Map(); // id of the new source -> id of the one it replaced
+export function sameThumb(key, from, to) {
+  if (typeof from !== 'string' || typeof to !== 'string' || from === to) return;
+  const a = idOf(key, from), b = idOf(key, to);
+  if (!made.has(b) && !want.has(b)) alias.set(b, alias.get(a) || a);
+}
+const idFor = (key, src) => { const id = idOf(key, src); return alias.get(id) || id; };
+
 function setSrc(im, url) { if (url) im.src = url; else im.removeAttribute('src'); }
 
 // An <img> for a list line: shows the small picture now when it is made, or as soon as it is.
 export function thumbImg(key, src, alt = '') {
   const im = document.createElement('img'); im.alt = alt; im.decoding = 'async'; im.draggable = false;
   if (typeof src !== 'string' || !src) return im;
-  const id = idOf(key, src);
+  const id = idFor(key, src);
   if (made.has(id)) { setSrc(im, made.get(id)); return im; }
   let w = want.get(id); if (!w) { w = { src, imgs: new Set() }; want.set(id, w); order.push(id); }
   w.imgs.add(im); im.dataset.thumb = id;
