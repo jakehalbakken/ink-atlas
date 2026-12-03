@@ -146,7 +146,7 @@ async function dataOf(v) {
 // a map of pictures with every one as its data URL, for anything that keeps or sends them
 async function asDataMap(map) { const o = {}; for (const k of Object.keys(map)) o[k] = await dataOf(map[k]); return o; }
 let blobsOk = null; // each picture is checked: read back from its Blob it must be the very same text
-const toBlobQueue = []; let toBlobRunning = false;
+const toBlobQueue = [], later = new Set(); let toBlobRunning = false;
 function holdAsBlobs(keys) {
   for (const k of keys) if (!toBlobQueue.includes(k)) toBlobQueue.push(k);
   if (toBlobRunning) return; toBlobRunning = true;
@@ -154,7 +154,8 @@ function holdAsBlobs(keys) {
     try {
       while (toBlobQueue.length) {
         const k = toBlobQueue.shift(), v = images[k];
-        if (typeof v !== 'string' || !v.startsWith('data:image/') || !store || !store.isStored || !store.isStored(k) || loadingImg.has(k)) continue;
+        if (typeof v !== 'string' || !v.startsWith('data:image/') || !store || !store.isStored || !store.isStored(k)) continue;
+        if (loadingImg.has(k)) { later.add(k); continue; } // still being opened: tried again once it is
         let b = null; try { b = await (await fetch(v)).blob(); } catch (e) { b = null; }
         if (!b || !b.size) continue;
         let back = null; try { back = await blobToDataUrl(b); } catch (e) { back = null; }
@@ -164,9 +165,14 @@ function holdAsBlobs(keys) {
         const u = URL.createObjectURL(b); blobByUrl.set(u, b); sameThumb(k, v, u); images[k] = u;
         await new Promise((r) => setTimeout(r, 30)); // the page keeps answering while a big project is done
       }
-    } finally { toBlobRunning = false; }
+    } finally {
+      toBlobRunning = false;
+      if (later.size) { const ks = [...later]; later.clear(); setTimeout(() => holdAsBlobs(ks), 1000); }
+    }
   })();
 }
+// every stored picture of the project on screen, as soon as it is opened or saved
+const holdStored = () => holdAsBlobs(Object.keys(usedImages()).filter((k) => typeof images[k] === 'string' && images[k].startsWith('data:image/')));
 const imgEls = {}; // key -> HTMLImageElement
 let selectedId = null;
 let tapPlaceId = null;
@@ -1259,7 +1265,7 @@ async function flushSave() {
     const res = await store.save(state, usedImages());
     if (res && res.other && !toldOther) { toldOther = true; toast('This project was also changed in another window. That version is kept in Share > Find my saves.', null, null, 10000); }
     if (!dirty) { setSaved(saveFails ? 'Saved on this device again' : 'Saved on this device'); if (account) account.saved(); }
-    holdAsBlobs(Object.keys(usedImages()).filter((k) => typeof images[k] === 'string' && images[k].startsWith('data:image/')));
+    holdStored();
     saveFails = 0; clearTimeout(saveRetry);
     if (!askedPersist) { askedPersist = true; store.persist(); }
     if (Date.now() - lastAuto > 5 * 60000) { lastAuto = Date.now(); keepRecovery('While you were working'); }
