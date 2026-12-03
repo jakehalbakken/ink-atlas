@@ -31,17 +31,42 @@ export function sourceU(v, curve) {
   return Math.asin(Math.max(-1, Math.min(1, v * Math.sin(th)))) / th;
 }
 
+// The flat, upright copy of each picture, kept while that picture is in use: a Curve slider
+// sends many changes a second and each one made it again. Setting a canvas's size clears it
+// and its drawing state, so a copy drawn again is exactly what a new canvas would hold.
+const flats = new WeakMap(), flatCanvases = new WeakSet();
+const isFlat = (c) => flatCanvases.has(c);
+function flatOf(img, w, h, flipX, flipY) {
+  let fc = flats.get(img);
+  if (!fc) { fc = { key: '', c: document.createElement('canvas') }; flats.set(img, fc); flatCanvases.add(fc.c); }
+  const key = `${w}|${h}|${flipX}|${flipY}`;
+  if (fc.key !== key) {
+    fc.c.width = w; fc.c.height = h;
+    const f = fc.c.getContext('2d');
+    f.translate(flipX ? w : 0, flipY ? h : 0); f.scale(flipX ? -1 : 1, flipY ? -1 : 1); f.drawImage(img, 0, 0, w, h);
+    fc.key = key;
+  }
+  return fc.c;
+}
+// Let go of a picture's flat copy (when Try on closes).
+export function forgetCurvedArt(img) {
+  const fc = img && flats.get(img); if (!fc) return;
+  fc.c.width = fc.c.height = 0; flats.delete(img);
+}
+
 // The artwork, upright and mirrored as it sits on the body, curved, as a canvas.
 // img: a loaded image. flipX mirrors it; flipY turns a bottom-up stored image upright.
-export function curvedArt(img, { flipX = false, flipY = false, curve = 0, max = 1024 } = {}) {
+// into: the canvas this returned last time, which is drawn again in place when it can be
+// (or let go when it can't), so moving a slider never piles up canvases. With no curve the
+// picture's own flat copy comes back; it is kept for the next call, so never draw into it.
+export function curvedArt(img, { flipX = false, flipY = false, curve = 0, max = 1024, into = null } = {}) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const k = Math.min(1, max / Math.max(iw, ih)), w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
-  const flat = document.createElement('canvas'); flat.width = w; flat.height = h;
-  const f = flat.getContext('2d');
-  f.translate(flipX ? w : 0, flipY ? h : 0); f.scale(flipX ? -1 : 1, flipY ? -1 : 1); f.drawImage(img, 0, 0, w, h);
-  if (curve <= 0.001) return flat;
+  const flat = flatOf(img, w, h, flipX, flipY);
+  const mine = into && !isFlat(into) ? into : null;
+  if (curve <= 0.001) { if (mine) mine.width = mine.height = 0; return flat; }
   const ow = Math.max(1, Math.round(curvedWidth(w, curve)));
-  const out = document.createElement('canvas'); out.width = ow; out.height = h;
+  const out = mine || document.createElement('canvas'); out.width = ow; out.height = h;
   const o = out.getContext('2d'), th = curveTurn(curve);
   for (let x = 0; x < ow; x++) {
     const v = ((x + 0.5) / ow) * 2 - 1, u = sourceU(v, curve), sx = Math.min(w - 1, Math.max(0, Math.floor(((u + 1) / 2) * w)));
