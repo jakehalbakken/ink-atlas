@@ -20,6 +20,11 @@ export function loadFaceFinder() {
   }
   return ready;
 }
+// Close the face model and give back the memory it works in; the next use makes it again.
+export function releaseFaceFinder() {
+  const r = ready; ready = null;
+  if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {});
+}
 
 // The 478 landmarks in a picture (x, y in 0..1), or null.
 export async function findFace(source) {
@@ -37,17 +42,19 @@ export async function readFacePhoto(source) {
   if (!sw || !sh) throw new Error('That picture could not be opened.');
   const k = Math.min(1, 1600 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
   const full = document.createElement('canvas'); full.width = w; full.height = h;
-  full.getContext('2d').drawImage(source, 0, 0, w, h);
-  const lm = await findFace(full);
-  if (!lm) throw new Error('I could not find a face in that photo. Use a clear photo of your face, looking at the camera.');
-  const problems = [];
-  const crop = faceCrop(lm, w, h);
-  if (crop.s < 160) problems.push('Your face is small in that photo, so it will look soft. A closer photo works better.');
-  // turned away: the nose sits well off the middle of the cheeks
-  const L = lm[234], R = lm[454], nose = lm[1];
-  const turn = (nose.x - (L.x + R.x) / 2) / Math.max(1e-3, Math.abs(R.x - L.x));
-  if (Math.abs(turn) > 0.12) problems.push('Look straight at the camera for the best match.');
-  return { ...makeFaceTexture(full, lm, crop), problems };
+  try {
+    full.getContext('2d').drawImage(source, 0, 0, w, h);
+    const lm = await findFace(full);
+    if (!lm) throw new Error('I could not find a face in that photo. Use a clear photo of your face, looking at the camera.');
+    const problems = [];
+    const crop = faceCrop(lm, w, h);
+    if (crop.s < 160) problems.push('Your face is small in that photo, so it will look soft. A closer photo works better.');
+    // turned away: the nose sits well off the middle of the cheeks
+    const L = lm[234], R = lm[454], nose = lm[1];
+    const turn = (nose.x - (L.x + R.x) / 2) / Math.max(1e-3, Math.abs(R.x - L.x));
+    if (Math.abs(turn) > 0.12) problems.push('Look straight at the camera for the best match.');
+    return { ...makeFaceTexture(full, lm, crop), problems };
+  } finally { full.width = full.height = 0; } // the texture and the small copy are made from it
 }
 
 // Build the texture from a full picture and its landmarks (also used when a saved face reopens).
@@ -67,7 +74,7 @@ export function makeFaceTexture(full, lm, crop) {
   mg.fillStyle = '#000'; mg.fillRect(0, 0, TEX, TEX); mg.fillStyle = '#fff'; mg.beginPath();
   FACE_OVAL.forEach((i, n) => { const [x, y] = uv[i]; n ? mg.lineTo(x * TEX, y * TEX) : mg.moveTo(x * TEX, y * TEX); });
   mg.closePath(); mg.fill();
-  const md = mg.getImageData(0, 0, TEX, TEX).data, mask = new Float32Array(TEX * TEX);
+  const md = mg.getImageData(0, 0, TEX, TEX).data, mask = new Float32Array(TEX * TEX); m.width = m.height = 0;
   for (let i = 0; i < mask.length; i++) mask[i] = md[i * 4] / 255;
   const { pixels, mean } = detailTexture(img.data, mask, TEX, Math.round(TEX * 0.06));
   const tex = document.createElement('canvas'); tex.width = tex.height = TEX;
@@ -85,7 +92,7 @@ export function makeFaceTexture(full, lm, crop) {
   const iris = cnt ? irisCol.map((v) => v / cnt / 255) : null;
   // a small copy of the cropped photo, to keep on this device and rebuild from
   const keep = document.createElement('canvas'); keep.width = keep.height = TEX;
-  keep.getContext('2d').drawImage(c, 0, 0);
+  keep.getContext('2d').drawImage(c, 0, 0); c.width = c.height = 0;
   // the skin tone: the middle of the face's pixels by brightness (brows, lips, shadows and shine
   // fall outside), matched to the nearest tone the body can take
   const px = [];
@@ -118,6 +125,11 @@ function loadHairFinder() {
   }
   return hairReady;
 }
+// Close the hair model and give back the memory it works in; the next use makes it again.
+export function releaseHairFinder() {
+  const r = hairReady; hairReady = null;
+  if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {});
+}
 
 // The hair in a picture: { found, colour, style, volume, reach, cover }. Throws a plain sentence when
 // there is no face to measure the hair against.
@@ -126,21 +138,25 @@ export async function readHairPhoto(source) {
   if (!sw || !sh) throw new Error('That picture could not be opened.');
   const k = Math.min(1, 1024 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
   const full = document.createElement('canvas'); full.width = w; full.height = h;
-  const g = full.getContext('2d', { willReadFrequently: true }); g.drawImage(source, 0, 0, w, h);
-  const lm = await findFace(full);
-  if (!lm) throw new Error('I could not find a face in that photo. Use a photo of your head, looking at the camera.');
-  const seg = await loadHairFinder();
-  const res = seg.segment(full);
-  const masks = res.confidenceMasks || [];
-  const m = masks[masks.length > 1 ? 1 : 0];
-  if (!m) throw new Error('I could not read the hair in that photo.');
-  let mask = m.getAsFloat32Array();
-  if (m.width !== w || m.height !== h) { // the mask's own size: sample it at the picture's pixels
-    const out = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = mask[Math.min(m.height - 1, Math.floor(y * m.height / h)) * m.width + Math.min(m.width - 1, Math.floor(x * m.width / w))];
-    mask = out;
-  }
-  for (const mm of masks) mm.close && mm.close();
+  let px, lm, mask;
+  try {
+    const g = full.getContext('2d', { willReadFrequently: true }); g.drawImage(source, 0, 0, w, h);
+    lm = await findFace(full);
+    if (!lm) throw new Error('I could not find a face in that photo. Use a photo of your head, looking at the camera.');
+    const seg = await loadHairFinder();
+    const res = seg.segment(full);
+    const masks = res.confidenceMasks || [];
+    const m = masks[masks.length > 1 ? 1 : 0];
+    if (!m) throw new Error('I could not read the hair in that photo.');
+    mask = m.getAsFloat32Array();
+    if (m.width !== w || m.height !== h) { // the mask's own size: sample it at the picture's pixels
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = mask[Math.min(m.height - 1, Math.floor(y * m.height / h)) * m.width + Math.min(m.width - 1, Math.floor(x * m.width / w))];
+      mask = out;
+    }
+    for (const mm of masks) mm.close && mm.close();
+    px = g.getImageData(0, 0, w, h).data;
+  } finally { full.width = full.height = 0; }
   const { readHair } = await import('./hair-photo.js');
-  return readHair(g.getImageData(0, 0, w, h).data, mask, w, h, lm);
+  return readHair(px, mask, w, h, lm);
 }
