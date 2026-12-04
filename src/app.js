@@ -3064,7 +3064,9 @@ function startSkinDraw(t, o) {
 function closeSkinDraw() {
   const D = skinDraw; if (!D) return null;
   clearTimeout(D.timer); skinDraw = null; document.body.classList.remove('drawing');
-  const d = decals[D.id]; if (d) d.texKey = '';
+  // the drawing's own view and texture are let go here, so the layer shows nothing until its saved
+  // picture is back on it (in a big project that can wait for the picture to open)
+  const d = decals[D.id]; if (d) { d.texKey = ''; if (d.tex === D.s.tex) { d.tex = null; d.mesh.material.map = null; d.mesh.material.needsUpdate = true; d.mesh.visible = false; } }
   D.s.dispose(); renderDrawBar(); refreshUndo(); needsRender = true; return D;
 }
 // A picture saved on the way that nothing points at any more
