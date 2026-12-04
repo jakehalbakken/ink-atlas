@@ -66,7 +66,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { dayWords as backupDay } from './backups.js';
 import { search as findSearch, wordsFor as findWords, fold as findFold } from './find-tools.js';
 import { NEW_FEATURES as ALL_FEATURES, readTried, writeTried, untriedCount, ordered, readSeen, writeSeen, unseenCount, seedSeen } from './whats-new.js';
-import { curvedArt, compose, pinch } from './try-on.js';
+import { curvedArt, compose, pinch, forgetCurvedArt } from './try-on.js';
 import { createOnPhoto } from './on-photo.js';
 import { inkBox as photoInkBox, cropBox, fillTri, growOwners, splitInk } from './photo-layers.js';
 import { SPOTS, spotAim, turnAlong, spotNote, edgeTris, girthAt, fitNote } from './spots.js';
@@ -2352,7 +2352,7 @@ function toView() { return { w: innerWidth, h: innerHeight }; }
 function toRenderArt() {
   const t = state.tattoos.find((x) => x.id === tryOn.id); if (!t || !tryOn.img) return;
   const dt = tryOn.dt || t; // a bent tattoo shows bent, as it is drawn on the body
-  tryOn.art = curvedArt(tryOn.img, { flipX: !!dt.flip, flipY: !dt.imageTopDown, curve: tryOn.curve });
+  tryOn.art = curvedArt(tryOn.img, { flipX: !!dt.flip, flipY: !dt.imageTopDown, curve: tryOn.curve, into: tryOn.art }); // the same canvas redrawn, not a new one each slider step (2026-12-03 audit)
   const c = $('#toArt'); c.width = tryOn.art.width; c.height = tryOn.art.height; c.getContext('2d').drawImage(tryOn.art, 0, 0);
   c.style.opacity = String(t.opacity ?? 0.92); toPlace();
 }
@@ -2384,7 +2384,12 @@ async function openTryOn() {
   $('#tryOn').hidden = false; $('#toPhoto').hidden = true; $('#toLive').hidden = false; $('#toDone').hidden = true; $('#toSnap').disabled = false; $('#toSwitch').disabled = false;
   $('#toText').textContent = toLabel(); toRenderArt(); toStartCamera();
 }
-function closeTryOn() { toStopCamera(); $('#tryOn').hidden = true; tryOn.pts.clear(); }
+function closeTryOn() {
+  toStopCamera(); $('#tryOn').hidden = true; tryOn.pts.clear();
+  // its pictures are let go when it closes (2026-12-03 audit)
+  if (tryOn.art) { if (tryOn.img) forgetCurvedArt(tryOn.img); tryOn.art.width = tryOn.art.height = 0; tryOn.art = null; }
+  tryOn.frozen = null;
+}
 function toFreeze(src, w, h, mirror) {
   tryOn.frozen = { src, w, h }; tryOn.frozenMirror = mirror;
   toStopCamera(); $('#toVideo').hidden = true;
@@ -2411,7 +2416,7 @@ $('#toRetake').addEventListener('click', () => { tryOn.frozen = null; $('#toPhot
 $('#toShare').addEventListener('click', async () => {
   const f = tryOn.frozen, t = state.tattoos.find((x) => x.id === tryOn.id); if (!f || !tryOn.art || !t) return;
   const v = toView(), c = compose(f.src, f.w, f.h, { mirror: tryOn.frozenMirror, art: tryOn.art, t: tryOn.t, baseW: tryOn.baseW, alpha: t.opacity ?? 0.92, viewW: v.w, viewH: v.h });
-  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92)); c.width = c.height = 0;
   if (!blob) { toast('The picture could not be made.'); return; }
   const r = await shareOrDownload(`${(t.name || 'tattoo').replace(/[^\w -]+/g, '').trim() || 'tattoo'} try-on.jpg`, blob);
   if (r === 'downloaded') toast('Picture saved.');
@@ -3773,6 +3778,7 @@ async function faceRestore() {
     const img = new Image(); img.src = f.photo; await img.decode();
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
     const t = makeFaceTexture(c, f.lm.map(([x, y, z]) => ({ x, y, z })), { x: 0, y: 0, s: c.width });
+    c.width = c.height = 0;
     face.saved = f; await faceUse(f, { canvas: t.texture, uv: t.uv, iris: t.iris });
   } catch { /* a face that can't be rebuilt just stays off; the photo is kept */ }
 }
@@ -3795,7 +3801,7 @@ async function faceFromFile(file) {
       toast(msg + ' Use the skin tone from this photo too?', 'Use tone', () => { snapshot(); state.skinHex = r.tone; skinOwnOpen = true; skinMat.color.set(state.skinHex); needsRender = true; renderBody(); save(); refreshUndo(); });
     } else toast(msg);
   } catch (e) { toast((e && e.message) || 'That photo could not be read.'); }
-  finally { if (url) URL.revokeObjectURL(url); face.busy = false; faceButtons(); $('#faceFile').value = ''; }
+  finally { if (url) URL.revokeObjectURL(url); face.busy = false; faceButtons(); $('#faceFile').value = ''; import('./face.js').then((m) => m.releaseFaceFinder()).catch(() => {}); } // the face model goes a little later (2026-12-03 audit)
 }
 $('#faceBtn').addEventListener('click', () => { const f = $('#faceFile'); f.value = ''; f.click(); });
 $('#faceFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) faceFromFile(f); });
@@ -3880,7 +3886,7 @@ async function hairFromFile(file) {
     const { readHairPhoto } = await import('./face.js');
     applyHairReading(await readHairPhoto(img));
   } catch (e) { toast((e && e.message) || 'That photo could not be read.'); }
-  finally { if (url) URL.revokeObjectURL(url); btn.disabled = false; btn.textContent = 'Match my hair from a photo'; $('#hairPhotoFile').value = ''; }
+  finally { if (url) URL.revokeObjectURL(url); btn.disabled = false; btn.textContent = 'Match my hair from a photo'; $('#hairPhotoFile').value = ''; import('./face.js').then((m) => { m.releaseHairFinder(); m.releaseFaceFinder(); }).catch(() => {}); }
 }
 $('#hairPhotoBtn').addEventListener('click', () => { const f = $('#hairPhotoFile'); f.value = ''; f.click(); });
 $('#hairPhotoFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) hairFromFile(f); });
