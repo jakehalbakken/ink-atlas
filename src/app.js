@@ -636,13 +636,19 @@ function loadImg(keyName) {
 // open every showing picture is opened again, a few at a time, for the files made there.
 const CROWD = 20; // more showing pieces than this is a big project
 let crowd = 0; // how many pieces show, counted by syncDecals
-const decodeWait = new Set(), decodeFailed = new Set(), decodeQueue = []; let releaseTimer = 0, decodeFreed = 0, decodeGot = false, decodeHoldUntil = 0;
+const decodeWait = new Set(), decodeFailed = new Set(), decodeQueue = []; let releaseTimer = 0, decodeFreed = 0, decodeGot = false, decodeHoldUntil = 0, fileWork = 0;
+// How long pictures opened for a file stay open after the tap that asked: long enough for a file made in
+// steps, and kept while a file is still being made (fileWork, exporting), but no longer two minutes
+// (2026-12-03 audit: every tap in Share held all 50 pictures, about 380 MB, for two minutes).
+const HOLD_MS = 15000;
+const holding = () => fileWork > 0 || Date.now() < decodeHoldUntil;
 const FILE_PANELS = ['#share', '#pcMenu']; // Plan only opens other panels, so it opens no pictures (2026-12-03 audit: it held every one open for two minutes)
+const NO_HOLD = '[data-close], #cShop'; // At the shop opens one piece's picture at a time itself
 // buttons there that need no opened pictures, or must open a chooser or share sheet during the tap
-const NO_WAIT = '[data-close], #cRestore, #cPainted, #cModelOpen, #cRecover, #cAnswers, #cMessage, #cBackup, #pm3dBack, #pmSleeveBack';
+const NO_WAIT = '[data-close], #cShop, #cRestore, #cPainted, #cModelOpen, #cRecover, #cAnswers, #cMessage, #cBackup, #pm3dBack, #pmSleeveBack';
 const filesOpen = () => FILE_PANELS.some((id) => { const n = $(id); return !!n && !n.hidden; });
 function decodedWanted() {
-  const want = new Set(), all = filesOpen() || Date.now() < decodeHoldUntil || crowd <= CROWD;
+  const want = new Set(), all = holding() || crowd <= CROWD; // opening Share alone no longer opens every picture: a tap there that makes a file does
   for (const t of state.tattoos) {
     if (t.id === selectedId) { want.add(t.img); continue; }
     if (t.hidden) continue;
@@ -677,7 +683,7 @@ function keepDecodedRight() {
   clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000);
 }
 function releaseDecoded(now) {
-  if (!now && (merging || exporting || skinDraw || filesOpen() || Date.now() < decodeHoldUntil)) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
+  if (!now && (merging || exporting || skinDraw || holding())) { clearTimeout(releaseTimer); releaseTimer = setTimeout(releaseDecoded, 2000); return; }
   // any opened picture nothing on screen needs is let go, not only tattoos' own: the picture a Clean up,
   // a drawing or a merge replaced stays as a version, and each one used to stay open for good, about
   // 7 MB a cleaned photo (2026-12-03, QA batch 57). It opens again from its record when asked for.
@@ -687,25 +693,25 @@ function releaseDecoded(now) {
 // Every showing picture opened, for something that reads them all (a file, a print, a sleeve). Keeps
 // them for two minutes after, so a file made in steps never finds one let go half way.
 async function decodeShown(hold = true) {
-  if (hold) decodeHoldUntil = Date.now() + 120000;
+  if (hold) decodeHoldUntil = Date.now() + HOLD_MS;
   const keys = [...new Set(state.tattoos.filter((t) => !t.hidden || t.id === selectedId).map((t) => t.img))].filter((k) => !imgEls[k] && typeof images[k] === 'string');
   for (let i = 0; i < keys.length; i += 4) await Promise.all(keys.slice(i, i + 4).map((k) => loadImg(k)));
-  if (hold) decodeHoldUntil = Date.now() + 120000;
+  if (hold) decodeHoldUntil = Date.now() + HOLD_MS;
 }
 const shownUnopened = () => state.tattoos.some((t) => !t.hidden && !imgEls[t.img] && typeof images[t.img] === 'string' && !decodeFailed.has(t.img));
 function watchFilePanels() {
   for (const id of FILE_PANELS) {
     const n = $(id); if (!n) continue;
     // opening one opens every showing picture in the background
-    new MutationObserver(() => { if (!n.hidden) decodeShown(false); else keepDecodedRight(); }).observe(n, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (n.hidden) keepDecodedRight(); }).observe(n, { attributes: true, attributeFilter: ['hidden'] });
     // a tap there before they are all open waits for them, then goes through, so no file leaves a piece out
     n.addEventListener('click', (e) => {
       const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
       // Done, and anything that opens a file chooser or a share sheet straight away, goes through at
       // once: the iPad lets those open only during the tap itself, so a wait first turned the tap
       // into nothing (2026-12-03).
-      if (b.matches(NO_WAIT)) { if (!b.matches('[data-close]')) decodeHoldUntil = Date.now() + 120000; return; }
-      decodeHoldUntil = Date.now() + 120000; // what it starts may close the panel and carry on for a while
+      if (b.matches(NO_WAIT)) { if (!b.matches(NO_HOLD)) decodeHoldUntil = Date.now() + HOLD_MS; return; }
+      decodeHoldUntil = Date.now() + HOLD_MS; // what it starts may close the panel and carry on for a while
       if (b.dataset.waited === '1' || !shownUnopened()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       toast('Getting your pictures ready.', null, null, 1500);
@@ -1077,7 +1083,9 @@ let healedLook = (() => { try { return localStorage.getItem('ia-healed') === '1'
 let agingYears = healedLook ? 1 : 0; // view only: how the ink looks after this many years
 // Files for Procreate and the bring-back that reads them use the ink as drawn, never aged or
 // healed, so a drawing that comes back is never the softened copy.
-async function withFreshInk(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
+// every 3D file and bring-back goes through here, so its pictures stay open until it is done
+async function withFreshInk(fn) { fileWork++; try { return await withFreshInkNow(fn); } finally { fileWork--; if (!fileWork) decodeHoldUntil = Math.max(decodeHoldUntil, Date.now() + 2000); } }
+async function withFreshInkNow(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
 function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), inkCap(t)].join('|'); }
 // A tattoo that is selected is always drawn: one added, duplicated, switched between On my skin and
 // Planned or picked in Layers while the view shows only the other kind brings that kind back into
@@ -7947,8 +7955,8 @@ $('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {
 let modelBusy = '';
 function oneModelAtATime(what, fn) {
   if (modelBusy) { toast(`Still making ${modelBusy}. It saves by itself when it’s ready.`); markTried('modelOnce'); return Promise.resolve(null); }
-  modelBusy = what;
-  return Promise.resolve().then(fn).finally(() => { modelBusy = ''; });
+  modelBusy = what; fileWork++;
+  return Promise.resolve().then(fn).finally(() => { modelBusy = ''; fileWork--; if (!fileWork) decodeHoldUntil = Math.max(decodeHoldUntil, Date.now() + 2000); });
 }
 function exportPainted(kind) { return oneModelAtATime(kind === 'usdz' ? 'the 3D body' : 'the painted model', () => withFreshInk(() => exportPaintedNow(kind))); }
 async function exportPaintedNow(kind) {
