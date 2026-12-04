@@ -983,9 +983,13 @@ function readArtInk(d, src, W) {
 // Where a tattoo actually has ink, as points on the body: each decal triangle is sampled on a
 // small grid and kept where its artwork is dark. Cached per geometry and artwork.
 const inkPointCache = new WeakMap(); let inkPtBuilds = 0;
+// Which picture the points were read from: the artwork and how it is drawn, but not the size of the copy
+// on screen, which grows when a piece is selected in a big project (inkCap), so the first pick there
+// reads no artwork again (2026-12-04: t184 found one point build on the first pick since crash fix 5).
+const inkPtsKey = (t, d) => (d.texKey === 'drawing' ? 'drawing' : texKeyOf(t, false)) + ':' + d.mesh.geometry.attributes.position.version;
 function inkPoints(t) {
   const d = decals[t.id]; if (!d || !d.mesh.geometry.attributes.position) return null;
-  const geo = d.mesh.geometry, key = (d.texKey === 'drawing' ? 'drawing' : texKeyOf(t)) + ':' + geo.attributes.position.version, hit = inkPointCache.get(geo);
+  const geo = d.mesh.geometry, key = inkPtsKey(t, d), hit = inkPointCache.get(geo);
   if (hit && hit.key === key) return hit.pts; // kept while the layer is hidden and its picture freed
   if (!d.tex || !d.tex.image) return null;
   inkPtBuilds++; const ink = artInk(d);
@@ -1087,7 +1091,7 @@ let agingYears = healedLook ? 1 : 0; // view only: how the ink looks after this 
 // every 3D file and bring-back goes through here, so its pictures stay open until it is done
 async function withFreshInk(fn) { fileWork++; try { return await withFreshInkNow(fn); } finally { fileWork--; if (!fileWork) decodeHoldUntil = Math.max(decodeHoldUntil, Date.now() + 2000); } }
 async function withFreshInkNow(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
-function texKeyOf(t) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), inkCap(t)].join('|'); }
+function texKeyOf(t, sized = true) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), sized ? inkCap(t) : ''].join('|'); }
 // A tattoo that is selected is always drawn: one added, duplicated, switched between On my skin and
 // Planned or picked in Layers while the view shows only the other kind brings that kind back into
 // view (2026-11-23: a picture added under On my skin was selected with its handles but drew nothing).
@@ -1161,7 +1165,7 @@ function warmInkSoon() {
     const t0 = performance.now();
     for (const t of state.tattoos) {
       const d = decals[t.id]; if (!d || !d.tex || !d.tex.image) continue;
-      const hit = inkPointCache.get(d.mesh.geometry); if (hit && hit.key === d.texKey + ':' + d.mesh.geometry.attributes.position.version) continue;
+      const hit = inkPointCache.get(d.mesh.geometry); if (hit && hit.key === inkPtsKey(t, d)) continue;
       const pts = inkPoints(t); if (pts && pts.length) inkPtsByX(pts); inkWarmDone++;
       if (performance.now() - t0 > 8) { inkWarmTimer = setTimeout(slice, 40); return; }
     }
