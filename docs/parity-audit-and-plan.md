@@ -1134,3 +1134,11 @@ Jake: pictures made in ChatGPT, often a flash sheet, then into Ink Atlas, croppe
 2. Plan a whole sleeve: built. One arm or leg goes to Procreate as one flat PSD at real size, every tattoo on it its own layer in place; painted layers come back as new artwork on the same skin and new drawings as new tattoos, one undo step. `sleeve-canvas-unit.mjs` passes; t241 written for the screen run.
 - Not run in a browser here (no Chrome on this machine), not checked on a real Procreate file, not on the iPad.
 
+
+## The sleeve canvas made to sketch on (2026-12-04, built, not live)
+
+Jake on the arm canvas: "I want something I can easily sketch on in procreate. This looks like shit."
+
+- What was wrong: the canvas showed the raw mesh map, so the shoulder and wrist ends were torn and ragged, odd triangles stuck out of the sides, the canvas was sized to the widest stray triangle (lots of empty paper), the 5 cm grid was heavy and dark over the skin, and the labels were small.
+- Now (`sleeve-sheet.js`, pure): the map is rasterised on a 2 mm grid, the torn rows at each end are cut off (a centimetre of nearly whole rows starts and ends the limb), each side's reach is smoothed into one clean outline, and the canvas is sized to it with an inch of paper round it. Layers: Skin (flat tone, slightly darker towards the inside edges, soft edge), Grid, 1 cm (sent hidden), Guides in light blue (outline, dashed outside line, front and back lines, the elbow or knee), Ruler and labels (cm ruler down the left to millimetres, inch ruler to eighths down the right, cm across the bottom, title, Inside, Front, Outside, Back across the top, the joint named, how to read it), the tattoos and Draw new pieces here. Old files with "Guides, 5 cm grid" still come back.
+- Tested: `sleeve-sheet-unit.mjs` and `sleeve-canvas-unit.mjs` pass; layer renders of the left arm and right leg checked by eye in a prototype using the real modules. t241 and t55 updated for the screen run; not yet run in a browser here (no Chrome or node_modules on this machine), not on a real Procreate file or the iPad.

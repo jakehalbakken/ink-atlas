@@ -14,7 +14,7 @@ const near = (a, b, e = 1e-6, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${
   assert.ok(lay.W * lay.H <= SC.MAX_PIXELS, 'under the pixel cap');
   near(lay.ppu, lay.ppi / 2.54 * cmPer, 1e-9, 'pixels a body unit');
   near(lay.widthIn, 30 / 2.54, 1e-9, 'real width'); near(lay.heightIn, 70 / 2.54, 1e-9, 'real length');
-  assert.equal(lay.pad, Math.round(0.5 * lay.ppi));
+  assert.equal(lay.pad, Math.round(SC.MARGIN_IN * lay.ppi)); assert.equal(SC.MARGIN_IN, 1, 'an inch of paper for the rulers');
   // a smaller canvas at a tall height gets more pixels per inch, capped at 300
   const wrist = SC.sleeveLayout({ half: 0.04, length: 0.1, heightCm: 190 });
   assert.equal(wrist.ppi, 300);
@@ -23,6 +23,10 @@ const near = (a, b, e = 1e-6, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${
   const [px, py] = SC.toPixel(lay, 0.05, 0.2), [x, y] = SC.fromPixel(lay, px, py);
   near(x, 0.05); near(y, 0.2);
   assert.ok(px < lay.W / 2, 'across is mirrored, seen from the outside');
+  // a canvas whose skin starts 3 cm down the limb map
+  const cut = SC.sleeveLayout({ half: 0.15, length: 0.67, heightCm: 175, y0: 0.03 });
+  near(SC.toPixel(cut, 0, 0.03)[1], cut.pad, 1e-9, 'the cut top is at the margin');
+  const [qx, qy] = SC.fromPixel(cut, ...SC.toPixel(cut, -0.02, 0.4)); near(qx, -0.02); near(qy, 0.4);
 }
 
 // ---- names, codes and what each layer is
@@ -37,7 +41,10 @@ const near = (a, b, e = 1e-6, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${
   assert.ok(!SC.codeIn(names[4]), 'a tattoo name never reads as the skin');
   const trip = { code, layers: [{ name: 'Rose', id: 't1' }, { name: 'rose 2', id: 't2', ref: true }] };
   assert.deepEqual(SC.layerKind(SC.skinName(code), trip), { kind: 'skin' });
-  assert.deepEqual(SC.layerKind('Guides, 5 cm grid', trip), { kind: 'guides' });
+  assert.deepEqual(SC.layerKind('Guides, 5 cm grid', trip), { kind: 'guides' }, 'a file sent before the new look');
+  for (const n of [SC.GUIDES_NAME, SC.GRID_NAME, SC.RULER_NAME, 'ruler and labels copy']) assert.deepEqual(SC.layerKind(n, trip), { kind: 'guides' }, n);
+  assert.deepEqual(SC.layerKind('Grid flower', { layers: [{ name: 'Grid flower', id: 'g1' }] }), { kind: 'tattoo', id: 'g1', ref: false }, 'a piece of that name still comes back');
+  assert.deepEqual(SC.layerNames(['Grid, 1 cm', 'Ruler and labels', 'Guides']), ['Grid, 1 cm 2', 'Ruler and labels 2', 'Guides 2']);
   assert.deepEqual(SC.layerKind('ROSE', trip), { kind: 'tattoo', id: 't1', ref: false });
   assert.deepEqual(SC.layerKind('rose 2', trip), { kind: 'tattoo', id: 't2', ref: true });
   assert.deepEqual(SC.layerKind('Layer 3', trip), { kind: 'new' });

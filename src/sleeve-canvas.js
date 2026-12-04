@@ -6,7 +6,7 @@
 // and ink on any other layer becomes new planned tattoos where it was drawn.
 // Pure maths and bookkeeping here; the drawing and the body are in app.js.
 
-export const MARGIN_IN = 0.5;           // clear paper round the skin, in inches
+export const MARGIN_IN = 1;             // paper round the skin, in inches: room for the rulers and labels
 export const MAX_PIXELS = 8e6;          // a canvas Procreate opens with plenty of layers to spare
 export const MAX_PPI = 300;
 export const TRIPS_KEY = 'ia-sleeve-trips';
@@ -14,29 +14,34 @@ export const TRIPS_KEY = 'ia-sleeve-trips';
 // The canvas for a limb map that is 2 * half across and `length` down (body units), on a body
 // whose height is heightCm: pixels per inch (a round number, as high as the pixel cap allows),
 // pixels per body unit, the clear margin in pixels and the canvas size.
-export function sleeveLayout({ half, length, heightCm = 175, maxPixels = MAX_PIXELS, maxPpi = MAX_PPI }) {
+// y0: where on the limb map the canvas's skin starts (the map's top rows may be cut off, see
+// silhouette); margin: the paper round it, in inches.
+export function sleeveLayout({ half, length, heightCm = 175, maxPixels = MAX_PIXELS, maxPpi = MAX_PPI, y0 = 0, margin = MARGIN_IN }) {
   const cmPerUnit = heightCm / 1.75; // the body is 1.75 units tall, whatever its real height
   const wIn = 2 * half * cmPerUnit / 2.54, hIn = length * cmPerUnit / 2.54;
-  const room = (ppi) => (Math.ceil(wIn * ppi) + 2 * Math.round(MARGIN_IN * ppi)) * (Math.ceil(hIn * ppi) + 2 * Math.round(MARGIN_IN * ppi));
-  let ppi = Math.min(maxPpi, Math.floor(Math.sqrt(maxPixels / Math.max(1e-6, (wIn + 2 * MARGIN_IN) * (hIn + 2 * MARGIN_IN))) / 10) * 10);
+  const room = (ppi) => (Math.ceil(wIn * ppi) + 2 * Math.round(margin * ppi)) * (Math.ceil(hIn * ppi) + 2 * Math.round(margin * ppi));
+  let ppi = Math.min(maxPpi, Math.floor(Math.sqrt(maxPixels / Math.max(1e-6, (wIn + 2 * margin) * (hIn + 2 * margin))) / 10) * 10);
   while (ppi > 30 && room(ppi) > maxPixels) ppi -= 10;
   ppi = Math.max(30, ppi);
-  const ppu = ppi / 2.54 * cmPerUnit, pad = Math.round(MARGIN_IN * ppi);
+  const ppu = ppi / 2.54 * cmPerUnit, pad = Math.round(margin * ppi);
   const W = Math.ceil(2 * half * ppu) + 2 * pad, H = Math.ceil(length * ppu) + 2 * pad;
-  return { ppi, ppu, pad, W, H, cmPerUnit, widthIn: wIn, heightIn: hIn };
+  return { ppi, ppu, pad, W, H, cmPerUnit, widthIn: wIn, heightIn: hIn, y0 };
 }
 
 // A point on the limb map (x across, y down, body units; limb-map.js mapTriangle) to a canvas
 // pixel and back. Across is mirrored so the canvas reads as seen from the outside of the limb,
 // the same as the Sleeve map picture.
-export const toPixel = (lay, x, y) => [lay.W / 2 - x * lay.ppu, lay.pad + y * lay.ppu];
-export const fromPixel = (lay, px, py) => [(lay.W / 2 - px) / lay.ppu, (py - lay.pad) / lay.ppu];
+export const toPixel = (lay, x, y) => [lay.W / 2 - x * lay.ppu, lay.pad + (y - (lay.y0 || 0)) * lay.ppu];
+export const fromPixel = (lay, px, py) => [(lay.W / 2 - px) / lay.ppu, (py - lay.pad) / lay.ppu + (lay.y0 || 0)];
 
 // Layer names. The skin layer carries the trip's code, which is how a file coming back is
 // matched to what was sent.
 export const SKIN_PREFIX = 'Skin, Ink Atlas sleeve ';
-export const GUIDES_NAME = 'Guides, 5 cm grid';
+export const GUIDES_NAME = 'Guides';           // files sent before 2026-12-04: 'Guides, 5 cm grid'
+export const GRID_NAME = 'Grid, 1 cm';
+export const RULER_NAME = 'Ruler and labels';
 export const NEW_NAME = 'Draw new pieces here';
+const REFERENCE = /^(guides|grid|ruler)\b/i;
 export const skinName = (code) => SKIN_PREFIX + code;
 export function codeIn(name) { const m = /Ink Atlas sleeve ([A-Z0-9]{4})\b/.exec(String(name || '')); return m ? m[1] : null; }
 export function newCode(rand = Math.random) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(rand() * A.length) % A.length]; return s; }
@@ -44,7 +49,7 @@ export function newCode(rand = Math.random) { const A = 'ABCDEFGHJKLMNPQRSTUVWXY
 // Each tattoo's layer name, unique within the file ("Rose", "Rose 2"), and never one of the
 // file's own layer names.
 export function layerNames(names) {
-  const used = new Set([GUIDES_NAME.toLowerCase(), NEW_NAME.toLowerCase()]), out = [];
+  const used = new Set([GUIDES_NAME, GRID_NAME, RULER_NAME, NEW_NAME].map((n) => n.toLowerCase())), out = [];
   for (const n0 of names) {
     const base = String(n0 || 'Tattoo').replace(/Ink Atlas sleeve/gi, 'sleeve').trim().slice(0, 60) || 'Tattoo';
     let n = base, k = 2; while (used.has(n.toLowerCase()) || codeIn(n)) n = `${base} ${k++}`;
@@ -64,14 +69,16 @@ export function tattooSig(t) {
 export function keepTrip(list, trip, max = 10) { return [trip, ...(list || []).filter((x) => x && x.code !== trip.code)].slice(0, max); }
 export function findTrip(list, code) { return (list || []).find((x) => x && x.code === code) || null; }
 
-// What a layer that came back is: the skin or the guides (left alone), a tattoo's own layer, or
-// new paint. trip.layers: [{ name, id }].
+// What a layer that came back is: the skin or one of the file's own guides, grid or ruler (left
+// alone), a tattoo's own layer, or new paint. trip.layers: [{ name, id }]. A tattoo's own name wins
+// over the guide names, so a piece called "Grid flower" still comes back.
 export function layerKind(name, trip) {
   const n = String(name || '').trim();
-  if (codeIn(n) || /^skin\b/i.test(n)) return { kind: 'skin' };
-  if (n.toLowerCase() === GUIDES_NAME.toLowerCase() || /^guides\b/i.test(n)) return { kind: 'guides' };
+  if (codeIn(n)) return { kind: 'skin' };
   const L = (trip && trip.layers || []).find((x) => x.name.toLowerCase() === n.toLowerCase());
   if (L) return { kind: 'tattoo', id: L.id, ref: !!L.ref };
+  if (/^skin\b/i.test(n)) return { kind: 'skin' };
+  if (REFERENCE.test(n)) return { kind: 'guides' };
   return { kind: 'new' };
 }
 

@@ -25,6 +25,7 @@ import { fullSession, storedSession, liftSessions, hasInlineSessions } from './c
 import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage, normalisePicture } from './procreate-edit.js';
 import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-paste.js';
 import * as SC from './sleeve-canvas.js';
+import * as SS from './sleeve-sheet.js';
 import { openShelf, openProjectShelf } from './shelf.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
@@ -7122,10 +7123,10 @@ async function bodyChangeSheet() {
 }
 /* ---------- Sleeve map: each arm and leg's skin laid flat, with the tattoos on it ---------- */
 const LIMBS = [
-  { key: 'armL', label: 'Left arm', side: 'L', bones: ['upperarm01', 'lowerarm01', 'wrist'], keep: /^(upperarm|lowerarm)0[12]\.L$/, end: /^(wrist|metacarpal|finger|thumb)[^.]*\.L$/, joint: 'Elbow' },
-  { key: 'armR', label: 'Right arm', side: 'R', bones: ['upperarm01', 'lowerarm01', 'wrist'], keep: /^(upperarm|lowerarm)0[12]\.R$/, end: /^(wrist|metacarpal|finger|thumb)[^.]*\.R$/, joint: 'Elbow' },
-  { key: 'legL', label: 'Left leg', side: 'L', bones: ['upperleg01', 'lowerleg01', 'foot'], keep: /^(upperleg|lowerleg)0[12]\.L$/, end: /^(foot|toe)[^.]*\.L$/, joint: 'Knee' },
-  { key: 'legR', label: 'Right leg', side: 'R', bones: ['upperleg01', 'lowerleg01', 'foot'], keep: /^(upperleg|lowerleg)0[12]\.R$/, end: /^(foot|toe)[^.]*\.R$/, joint: 'Knee' },
+  { key: 'armL', label: 'Left arm', side: 'L', bones: ['upperarm01', 'lowerarm01', 'wrist'], keep: /^(upperarm|lowerarm)0[12]\.L$/, end: /^(wrist|metacarpal|finger|thumb)[^.]*\.L$/, joint: 'Elbow', ends: 'shoulder to wrist' },
+  { key: 'armR', label: 'Right arm', side: 'R', bones: ['upperarm01', 'lowerarm01', 'wrist'], keep: /^(upperarm|lowerarm)0[12]\.R$/, end: /^(wrist|metacarpal|finger|thumb)[^.]*\.R$/, joint: 'Elbow', ends: 'shoulder to wrist' },
+  { key: 'legL', label: 'Left leg', side: 'L', bones: ['upperleg01', 'lowerleg01', 'foot'], keep: /^(upperleg|lowerleg)0[12]\.L$/, end: /^(foot|toe)[^.]*\.L$/, joint: 'Knee', ends: 'hip to ankle' },
+  { key: 'legR', label: 'Right leg', side: 'R', bones: ['upperleg01', 'lowerleg01', 'foot'], keep: /^(upperleg|lowerleg)0[12]\.R$/, end: /^(foot|toe)[^.]*\.R$/, joint: 'Knee', ends: 'hip to ankle' },
 ];
 function limbUnrolled(L) {
   const geo = bodyGeo, P = (geo.attributes.rest || geo.attributes.position).array, J = poseView.restRig().joints;
@@ -7310,7 +7311,7 @@ function sleeveLimbs() {
   return LIMBS.map((L) => { const m = limbUnrolled(L); const on = state.tattoos.filter((t) => !t.hidden && sleeveShare(t, m) > 0); return { L, m, n: on.length }; });
 }
 async function sendSleeve(key) {
-  toggle('#pcMenu', false); markTried('sleeveCanvas');
+  toggle('#pcMenu', false); markTried('sleeveCanvas'); markTried('sleeveSheet');
   if (!bodyGeo.index) return;
   return oneModelAtATime('the sleeve canvas', async () => {
     toast('Making the sleeve canvas. This takes a few seconds.');
@@ -7322,34 +7323,38 @@ async function sendSleeveNow(key) {
   const L = LIMBS.find((x) => x.key === key); if (!L) return;
   const { writePsd, StripPacker } = await import('./psd.js');
   syncDecals();
-  const m = limbUnrolled(L), b = mapBounds(m), lay = SC.sleeveLayout({ half: b.half, length: b.length, heightCm: state.heightCm || 175 }), { W, H } = lay;
-  const code = SC.newCode(), tris = sleeveTris(m, lay), layers = [];
-  const strips = (c, packer) => { const g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < H; y += 256) { const h = Math.min(256, H - y); packer.add(g.getImageData(0, y, W, h).data, W, h); } return packer.packed; };
-  // the skin, flat
+  // the limb's outline, cleaned (sleeve-sheet.js): the canvas is sized to it and starts at its top
+  const m = limbUnrolled(L), I = bodyGeo.index.array, mt = [], cmU = 1.75 / (state.heightCm || 175);
+  for (let t = 0; t < I.length / 3; t++) for (const tri of mapTriangle(m, I[t * 3], I[t * 3 + 1], I[t * 3 + 2])) mt.push(tri);
+  const sil = SS.silhouette(mt, { length: m.length, cell: 0.2 * cmU, cm: cmU }); mt.length = 0;
+  const lay = SC.sleeveLayout({ half: sil.max, length: sil.y1 - sil.y0, heightCm: state.heightCm || 175, y0: sil.y0 }), { W, H } = lay;
+  const code = SC.newCode(), layers = [], g = SS.sheetGeom(lay, sil), jointY = SC.toPixel(lay, 0, jointDown(L))[1];
+  const strips = (c, packer) => { const cg = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < H; y += 256) { const h = Math.min(256, H - y); packer.add(cg.getImageData(0, y, W, h).data, W, h); } return packer.packed; };
+  // the merged picture is built on `skin` as each layer is made; a reference layer is made in strips
   const skin = document.createElement('canvas'); skin.width = W; skin.height = H; const sg = skin.getContext('2d', { willReadFrequently: true });
-  sg.fillStyle = sg.strokeStyle = skinColor(); sg.lineWidth = 1.2; sg.lineJoin = 'round';
-  for (let i = 0; i < tris.length; i += 2000) {
-    sg.beginPath();
-    for (const { p } of tris.slice(i, i + 2000)) { const cw = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]) > 0; const q = cw ? p : [p[0], p[2], p[1]]; sg.moveTo(q[0][0], q[0][1]); sg.lineTo(q[1][0], q[1][1]); sg.lineTo(q[2][0], q[2][1]); sg.closePath(); }
-    sg.fill(); sg.stroke();
-  }
-  layers.push({ name: SC.skinName(code), packed: strips(skin, new StripPacker()), locked: true });
-  // guides on the skin: a 5 cm grid and the elbow or knee, with which way round it is in the margin
-  const guide = document.createElement('canvas'); guide.width = W; guide.height = H; const gg = guide.getContext('2d');
-  const step = 5 / 2.54 * lay.ppi, lw = Math.max(1, lay.ppi / 120);
-  gg.strokeStyle = 'rgba(30,30,50,0.35)'; gg.lineWidth = lw;
-  for (let x = W / 2 % step; x < W; x += step) { gg.beginPath(); gg.moveTo(x, 0); gg.lineTo(x, H); gg.stroke(); }
-  for (let y = lay.pad; y < H; y += step) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(W, y); gg.stroke(); }
-  const jy = lay.pad + jointDown(L) * lay.ppu;
-  gg.strokeStyle = 'rgba(30,30,50,0.6)'; gg.lineWidth = lw * 2; gg.setLineDash([lw * 8, lw * 6]); gg.beginPath(); gg.moveTo(0, jy); gg.lineTo(W, jy); gg.stroke(); gg.setLineDash([]);
-  gg.globalCompositeOperation = 'destination-in'; gg.drawImage(skin, 0, 0); gg.globalCompositeOperation = 'source-over';
-  const fs = Math.max(12, Math.round(lay.pad * 0.36)); gg.font = `600 ${fs}px -apple-system, system-ui, sans-serif`; gg.fillStyle = 'rgba(60,60,80,0.85)'; gg.textBaseline = 'middle';
-  const [l, r] = L.side === 'L' ? ['Front', 'Back'] : ['Back', 'Front'], ty = lay.pad / 2;
-  gg.textAlign = 'left'; gg.fillText(`${L.label}: ${l}`, fs, ty); gg.textAlign = 'center'; gg.fillText('Outside', W / 2, ty); gg.textAlign = 'right'; gg.fillText(r, W - fs, ty);
-  gg.textAlign = 'center'; gg.fillText('Inside edges meet. Grid squares are 5 cm.', W / 2, H - lay.pad / 2);
-  gg.textAlign = 'left'; gg.fillText(L.joint, fs, jy - fs);
-  layers.push({ name: SC.GUIDES_NAME, packed: strips(guide, new StripPacker()), locked: true, opacity: 200 });
-  sg.drawImage(guide, 0, 0, W, H, 0, 0, W, H); guide.width = guide.height = 0; // the merged picture builds on the skin
+  const strip = document.createElement('canvas'); strip.width = W; strip.height = 256; const stg = strip.getContext('2d');
+  const rowsLayer = (fn, merge) => {
+    const packer = new StripPacker();
+    for (let y = 0; y < H; y += 256) {
+      const h = Math.min(256, H - y), px = fn(y, h); packer.add(px, W, h);
+      if (merge) { stg.clearRect(0, 0, W, 256); stg.putImageData(new ImageData(px, W, h), 0, 0); sg.drawImage(strip, 0, 0, W, h, 0, y, W, h); }
+    }
+    return packer.packed;
+  };
+  const hex = parseInt(String(skinColor()).replace('#', '').padEnd(6, '0').slice(0, 6), 16), rgb = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+  layers.push({ name: SC.skinName(code), packed: rowsLayer((y, h) => SS.skinRows(g, y, h, rgb), true), locked: true });
+  // a 1 cm grid, sent hidden (turn it on in Procreate when it helps), then the light guides
+  layers.push({ name: SC.GRID_NAME, packed: rowsLayer((y, h) => SS.gridRows(g, y, h), false), locked: true, hidden: true });
+  layers.push({ name: SC.GUIDES_NAME, packed: rowsLayer((y, h) => SS.guideRows(g, y, h, jointY), true), locked: true });
+  strip.width = strip.height = 0;
+  // the rulers and words in the margin
+  const word = L.key.startsWith('arm') ? 'arm' : 'leg', marks = SS.sheetMarks(g, { title: `${L.label}, ${L.ends}, at real size`, sides: L.side === 'L' ? ['Front', 'Back'] : ['Back', 'Front'], joint: L.joint, jointY, note: `Seen from the outside. The left and right edges are both the inside of the ${word}, where it meets itself.` });
+  const ruler = document.createElement('canvas'); ruler.width = W; ruler.height = H; const rg = ruler.getContext('2d');
+  rg.strokeStyle = rg.fillStyle = `rgb(${SS.MARK_RGB.join(',')})`; rg.lineCap = 'butt';
+  for (const l of marks.lines) { rg.lineWidth = l.w; rg.beginPath(); rg.moveTo(l.x0, l.y0); rg.lineTo(l.x1, l.y1); rg.stroke(); }
+  for (const t of marks.texts) { rg.font = `${t.bold ? 600 : 400} ${Math.max(8, Math.round(t.size * 1.3))}px -apple-system, system-ui, sans-serif`; rg.textAlign = t.align; rg.textBaseline = t.base; rg.fillText(t.t, t.x, t.y); }
+  layers.push({ name: SC.RULER_NAME, packed: strips(ruler, new StripPacker()), locked: true });
+  sg.drawImage(ruler, 0, 0); ruler.width = ruler.height = 0;
   // the tattoos, bottom to top in Layers order
   const list = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex).map((t) => ({ t, share: sleeveShare(t, m) })).filter((x) => x.share > 0);
   const names = SC.layerNames(list.map((x) => x.t.name)), sent = [];
@@ -7367,12 +7372,12 @@ async function sendSleeveNow(key) {
   const merged = { packed: strips(skin, new StripPacker(3)) };
   skin.width = skin.height = 0;
   const blob = writePsd({ width: W, height: H, layers, merged, ppi: lay.ppi });
-  const trip = { code, limb: L.key, at: Date.now(), shape: sleeveShape(), W, H, ppu: lay.ppu, pad: lay.pad, layers: sent };
+  const trip = { code, limb: L.key, at: Date.now(), shape: sleeveShape(), W, H, ppu: lay.ppu, pad: lay.pad, y0: lay.y0, layers: sent };
   try { localStorage.setItem(SC.TRIPS_KEY, JSON.stringify(SC.keepTrip(sleeveTrips(), trip))); } catch { /* a full device: it still sends, and says so if it cannot be read back */ }
   window.__lastSleeve = { code, limb: L.key, W, H, ppi: lay.ppi, layers: layers.map((x) => ({ name: x.name, locked: !!x.locked, blend: x.blend || 'norm', box: x.box || null })), bytes: blob.size, widthIn: lay.widthIn, heightIn: lay.heightIn };
   await saveFile(`ink-atlas-sleeve-${L.label.toLowerCase().replace(/ /g, '-')}.psd`, blob);
   const n = sent.filter((x) => !x.ref).length;
-  toast(`${L.label} is ready for Procreate at real size${n ? `, with ${n === 1 ? 'its tattoo' : `${n} tattoos`} as layers` : ''}. Draw on Draw new pieces here, then save it as PSD and bring it back.`, null, null, 6000);
+  toast(`${L.label} is ready for Procreate at real size, with rulers${n ? ` and ${n === 1 ? 'its tattoo' : `${n} tattoos`} as layers` : ''}. Draw on Draw new pieces here (a 1 cm grid is in Layers, turned off), then save it as PSD and bring it back.`, null, null, 6000);
 }
 // A file that came back: each layer read one at a time, cut to what it covers, so a big canvas
 // never sits in memory whole. Returns null for a file that is not a sleeve sent from here.
@@ -7468,7 +7473,7 @@ async function sleeveBackNow(file) {
   toast('Bringing the sleeve back onto the ' + L.label.toLowerCase() + '. This takes a few seconds.');
   const { changedPixels } = await import('./layered-back.js');
   syncDecals();
-  const m = limbUnrolled(L), lay = { W: trip.W, H: trip.H, ppu: trip.ppu, pad: trip.pad }, tris = sleeveTris(m, lay), ix = SC.mapIndex(tris, lay.W, lay.H);
+  const m = limbUnrolled(L), lay = { W: trip.W, H: trip.H, ppu: trip.ppu, pad: trip.pad, y0: trip.y0 || 0 }, tris = sleeveTris(m, lay), ix = SC.mapIndex(tris, lay.W, lay.H);
   const changes = [], pieces = [], left = { moved: [], locked: [], erased: [], off: 0, hidden: 0 };
   for (const layer of f.layers) {
     const kind = SC.layerKind(layer.name, trip); if (kind.kind === 'skin' || kind.kind === 'guides') continue;

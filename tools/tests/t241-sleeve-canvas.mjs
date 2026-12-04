@@ -39,13 +39,17 @@ export default async function (p) {
     window.sleeveBuf = buf; const r = P.readPsd(buf, { merged: false }), last = window.__ink.sleeveCanvas();
     // ink pixels a layer holds: the square's area on the canvas, whichever way it is turned there
     const inkPx = (l) => { const a = l.pixels && l.pixels[-1]; if (!a) return 0; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] >= 128) n++; return n; };
-    return { name, W: r.width, H: r.height, ppi: r.ppi, layers: r.layers.map((l) => ({ name: l.name, locked: l.locked, blend: l.blend, box: [l.left, l.top, l.right, l.bottom], ink: inkPx(l) })), last };
+    return { name, W: r.width, H: r.height, ppi: r.ppi, layers: r.layers.map((l) => ({ name: l.name, locked: l.locked, hidden: l.hidden, blend: l.blend, box: [l.left, l.top, l.right, l.bottom], ink: inkPx(l) })), last };
   }, id);
   assert.equal(info.ppi, info.last.ppi, 'real resolution in the file');
-  assert.ok(Math.abs(info.W / info.ppi - (info.last.widthIn + 1)) < 0.2, 'canvas width is the limb at real size plus margins');
-  assert.ok(Math.abs(info.H / info.ppi - (info.last.heightIn + 1)) < 0.2, 'canvas length is the limb at real size plus margins');
+  assert.ok(Math.abs(info.W / info.ppi - (info.last.widthIn + 2)) < 0.2, 'canvas width is the limb at real size plus margins');
+  assert.ok(Math.abs(info.H / info.ppi - (info.last.heightIn + 2)) < 0.2, 'canvas length is the limb at real size plus margins');
   assert.match(info.layers[0].name, /^Skin, Ink Atlas sleeve [A-Z2-9]{4}$/); assert.ok(info.layers[0].locked, 'skin locked');
   assert.ok(info.layers.some((l) => /^Guides/.test(l.name) && l.locked), 'guides');
+  // a sheet made to sketch on: guides and rulers locked and showing, the fine grid there but turned off
+  const byName = (n) => info.layers.find((l) => l.name === n);
+  assert.ok(byName('Ruler and labels') && byName('Ruler and labels').locked && !byName('Ruler and labels').hidden, 'rulers and labels');
+  assert.ok(byName('Grid, 1 cm') && byName('Grid, 1 cm').locked && byName('Grid, 1 cm').hidden, 'a 1 cm grid, turned off');
   const sq = info.layers.find((l) => l.name === 'Arm square'); assert.ok(sq && !sq.locked && sq.blend === 'mul ', 'the piece is its own multiply layer');
   // the square is 70% of a 6 cm file; with no turn a tattoo stands upright in the world, so on the
   // slanting upper arm it sits turned on the canvas, and its side is measured from its area
@@ -60,7 +64,7 @@ export default async function (p) {
       const layers = r.layers.map((l) => {
         const w = l.right - l.left, h = l.bottom - l.top, rgba = new Uint8ClampedArray(w * h * 4);
         for (let i = 0; i < w * h; i++) { rgba[i * 4] = l.pixels[0][i]; rgba[i * 4 + 1] = l.pixels[1][i]; rgba[i * 4 + 2] = l.pixels[2][i]; rgba[i * 4 + 3] = l.pixels[-1] ? l.pixels[-1][i] : 255; }
-        const L = { name: l.name, box: { left: l.left, top: l.top, right: l.right, bottom: l.bottom }, rgba, blend: l.blend, opacity: l.opacity, locked: l.locked };
+        const L = { name: l.name, box: { left: l.left, top: l.top, right: l.right, bottom: l.bottom }, rgba, blend: l.blend, opacity: l.opacity, locked: l.locked, hidden: l.hidden };
         return (change.layer && change.layer(L, r)) || L;
       });
       const merged = new Uint8ClampedArray(W * H * 4).fill(255);
