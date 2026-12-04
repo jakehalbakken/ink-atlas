@@ -46,8 +46,11 @@ export function silhouette(tris, { length, cell, cm }) {
   while (top < ny - run && !Array.from({ length: run }, (_, k) => whole(top + k)).every(Boolean)) top++;
   while (bot > top + run && !Array.from({ length: run }, (_, k) => whole(bot - k)).every(Boolean)) bot--;
   if (bot - top < run) { top = 0; bot = ny - 1; }
-  // each side: a median over 4 cm takes out what sticks out or in, then two short averages smooth it
-  const n = bot - top + 1, wM = Math.max(1, Math.round(2 * cm / cell)), wB = Math.max(1, Math.round(0.6 * cm / cell));
+  // each side: a median over 4 cm takes out what sticks out or in, then three averages over 5 cm
+  // (about a 2.5 cm bell) leave a calm line to draw against. The edge comes from which bone owns each
+  // vertex and from unrolling the bent elbow or knee, so its short wobbles are not the arm's shape.
+  // Only the look: the trip back goes through the triangles, wherever this line is drawn.
+  const n = bot - top + 1, wM = Math.max(1, Math.round(2 * cm / cell)), wB = Math.max(1, Math.round(2.5 * cm / cell));
   const smooth = (raw) => {
     const med = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -57,7 +60,7 @@ export function silhouette(tris, { length, cell, cm }) {
     let last = NaN; for (let i = 0; i < n; i++) if (Number.isFinite(med[i])) last = med[i]; else med[i] = last;
     last = NaN; for (let i = n - 1; i >= 0; i--) if (Number.isFinite(med[i])) last = med[i]; else med[i] = last;
     let h = med;
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       const o = new Float64Array(n);
       for (let i = 0; i < n; i++) { let s = 0, k0 = 0; for (let k = -wB; k <= wB; k++) { s += h[Math.min(n - 1, Math.max(0, i + k))]; k0++; } o[i] = s / k0; }
       h = o;

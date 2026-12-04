@@ -22,6 +22,23 @@ for (const y of [5, 20, 30, 45]) {
   assert.ok(Math.abs(SS.halfAt(sil, y * cm, -1) - 10 * cm) < 0.3 * cm, `-x reach at ${y} cm`);
 }
 assert.ok(sil.max < 12.5 * cm, 'the spike does not widen the canvas');
+// the edge of a real map wobbles where the bones hand over and round the bent elbow: a notch 3 cm
+// deep over 5 cm (the armpit) and a 2.5 cm bulge over 4 cm (the elbow) come out as calm curves
+const wob = [];
+for (let y = 0; y < 50; y++) {
+  const a = y * cm, b = (y + 1) * cm, l = y >= 6 && y < 11 ? -7 * cm : -10 * cm, r = y >= 21 && y < 25 ? 14.5 * cm : 12 * cm;
+  wob.push([[r, a], [l, a], [l, b]], [[r, a], [l, b], [r, b]]);
+}
+const ws = SS.silhouette(wob, { length: 0.5, cell: 0.2 * cm, cm });
+let notch = Infinity, bulge = 0, steep = 0;
+for (let y = 1; y < 49; y += 0.2) {
+  notch = Math.min(notch, SS.halfAt(ws, y * cm, -1)); bulge = Math.max(bulge, SS.halfAt(ws, y * cm, 1));
+  for (const sd of [1, -1]) steep = Math.max(steep, Math.abs(SS.halfAt(ws, (y + 1) * cm, sd) - SS.halfAt(ws, y * cm, sd)));
+}
+assert.ok(notch > 8 * cm, 'the notch is softened: ' + notch / cm);
+assert.ok(bulge < 13.6 * cm, 'the bulge is softened: ' + bulge / cm);
+assert.ok(steep < 0.8 * cm, 'no edge turns faster than 8 mm a cm: ' + steep / cm);
+assert.ok(Math.abs(SS.halfAt(ws, 40 * cm, 1) - 12 * cm) < 0.2 * cm && Math.abs(SS.halfAt(ws, 40 * cm, -1) - 10 * cm) < 0.2 * cm, 'away from them the reach is true');
 
 // the canvas: 140 pixels an inch keeps it small for the test
 const lay = SC.sleeveLayout({ half: sil.max, length: sil.y1 - sil.y0, heightCm: 175, y0: sil.y0, maxPpi: 60 });
