@@ -2930,6 +2930,7 @@ function sendDrawGuide() {
 $('#drawNew').addEventListener('click', () => { renderPcMenu(); toggle('#pcMenu', true); });
 function renderPcMenu() {
   const p = state.paint; $('#pmPaint').hidden = !p;
+  if (!$('#pmLimbs').hidden) fillLimbs();
   if (p) $('#pmPaintHide').textContent = p.hidden ? 'Show paint' : 'Hide paint';
 }
 $('#pmSpot').addEventListener('click', () => { toggle('#pcMenu', false); startPaint(); });
@@ -2937,11 +2938,15 @@ $('#pm3dSend').addEventListener('click', () => { toggle('#pcMenu', false); expor
 $('#pm3dLayers').addEventListener('click', () => exportLayered());
 // Plan a whole sleeve: pick the limb, the selected tattoo's limb first
 $('#pmSleeveSend').addEventListener('click', () => {
-  const box = $('#pmLimbs'), open = box.hidden; box.hidden = !open; $('#pmSleeveSend').setAttribute('aria-expanded', String(open)); if (!open) return;
-  const limbs = sleeveLimbs(), t = sel(), mine = t ? limbs.find((x) => sleeveShare(t, x.m) > 0.5) : null;
+  const box = $('#pmLimbs'), open = box.hidden; box.hidden = !open; $('#pmSleeveSend').setAttribute('aria-expanded', String(open)); if (open) fillLimbs();
+});
+// The list of limbs, counted afresh each time the menu shows it (QA batch 60: left open, it kept the
+// counts and the order from when it was first opened, so a tattoo added or picked since was not in them)
+function fillLimbs() {
+  const box = $('#pmLimbs'), limbs = sleeveLimbs(), t = sel(), mine = t ? limbs.find((x) => sleeveShare(t, x.m) > 0.5) : null;
   const order = mine ? [mine, ...limbs.filter((x) => x !== mine)] : limbs, row = box.querySelector('.row'); row.textContent = '';
   for (const x of order) row.append(el('button', { class: 'btn' + (x === mine ? ' primary' : ''), type: 'button', 'data-limb': x.L.key, text: x.n ? `${x.L.label} (${x.n})` : x.L.label, onclick: () => { box.hidden = true; $('#pmSleeveSend').setAttribute('aria-expanded', 'false'); sendSleeve(x.L.key).catch((e) => toast('Could not make the sleeve: ' + e.message)); } }));
-});
+}
 $('#pmSleeveBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
 $('#pm3dBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
 $('#pmPaintHide').addEventListener('click', () => { if (!state.paint) return; snapshot(); state.paint.hidden = !state.paint.hidden; commit(); renderPcMenu(); });
