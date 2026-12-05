@@ -4,6 +4,8 @@ export default async function (p) {
   let cdp;
   await p.setViewport({width: 820, height: 1180, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
   await wait();
+  // the samples go in as the app opens, so the project is read once it has (QA batch 60: read too soon, it missed them)
+  await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(800);
   const initial = await p.evaluate(() => JSON.stringify(window.__ink.state()));
   async function visible(label) {
     const r = await p.evaluate(() => {
