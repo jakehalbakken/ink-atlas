@@ -7359,7 +7359,7 @@ async function sendSleeveNow(key) {
   strip.width = strip.height = 0;
   // the rulers and words in the margin
   const word = L.key.startsWith('arm') ? 'arm' : 'leg', marks = SS.sheetMarks(g, { title: `${L.label}, ${L.ends}, at real size`, sides: L.side === 'L' ? ['Front', 'Back'] : ['Back', 'Front'], joint: L.joint, jointY, note: `Seen from the outside. The left and right edges are both the inside of the ${word}, where it meets itself.` });
-  const ruler = document.createElement('canvas'); ruler.width = W; ruler.height = H; const rg = ruler.getContext('2d');
+  const ruler = document.createElement('canvas'); ruler.width = W; ruler.height = H; const rg = ruler.getContext('2d', { willReadFrequently: true }); // read back strip by strip below, so kept off the GPU (QA batch 61)
   rg.strokeStyle = rg.fillStyle = `rgb(${SS.MARK_RGB.join(',')})`; rg.lineCap = 'butt';
   for (const l of marks.lines) { rg.lineWidth = l.w; rg.beginPath(); rg.moveTo(l.x0, l.y0); rg.lineTo(l.x1, l.y1); rg.stroke(); }
   for (const t of marks.texts) { rg.font = `${t.bold ? 600 : 400} ${Math.max(8, Math.round(t.size * 1.3))}px -apple-system, system-ui, sans-serif`; rg.textAlign = t.align; rg.textBaseline = t.base; rg.fillText(t.t, t.x, t.y); }

@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'sleeveQuicker', date: '2026-12-06', title: 'The sleeve canvas is quicker to make', how: 'Tap the pencil at the top of Layers, tap Send an arm or leg as one canvas and pick a limb. The ruler layer is now read straight from memory instead of waiting on the iPad\'s graphics chip strip by strip, so the file is ready sooner.', show: 'sleeveCanvas' },
   { id: 'limbCountsFresh', date: '2026-12-05', title: 'The sleeve canvas list counts your tattoos afresh', how: 'Tap the pencil at the top of Layers and tap Send an arm or leg as one canvas, then close the menu, add or pick a tattoo on an arm and open it again. Each limb now shows how many tattoos are on it now, with the picked tattoo\'s limb first. Before, the list kept the numbers from when it was first opened.', show: 'sleeveCanvas' },
   { id: 'firstPickQuick', date: '2026-12-04', title: 'Picking a tattoo in a big project is quick again', how: 'In a project with more than 20 tattoos showing, tap one on the body or in Layers. The space to the nearest tattoo under its size shows at once, without the artwork being read again first.', show: 'gap' },
   { id: 'libraryPics', date: '2026-12-04', title: 'Artwork library shows every picture again', how: 'Open Plan and tap Artwork library. Each card shows its picture again, and Show original sources shows what you first added. Once a project had been open a little while, the cards had lost their pictures.', show: 'artLibrary' },
