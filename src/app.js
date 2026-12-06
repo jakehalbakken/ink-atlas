@@ -6814,7 +6814,8 @@ document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('cli
 // as before; with none open it closes the tool bar in use (a comment being read, Bend and warp, Tape
 // measure, Pain map, Open skin, How I see it, Comments), one a press, and then lets go of the selected
 // tattoo. Never while typing in a field or drawing on the skin, whose Cancel asks first.
-const ESC_POPS = ['#skinPick', '#tryOn', '#posePop', '#clothesPop', '#agePop', '#lightPop', '#spotPop', '#newPop', '#findPop', '#planMenu', '#pcMenu', '#share', '#preview', '#recover', '#bodyPop', '#lookMenu', '#inkLook', '#realSize'];
+const ESC_POPS = ['#skinPick', '#tryOn', '#posePop', '#clothesPop', '#agePop', '#lightPop', '#spotPop', '#newPop', '#findPop', '#planMenu', '#pcMenu', '#share', '#preview', '#recover', '#bodyPop', '#lookMenu', '#inkLook', '#realSize', '#refs', '#answers', '#scanHow', '#measureMe'];
+// the References board, Bring in answers, How to scan and Measure me close with Escape too, the way their Done does (QA batch 65)
 const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeBar', '#tapeDone'], ['#painBar', '#painDone'], ['#roomBar', '#roomDone'], ['#selfBar', '#selfDone'], ['#pinBar', '#pinsDone']];
 function escapeStepsDown(e) {
   if (ESC_POPS.some((s) => { const n = $(s); return n && shown(n); }) || !$('#pointTip').hidden) return false;
@@ -6824,7 +6825,7 @@ function escapeStepsDown(e) {
   if (sel() && shown($('#bDone'))) { e.preventDefault(); $('#bDone').click(); markTried('escSteps'); return true; }
   return false;
 }
-document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); } });
+document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); toggle('#refs', false); toggle('#scanHow', false); if (shown($('#measureMe'))) closeMeasureMe(); if (!(e.target && e.target.closest && e.target.closest('#answers textarea'))) toggle('#answers', false); } });
 
 /* ---------- export (share sheet / download → src/share.js) ---------- */
 function shot(hideInk) {

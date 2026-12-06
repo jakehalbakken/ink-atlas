@@ -134,7 +134,7 @@ export function openPad(opts) {
     else if (k === "'" || k === '’') press("'");
     else if (k === 'Enter') { if (next && !e.shiftKey) end('next'); else end('done'); }
     else if (k === 'Tab') { if (e.shiftKey && back) end('back'); else if (next) end('next'); else end('done'); }
-    else if (k === 'Escape') end('cancel');
+    else if (k === 'Escape') { if (opts.onEscape) opts.onEscape(); else end('cancel'); } // a pad whose Cancel is Skip lets Escape close its screen instead (QA batch 65)
     else if (k === 'c' && units.includes('cm')) setUnit('cm');
     else if (k === 'i' && units.includes('in')) setUnit('in');
     else if (k === 'f' && units.includes('ft')) setUnit('ft');
