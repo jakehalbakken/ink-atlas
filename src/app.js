@@ -3554,7 +3554,7 @@ function bmFrame() {
   if (r.right < b.right - 200) { const wpp = 2 * goal.r * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / b.height; goal.tx = -((r.right + 12 - b.left) / 2) * wpp; }
 }
 function bmDraw(res) {
-  const c = $('#bmPic'); c.width = res.w; c.height = res.h; const g = c.getContext('2d');
+  const c = $('#bmPic'); c.width = res.w; c.height = res.h; const g = c.getContext('2d', { willReadFrequently: true }); // read back for each photo shown (QA batch 63)
   g.drawImage(res.canvas, 0, 0);
   // what was read: the outline lightly, then the joints and the widths measured
   const img = g.getImageData(0, 0, res.w, res.h), d = img.data;

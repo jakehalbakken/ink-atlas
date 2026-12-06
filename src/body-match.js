@@ -46,7 +46,7 @@ export async function readBodyPhoto(source, opts = {}) {
   if (!sw || !sh) throw new Error('That picture could not be opened.');
   const k = Math.min(1, 1280 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
   const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-  canvas.getContext('2d').drawImage(source, 0, 0, w, h);
+  canvas.getContext('2d', { willReadFrequently: true }).drawImage(source, 0, 0, w, h); // read back for the ink, the tone and the back (QA batch 63)
   const finder = await loadPoseFinder();
   const res = finder.detect(canvas);
   const lm = res.landmarks && res.landmarks[0];
