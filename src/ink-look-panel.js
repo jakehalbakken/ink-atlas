@@ -139,6 +139,7 @@ export function createInkLook(o) {
   function render() {
     if (host.hidden) return;
     const t = o.get(); if (!t) { close(); return; }
+    const keep = host.scrollTop;
     const a = adjustOf(t), mode = blendOf(t), locked = !!t.locked;
     $('#lkName').textContent = t.name || 'Tattoo';
     $('#lkLocked').hidden = !locked; host.classList.toggle('locked', locked);
@@ -152,11 +153,13 @@ export function createInkLook(o) {
     $('#lkWhite').hidden = !(a.invert || a.light > 40) || !['multiply', 'darken', 'colorBurn', 'linearBurn'].includes(mode);
     $('#lkReset').disabled = locked || !t.adjust; $('#lkResetAll').disabled = locked || !t.blend;
     showValues(); fit();
+    if (host.scrollTop !== keep) host.scrollTop = keep; // the place you were on in the panel stays put through every change
   }
   // stop above the edit sheet when there is room, so both stay readable
+  // Never clear the bottom first: with no bottom the panel grows to its full height for a moment, the browser
+  // drops its scroll to the top, and every slider pull or tap jumped back to the top of the panel (QA batch 69).
   function fit() {
-    host.style.bottom = '';
-    if (innerWidth <= 600) return;
+    if (innerWidth <= 600) { host.style.bottom = ''; return; }
     const sheet = document.getElementById('sheet'), r = sheet && sheet.getClientRects().length && !sheet.hidden ? sheet.getBoundingClientRect() : null;
     const top = host.getBoundingClientRect().top;
     const under = r && r.left < 12 + 340 && r.right > 12 && r.top > top + 320 ? innerHeight - r.top + 8 : 16;
