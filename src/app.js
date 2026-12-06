@@ -2838,7 +2838,7 @@ function renderProcreateBar() {
 let paint = null, drawGuideUrl = null, paintTake = false, paintK = 1, paintSoft = true;
 const paintMat = new THREE.MeshBasicMaterial({ color: 0x8474ff, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 function startPaint() {
-  markTried('draw-new');
+  markTried('draw-new'); openFind(false);
   if (poseView.active) { toast('Turn off the pose first, then paint the area.'); return; }
   cancelGesture(); select(null); showLook(false); tapPlaceId = null;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', bodyGeo.attributes.position); geo.setIndex([]);
@@ -3059,7 +3059,7 @@ async function drawOnTattoo(t, where = 'new') {
 function startSkinDraw(t, o) {
   const im = imgEls[t.img]; if (!im) { toast('That layer is not ready yet. Try again.'); return false; }
   const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
-  cancelGesture(); showLook(false); tapPlaceId = null; for (const id of ['#pcMenu', '#bodyPop', '#lightPop', '#posePop', '#clothesPop', '#agePop', '#newPop', '#planMenu', '#share']) toggle(id, false);
+  cancelGesture(); showLook(false); tapPlaceId = null; for (const id of ['#pcMenu', '#bodyPop', '#lightPop', '#posePop', '#clothesPop', '#agePop', '#newPop', '#planMenu', '#share', '#findPop']) toggle(id, false);
   if (selectedId) select(null);
   if (t.hidden) t.hidden = false;
   const s = new SkinDrawing({ THREE, art: o.fresh ? null : im, W, H, mask: o.mask || null, margin: UV_MARGIN, view: 1024, flip: !!t.flip, upsideDown: !o.fresh && t.imageTopDown === false });
@@ -4314,6 +4314,7 @@ function renderFind() {
   if (!q.trim()) list.append(el('h6', { text: 'Try' }), ...['stencil', 'erase', 'pose', 'hair', 'print', 'backup'].map((w) => el('button', { class: 'btn quiet find-row', type: 'button', onclick: () => { $('#findQ').value = w; renderFind(); $('#findQ').focus(); } }, el('b', { text: w }))));
 }
 function openFind(on = true) {
+  if (on && (skinDraw || paint)) return; // nothing opens over a drawing or a painted area in progress (QA batch 67)
   if (on) { closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false); }
   toggle('#findPop', on); $('#findBtn').setAttribute('aria-expanded', String(on));
   if (on) { $('#findQ').value = ''; renderFind(); requestAnimationFrame(() => $('#findQ').focus({ preventScroll: true })); }
@@ -4344,6 +4345,7 @@ $('#findQ').addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (modalUp && modalUp()) return;
+  if (skinDraw || paint) return; // drawing or painting an area on the skin keeps the keys; Find steps aside with the rest of the toolbar (QA batch 67)
   const typing = e.target && (e.target.isContentEditable || /^(input|textarea|select)$/i.test(e.target.tagName));
   if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/')) { e.preventDefault(); openFind($('#findPop').hidden); }
 });
