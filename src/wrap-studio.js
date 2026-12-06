@@ -1072,7 +1072,7 @@ async function makePackage() {
     try {
       for (let y0 = 0; y0 < s.h; y0 += rows) {
         const n = Math.min(rows, s.h - y0); strip.height = comp.height = n;
-        const g = strip.getContext('2d', { willReadFrequently: true }), cg = comp.getContext('2d'), Ms = [M[0], M[1], M[2], M[3], M[4], M[5] - y0];
+        const g = strip.getContext('2d', { willReadFrequently: true }), cg = comp.getContext('2d', { willReadFrequently: true }), Ms = [M[0], M[1], M[2], M[3], M[4], M[5] - y0];
         cg.setTransform(1, 0, 0, 1, 0, 0); cg.fillStyle = '#fff'; cg.fillRect(0, 0, s.w, n);
         for (let i = 0; i < layers.length; i++) {
           g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.w, n); await drawLayer(layers[i].key, g, Ms, r, s, ppmm);
