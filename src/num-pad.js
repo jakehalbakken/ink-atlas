@@ -126,6 +126,8 @@ export function openPad(opts) {
     if (closed || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!opts.inline && !root.isConnected) return;
     if (opts.inline && root.closest('[hidden]')) return;
+    if (opts.quiet && opts.quiet()) return; // something opened over the pad, like Find, has the keys
+    const tg = e.target; if (tg && tg !== document.body && !root.contains(tg) && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return; // typing in another box, such as Find over Measure me, stays in that box (QA batch 66)
     const k = e.key;
     let used = true;
     if (/^\d$/.test(k) || k === '.') press(k);
@@ -141,6 +143,7 @@ export function openPad(opts) {
     else used = false;
     if (used) { e.preventDefault(); e.stopPropagation(); }
   };
+  { const a = document.activeElement; if (a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) a.blur(); } // a box left focused before the pad opened gives its keys up to the pad
   document.addEventListener('keydown', onKey, true);
   function close() { if (closed) return; closed = true; document.removeEventListener('keydown', onKey, true); if (!opts.inline) root.remove(); }
   draw();

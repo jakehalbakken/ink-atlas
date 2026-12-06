@@ -104,6 +104,7 @@ export function createMeasureMe(host, o) {
       inches: values[st.key], cancelLabel: 'Skip', doneLabel: last ? 'Fit my body' : 'Next',
       onBack: i > 0 ? (v) => { keep(st, v); i--; step(); } : null,
       onCancel: () => go(), // Skip leaves this one as it was; clear it and tap Next to drop it
+      quiet: o.quiet,
       onEscape: () => o.onClose && o.onClose(), // Escape closes Measure me, the same as Close, instead of skipping to the next measurement
       onDone: (v) => { if (!keep(st, v, true)) return; go(); },
     });

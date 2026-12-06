@@ -6351,6 +6351,7 @@ function openMeasureMe() {
       return rows;
     },
     onClose: () => closeMeasureMe(),
+    quiet: () => shown($('#findPop')), // Find opened over Measure me keeps the keys (QA batch 66)
   });
   toggle('#measureMe', true);
 }
@@ -6825,7 +6826,7 @@ function escapeStepsDown(e) {
   if (sel() && shown($('#bDone'))) { e.preventDefault(); $('#bDone').click(); markTried('escSteps'); return true; }
   return false;
 }
-document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); toggle('#refs', false); toggle('#scanHow', false); if (shown($('#measureMe'))) closeMeasureMe(); if (!(e.target && e.target.closest && e.target.closest('#answers textarea'))) toggle('#answers', false); } });
+document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (shown($('#findPop'))) { openFind(false); return; } /* Find is a quick look over any panel: Escape closes only it (QA batch 66) */ if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); toggle('#refs', false); toggle('#scanHow', false); if (shown($('#measureMe'))) closeMeasureMe(); if (!(e.target && e.target.closest && e.target.closest('#answers textarea'))) toggle('#answers', false); } });
 
 /* ---------- export (share sheet / download → src/share.js) ---------- */
 function shot(hideInk) {
