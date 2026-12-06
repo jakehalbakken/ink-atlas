@@ -4260,7 +4260,9 @@ const FIND_AREAS = [
   { root: '#planMenu', where: 'Plan', open: () => { toggle('#planMenu', true); return true; } },
   { root: '#share', where: 'Share', open: () => { $('#shareBtn').click(); return true; } },
   { root: '#pcMenu', where: 'Procreate', open: () => { renderPcMenu(); toggle('#pcMenu', true); return true; } },
-  { root: '#layersDock', where: 'Layers', skip: '#ldList', open: () => { if (selectedId) select(null); layersDock.setOpen(true, true); return true; } },
+  { root: '#layersDock', where: 'Layers', skip: '#ldList, #ldKinds', open: () => { if (selectedId) select(null); layersDock.setOpen(true, true); return true; } },
+  // Hide planned and Hide on my skin live on the folded rail only, so Find folds Layers to show them (QA batch 64)
+  { root: '#ldKinds', where: 'Layers', open: () => { if (selectedId) select(null); layersDock.setOpen(false, true); return true; } },
   { root: '#top', where: 'Top bar', skip: '#findBtn', open: () => true },
 ];
 const findLabel = (n) => {
@@ -4271,8 +4273,10 @@ const findLabel = (n) => {
   // a button's words, piece by piece: a count beside the name (Planned 2) is left out, and a button
   // that holds two wordings for two layouts (Hide planned, Planned) goes by its title
   const parts = [...n.childNodes].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter((x) => x && !/^\d+$/.test(x));
-  const words = parts.length > 1 && n.title && n.title.length < 48 ? n.title.trim() : parts.join(' ');
-  if (!t || n.matches('button') && words && words.length < 48) t = words || t;
+  const byTitle = parts.length > 1 && n.title && n.title.length < 48, words = byTitle ? n.title.trim() : parts.join(' ');
+  // a button that shows only a number (a measurement box reading 9 in) goes by its name, not the number (QA batch 64)
+  // and a one-word button whose name holds that word (Nudge left 2 mm for Left) goes by the fuller name
+  if (!t || n.matches('button') && words && words.length < 48 && /[a-z]{3}/i.test(words) && !(!byTitle && !/\s/.test(words) && t.length < 48 && !/,\s*\d+$/.test(t) && t.toLowerCase().includes(words.toLowerCase()))) t = words || t;
   else if (n.matches('button') && !words && n.title && n.title.length < 48 && /\d/.test(t)) t = n.title.trim(); // a badge alone (New to try's count) goes by its title
   t = t.replace(/\s+/g, ' ');
   const g = n.closest('.seg,[role=group]'); const gl = g && g !== n && g.getAttribute('aria-label');
