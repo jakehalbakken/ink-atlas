@@ -6820,6 +6820,20 @@ document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('cli
 const ESC_POPS = ['#skinPick', '#tryOn', '#posePop', '#clothesPop', '#agePop', '#lightPop', '#spotPop', '#newPop', '#findPop', '#planMenu', '#pcMenu', '#share', '#preview', '#recover', '#bodyPop', '#lookMenu', '#inkLook', '#realSize', '#refs', '#answers', '#scanHow', '#measureMe'];
 // the References board, Bring in answers, How to scan and Measure me close with Escape too, the way their Done does (QA batch 65)
 const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeBar', '#tapeDone'], ['#painBar', '#painDone'], ['#roomBar', '#roomDone'], ['#selfBar', '#selfDone'], ['#pinBar', '#pinsDone']];
+// A full-screen view (Real size, Stencil, Ink check, Try on, a photo of your skin) owns the keyboard while
+// it is up (QA batch 68). Before, the arrows, [ ], - and =, Delete and Cmd+Z still moved, sized, removed
+// or undid the tattoo hidden behind it, / opened Find out of sight under it, and Escape over the stencil
+// or Ink check let go of the tattoo behind instead of closing them. Now Escape closes the view on top,
+// its own buttons and sliders keep their keys, and nothing else reaches the body behind.
+const COVERS = [['#skinPick', () => closeSkinPick()], ['#tryOn', () => closeTryOn()], ['#realSize', () => showRealSize(false)], ['#stencil', () => showStencil(false)], ['#inkCheck', () => showInkCheck(false)]];
+function coverUp() { for (let i = COVERS.length - 1; i >= 0; i--) if (!$(COVERS[i][0]).hidden) return COVERS[i]; return null; }
+window.addEventListener('keydown', (e) => {
+  const c = coverUp(); if (!c) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); c[1](); markTried('escSteps'); return; }
+  const f = e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable],ink-slider');
+  if (f && f.closest(c[0]) && !((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z')) return; // its own fields and sliders keep their keys
+  e.stopImmediatePropagation(); // nothing reaches the tattoo, Find or undo behind it; the browser's own keys still work
+}, true);
 function escapeStepsDown(e) {
   if (ESC_POPS.some((s) => { const n = $(s); return n && shown(n); }) || !$('#pointTip').hidden) return false;
   const tgt = e.target; if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable]')) return false;
