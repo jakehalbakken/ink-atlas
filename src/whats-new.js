@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'widthSameSize', date: '2026-12-07', title: 'A second tap on 2 in leaves Undo alone', how: 'Select a tattoo, open More controls and tap 2 in, then tap it again, or type the width it already has in Width (inches). The second tap changes nothing, so Undo and Redo stay as they were, where before it took an empty undo step and wiped Redo.', show: 'sizesBent' },
   { id: 'wrapSameNumber', date: '2026-12-07', title: 'Typing the same tape number leaves Undo alone', how: 'Plan > Measured wrap, tap a tape number such as Round at the top and type the same number again, or just tap away. Undo and Redo stay as they were, where before it took an empty undo step and wiped Redo. A real change is still one undo step.', show: 'measuredWrap' },
   { id: 'refNoteNoStep', date: '2026-12-07', title: 'A reference note that changes nothing leaves Undo alone', how: 'Open the reference board, tap a picture, add a space at the end of its note and tap away. Undo and Redo stay as they were, where before it took an empty undo step and wiped Redo.', show: 'refs' },
   { id: 'nameNoStep', date: '2026-12-07', title: 'A rename that changes nothing leaves Undo alone', how: 'Select a tattoo, tap its name, add a space at the end or clear it, then tap away. The name stays as it was and Redo still works, where before it took an empty undo step, wiped Redo, and a cleared name became Tattoo. Layers lines already worked this way.', show: 'nameRoom' },

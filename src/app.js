@@ -2499,7 +2499,9 @@ function setWidthInches(value) {
  const t = sel(); if (!t || !Number.isFinite(value) || value <= 0) return;
  // a bent tattoo is sized so the box it fills on the skin is that wide, matching the size under its name
  const bw = shownSize(t).width / t.width || 1; if (bw !== 1) markTried('sizesBent');
- snapshot(); t.width = Math.max(.012, Math.min(.9, value / bw * 2.54 / 100 * 175 / state.heightCm)); commit();
+ const nw = Math.max(.012, Math.min(.9, value / bw * 2.54 / 100 * 175 / state.heightCm));
+ if (Math.abs(nw - t.width) < 1e-9) { $('#exactWidth').value = (shownSize(t).width * state.heightCm / 175 * 100 / 2.54).toFixed(2); return; } // already that wide (a second tap on 2 in, the same width typed): no step, Redo kept (QA batch 78)
+ snapshot(); t.width = nw; commit();
 }
 $('#exactWidth').addEventListener('change', () => setWidthInches(+$('#exactWidth').value));
 document.querySelectorAll('[data-inch]').forEach(b => b.addEventListener('click',()=>setWidthInches(+b.dataset.inch)));
