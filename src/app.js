@@ -6087,11 +6087,13 @@ async function pasteArt(got, how = 'button') {
   offerAfterAdd(t);
   return t;
 }
-$('#pasteArt').addEventListener('click', async () => {
+// a second tap while the first paste is still coming in (a double tap) does nothing: it pasted the picture twice,
+// one copy hidden exactly under the other (QA batch 71)
+$('#pasteArt').addEventListener('click', oneAtATime(async () => {
   if (procreatePending()) { $('#pcPaste')?.click(); return; } // a drawing on its way back from Procreate takes the paste, as before
   const got = await fromClipboard(navigator.clipboard?.read ? () => navigator.clipboard.read() : null);
   await pasteArt(got);
-});
+}));
 function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
 $('#bodyBtn').addEventListener('click', () => { const kept = measuredFor && measuredFor.key === shapeSig(state) + '|' + (state.heightCm || 175) && measuredFor.so === scanOffsets(state); showLook(false); toggle('#bodyPop'); if (kept && !$('#bodyPop').hidden) markTried('bodyQuick'); });
 // Height sets the real-world size of everything. Tattoos keep their real size (a 3 in piece stays
