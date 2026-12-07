@@ -263,8 +263,9 @@ function seg(items, current, on, cls = '') {
     h('button', { class: 'btn', type: 'button', 'aria-pressed': String(v === current), 'data-v': String(v), text: label, onclick: () => on(v) })));
 }
 function lenInput(id, mm, onSet, label) {
-  const inp = h('input', { type: 'text', inputmode: 'decimal', id, value: R.fmtLen(mm, units()).replace(/ (in|mm)$/, ''), 'aria-label': label });
-  inp.addEventListener('change', () => { const v = R.parseLen(inp.value, units()); if (!Number.isFinite(v) || v <= 0) { C.toast('Type a length, like 9 or 228.6 mm.'); inp.value = R.fmtLen(mm, units()).replace(/ (in|mm)$/, ''); return; } onSet(v); });
+  const shown = R.fmtLen(mm, units()).replace(/ (in|mm)$/, '');
+  const inp = h('input', { type: 'text', inputmode: 'decimal', id, value: shown, 'aria-label': label });
+  inp.addEventListener('change', () => { const v = R.parseLen(inp.value, units()); if (!Number.isFinite(v) || v <= 0) { C.toast('Type a length, like 9 or 228.6 mm.'); inp.value = shown; return; } if (v === R.parseLen(shown, units())) { inp.value = shown; return; } onSet(v); }); // the same length typed again: no undo step, Redo kept (QA batch 77)
   return h('label', { class: 'f' }, label + ` (${units()})`, inp);
 }
 
