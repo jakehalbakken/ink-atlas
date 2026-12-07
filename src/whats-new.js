@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'heldKeysOnce', date: '2026-12-07', title: 'A held Cmd+V or Cmd+D counts once', how: 'With a keyboard on the iPad, select a tattoo and press Cmd+D a little long, or copy a picture and hold Cmd+V. It now makes one copy, where before the key repeating made two or three stacked on the same spot. Cmd+Z held still keeps undoing.', show: 'keys' },
   { id: 'shareOnce', date: '2026-12-07', title: 'Save shares once', how: 'Open Share, tap Picture of this view and tap Save. A quick double tap now opens the share sheet once, where before the second tap also saved a second copy with the next number. Plan as a message and every other Save and share button work the same way.', show: 'fileNames' },
   { id: 'refsPasteOnce', date: '2026-12-07', title: 'Paste into the reference board once', how: 'Open the reference board, copy a picture and tap Paste. A quick double tap now adds it to the board once, not twice. Paste in the Procreate bar works the same way: a double tap puts your drawing back once, without a stray message saying the tattoo is no longer in this project.', show: 'refs' },
   { id: 'pasteOnce', date: '2026-12-07', title: 'Paste a picture only once', how: 'Copy a picture, then tap the clipboard at the top of Layers. A quick double tap now brings it in once, so there is no second copy hidden under the first, and one Undo takes it off.', show: 'paste' },

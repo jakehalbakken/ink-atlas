@@ -2529,6 +2529,10 @@ const KEYS_HELP = 'Keys: / or Cmd+K finds any tool, Cmd+Z undoes, Shift+Cmd+Z re
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.defaultPrevented || modalUp()) return;
   const tgt = e.target; if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable],ink-slider')) return;
+  // a held Cmd+V or Cmd+D repeats about 30 times a second once held past half a second, and each repeat
+  // pasted or duplicated again: a press a little long gave two or three copies stacked on one spot.
+  // Only the first press counts (QA batch 74). Cmd+Z still repeats, Procreate's way of undoing a run.
+  if (e.repeat && (e.metaKey || e.ctrlKey) && /^[vd]$/i.test(e.key)) { e.preventDefault(); return; }
   // ? lists the keys
   if (e.key === '?' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toast(KEYS_HELP, null, null, 12000); markTried('keys'); return; }
   const t = sel(); if (!t || commentOnly) return;
