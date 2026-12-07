@@ -5894,9 +5894,13 @@ function flashRender(t) {
   if (!t || t.status === 'existing' || commentOnly) return;
   flashOf(t).then((f) => { if (sel() !== t || !f) return; b.hidden = false; b.textContent = `Split into ${f.boxes.length} designs`; flashShown = f.boxes.length; });
 }
-async function splitFlash(id) {
+// a second tap while a split is still adding its designs (a double tap, or the toast's Split them and More
+// controls' button one after the other) does nothing: it split the sheet twice and left one undo step half way (QA batch 70)
+function splitFlash(id) { return runOnce('split', () => splitFlashNow(id)); }
+async function splitFlashNow(id) {
   const t = state.tattoos.find((q) => q.id === id); if (!t || commentOnly) return false;
   const f = await flashOf(t), im = imgEls[t.img]; if (!f || !im) { toast('This picture holds one design.'); return false; }
+  if (!state.tattoos.includes(t)) return false;
   snapshot();
   // each keeps its size next to the others; a small sheet is scaled up so the biggest piece is
   // at least about 8 cm across, a usable size to start from
