@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'refsPasteOnce', date: '2026-12-07', title: 'Paste into the reference board once', how: 'Open the reference board, copy a picture and tap Paste. A quick double tap now adds it to the board once, not twice. Paste in the Procreate bar works the same way: a double tap puts your drawing back once, without a stray message saying the tattoo is no longer in this project.', show: 'refs' },
   { id: 'pasteOnce', date: '2026-12-07', title: 'Paste a picture only once', how: 'Copy a picture, then tap the clipboard at the top of Layers. A quick double tap now brings it in once, so there is no second copy hidden under the first, and one Undo takes it off.', show: 'paste' },
   { id: 'splitOnce', date: '2026-12-07', title: 'Split a flash sheet only once', how: 'Add a picture with several designs on it and tap Split them, or Split into N designs in More controls. A quick double tap, or both buttons one after the other, now splits it once: one tattoo per design, and one Undo puts the sheet back.', show: 'flash' },
   { id: 'lookKeepsPlace', date: '2026-12-06', title: 'Blend and colour stays where you are', how: 'Select a tattoo, open Blend and colour and scroll down to Hue, Saturation or Recolour. Pull a slider, tap a swatch, switch on Invert or pick a blend mode: the panel now stays on the same spot, where before every change jumped it back to the top.', show: 'inkColours' },

@@ -3271,12 +3271,14 @@ async function bringBackFromProcreate(blob) {
   toast(`${t.name || 'Tattoo'} updated from Procreate, same place and size. Your earlier artwork is kept.`, 'Undo', undo);
 }
 $('#bProcreate').addEventListener('click', editInProcreate);
-$('#pcPaste').addEventListener('click', async () => {
+// a second tap while the first paste is still coming in does nothing: it ran a second bring back,
+// which said the tattoo was no longer in this project (QA batch 72)
+$('#pcPaste').addEventListener('click', oneAtATime(async () => {
   let blob = null;
   try { blob = await clipboardImage(); } catch (_) { /* refused or nothing there */ }
   if (!blob) { toast('No picture copied yet. In Procreate, swipe down with three fingers, tap Copy All, then come back and tap Paste.'); return; }
-  bringBackFromProcreate(blob).catch((e) => toast(e.message));
-});
+  await bringBackFromProcreate(blob).catch((e) => toast(e.message));
+}));
 $('#pcFile').addEventListener('click', () => $('#procreateFile').click());
 $('#procreateFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bringBackFromProcreate(f).catch((err) => toast(err.message)); });
 $('#pcCancel').addEventListener('click', () => { writePending(null); renderProcreateBar(); });
@@ -4818,11 +4820,12 @@ $('#bRefs').addEventListener('click', () => { const t = sel(); openRefs(t ? t.id
 $('#openRefs').addEventListener('click', () => openRefs(sel() ? sel().id : 'all'));
 $('#refsAdd').addEventListener('click', () => $('#refsFile').click());
 $('#refsFile').addEventListener('change', (e) => { const fs = [...(e.target.files || [])]; e.target.value = ''; addRefPictures(fs); });
-$('#refsPaste').addEventListener('click', async () => {
+// a double tap adds the copied picture to the board once, not twice (QA batch 72)
+$('#refsPaste').addEventListener('click', oneAtATime(async () => {
   let blob = null; try { blob = await clipboardImage(); } catch (_) { /* refused or nothing there */ }
   if (!blob) { toast('No picture copied yet. Copy one in Photos or Safari, then tap Paste.'); return; }
-  addRefPictures([blob]);
-});
+  await addRefPictures([blob]);
+}));
 $('#refBack').addEventListener('click', () => { refsUi.open = null; renderRefs(); });
 $('#refText').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; snapshot(); const v = $('#refText').value.trim().slice(0, 300); if (v) r.note = v; else delete r.note; commit(); });
 $('#refTattoo').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; snapshot(); const v = $('#refTattoo').value; if (v) r.tattooId = v; else delete r.tattooId; commit(); renderRefs(); });
