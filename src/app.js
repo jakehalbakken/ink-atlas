@@ -2547,11 +2547,11 @@ document.addEventListener('keydown', (e) => {
   else if (arrows[k] || k === '[' || k === ']' || k === '{' || k === '}' || k === '-' || k === '_' || k === '=' || k === '+') {
     if (arrows[k]) keyMove(t, arrows[k][0] * big, arrows[k][1] * big);
     else if ('[]{}'.includes(k)) { keyStep('turn'); t.rot = wrapAngle((t.rot || 0) + ('[{'.includes(k) ? -1 : 1) * (e.shiftKey ? 15 : 5) * Math.PI / 180); commit(); }
-    else { keyStep('size'); const f = '-_'.includes(k) ? 1 / (e.shiftKey ? 1.2 : 1.05) : (e.shiftKey ? 1.2 : 1.05); t.width = Math.min(0.9, Math.max(0.012, t.width * f)); commit(); }
+    else { const f = '-_'.includes(k) ? 1 / (e.shiftKey ? 1.2 : 1.05) : (e.shiftKey ? 1.2 : 1.05), nw = Math.min(0.9, Math.max(0.012, t.width * f)); if (Math.abs(nw - t.width) > 1e-9) { keyStep('size'); t.width = nw; commit(); } } // already at the smallest or biggest size: no step, Redo kept (QA batch 79)
   } else used = false;
   if (used) { e.preventDefault(); markTried('keys'); }
 });
-$('#resetTransform').addEventListener('click',()=>{const t=sel();if(!t)return;snapshot();t.rot=0;t.wrap=0;t.bend=0;t.taper=0;commit();});
+$('#resetTransform').addEventListener('click',()=>{const t=sel();if(!t)return;if(!t.rot&&!t.wrap&&!t.bend&&!t.taper)return;/* nothing to reset: no step, Redo kept (QA batch 79) */snapshot();t.rot=0;t.wrap=0;t.bend=0;t.taper=0;commit();});
 // what the edge of a tattoo's picture looks like (see edgeKind): read from a small copy of it
 function backgroundOf(t) {
   const im = imgEls[t.img]; if (!im || !im.naturalWidth) return 'clear';
