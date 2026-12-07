@@ -2019,7 +2019,7 @@ function renderSheet() {
 function renderBody() {
   if (typeof scanButtons === 'function') scanButtons();
   const sw = $('#skins'); sw.replaceChildren();
-  SKINS.forEach((c, i) => sw.append(el('button', { class: 'sw' + (i === state.skin && !state.skinHex ? ' on' : ''), type: 'button', style: `background:${c}`, 'aria-label': 'Skin tone ' + (i + 1), onclick: () => { snapshot(); state.skin = i; state.skinHex = null; skinOwnOpen = false; skinMat.color.set(c); needsRender = true; renderBody(); save(); refreshUndo(); } })));
+  SKINS.forEach((c, i) => sw.append(el('button', { class: 'sw' + (i === state.skin && !state.skinHex ? ' on' : ''), type: 'button', style: `background:${c}`, 'aria-label': 'Skin tone ' + (i + 1), onclick: () => { if (i === state.skin && !state.skinHex) return; /* already this tone: no step, Redo kept (QA batch 81) */ snapshot(); state.skin = i; state.skinHex = null; skinOwnOpen = false; skinMat.color.set(c); needsRender = true; renderBody(); save(); refreshUndo(); } })));
   // your own tone: any shade in between, warmer or cooler, or matched from a photo
   const own = el('button', { id: 'skinOwnBtn', class: 'sw own' + (state.skinHex ? ' on set' : ''), type: 'button', text: '+', style: state.skinHex ? `background:${state.skinHex}` : '', 'aria-label': 'Your own skin tone', 'aria-expanded': String(skinOwnOpen), onclick: () => {
     if (!state.skinHex) { snapshot(); state.skinHex = skinColor(); save(); refreshUndo(); skinOwnOpen = true; } else skinOwnOpen = !skinOwnOpen;
@@ -6340,7 +6340,7 @@ function syncFitUI() {
   }
   if (!shapeSlide) refreshMeasures();
 }
-$('#fitReset').addEventListener('click', () => { snapshot(); reshape(() => { state.fit = {}; state.muscle = 0.5; state.weight = 0.5; delete state.measured; }); commit(); toast('Body shape back to standard', 'Undo', undo); });
+$('#fitReset').addEventListener('click', () => { if (!Object.values(state.fit || {}).some((v) => v) && (state.muscle ?? 0.5) === 0.5 && (state.weight ?? 0.5) === 0.5 && !state.measured) { toast('The body shape is already standard.'); return; } /* nothing to reset: no step, Redo kept (QA batch 81) */ snapshot(); reshape(() => { state.fit = {}; state.muscle = 0.5; state.weight = 0.5; delete state.measured; }); commit(); toast('Body shape back to standard', 'Undo', undo); });
 $('#measureAgain').addEventListener('click', () => { if (state.measured) applyMeasures(state.measured, null); });
 $('#hText').addEventListener('click', editHeight);
 // Measure me: a tape measurement a screen (measure-me.js), then the body fitted to all of them in one
