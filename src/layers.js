@@ -122,7 +122,7 @@ export function openLayers({getState,change,select,getImages=()=>({}),onTransfor
       const more=btn('',()=>{openGroup=openGroup===g.id?null:g.id;render();},'btn il-icon il-more');more.innerHTML=DOTS;more.setAttribute('aria-label',`More for ${g.name}`);more.setAttribute('aria-expanded',String(openGroup===g.id));
       line.append(text,pick,more);item.append(line);
       if(openGroup===g.id){const acts=el('div','il-gacts'),input=el('input');input.value=g.name;input.maxLength=60;input.setAttribute('aria-label',`New name for ${g.name}`);input.enterKeyHint='done';
-        const rename=()=>{const n=input.value.trim();if(!n)return note('Type the new name first.');mutate(s=>assignGroup(s,[],n,g.id));note(`Renamed to ${n}.`);};
+        const rename=()=>{const n=input.value.trim();if(!n)return note('Type the new name first.');if(n===g.name)return note(`It is already called ${n}.`);/* the same name: no undo step, Redo kept (QA batch 80) */mutate(s=>assignGroup(s,[],n,g.id));note(`Renamed to ${n}.`);};
         input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rename();}});
         acts.append(input,btn('Rename',rename),btn('Ungroup',()=>{openGroup=null;mutate(s=>{s.tattoos.forEach(t=>{if(t.group===g.id)delete t.group;});s.groups=(s.groups||[]).filter(x=>x&&x.id!==g.id);});note(`${g.name} ungrouped. The tattoos stay.`);}));
         item.append(acts);}
