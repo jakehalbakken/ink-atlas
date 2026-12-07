@@ -2818,6 +2818,7 @@ function editInProcreate() {
   writePending({ tattooId: t.id, name: t.name || 'Tattoo', at: Date.now(), width: im.naturalWidth, height: im.naturalHeight });
   renderProcreateBar();
   shareOrDownload(editFileName(t.name), dataUrlBlob(url)).then((how) => {
+    if (how === 'busy') return; // a second tap while the share sheet is up: the first one carries on
     if (how === 'cancelled') { writePending(null); renderProcreateBar(); return; }
     toast(how === 'shared' ? 'Choose Procreate. When you finish, use Copy All in Procreate and tap Paste here.' : 'Picture saved. Open it in Procreate, then Copy All and tap Paste here.');
   }).catch((e) => toast('Could not send the picture: ' + e.message));
@@ -7789,12 +7790,19 @@ function showPreview(url, filename, title) {
   $('#pvName').textContent = 'Saves as ' + peekFileName(filename);
   toggle('#planMenu', false); toggle('#share', false); toggle('#preview', true);
 }
+// Once the preview closes, the picture goes too: a Share picture is a few megabytes as text and many
+// more drawn, and it used to stay held until the next one (an iPad closes a page that holds too much)
+// (QA batch 73).
+new MutationObserver(() => {
+  if (!$('#preview').hidden) return;
+  previewFile = null; const im = $('#pvImg'); if (im.getAttribute('src')) im.removeAttribute('src');
+}).observe($('#preview'), { attributes: true, attributeFilter: ['hidden'] });
 async function saveFile(filename, data) {
   try {
     const r = await shareOrDownload(filename, data), name = lastFileName() || filename;
     if (r === 'shared') toast('Shared ' + name);
     else if (r === 'downloaded') toast('Saved ' + name + ' to your downloads');
-    if (r !== 'cancelled') markTried('fileNames');
+    if (r === 'shared' || r === 'downloaded') markTried('fileNames');
   } catch (err) { toast('Could not save: ' + ((err && err.message) || 'something went wrong')); }
 }
 $('#pvSave').addEventListener('click', async () => { if (!previewFile) return; const f = previewFile; await saveFile(f.filename, dataUrlBlob(f.url)); if (previewFile === f) $('#pvName').textContent = 'Saves as ' + peekFileName(f.filename); });
@@ -7815,10 +7823,12 @@ $('#cMessage').addEventListener('click', async () => {
   const text = planMessageText(); if (!text) { toast(hiddenWhy(true) || 'Mark a tattoo as planned first, then try this.'); return; }
   markTried('message');
   if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) {
-    try { await navigator.share({ text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+    // InvalidStateError: the share sheet from a first tap is still up, so a double tap does nothing more
+    try { await navigator.share({ text }); return; } catch (err) { if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) return; }
   }
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message to your artist.'); return; } catch {}
-  await shareOrDownload('tattoo-plan.txt', new Blob([text], { type: 'text/plain' })); toast('Saved as a text file.');
+  const how = await shareOrDownload('tattoo-plan.txt', new Blob([text], { type: 'text/plain' }));
+  if (how === 'shared' || how === 'downloaded') toast('Saved as a text file.');
 });
 $('#cSizes').addEventListener('click', () => { const url = sizesSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('sizes-sheet'); showPreview(url, 'ink-atlas-sizes.png', 'Three sizes'); });
 $('#cSleeve').addEventListener('click', () => { const url = sleeveMap(); if (!url) { toast('The map could not be made just now.'); return; } markTried('sleeve'); showPreview(url, 'ink-atlas-arms-and-legs.png', 'Arms and legs, unrolled'); });

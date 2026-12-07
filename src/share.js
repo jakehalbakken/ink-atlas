@@ -47,15 +47,20 @@ export function peekFileName(filename) {
   try { const r = namer(filename); return (r && r.name) || filename; } catch (_) { return filename; }
 }
 
-// Returns 'shared' | 'downloaded' | 'cancelled'. Must be called from a user gesture
+// Returns 'shared' | 'downloaded' | 'cancelled' | 'busy'. Must be called from a user gesture
 // so the native share sheet is allowed to open.
+// 'busy': a share sheet is already up (a double tap on Save). The second tap does nothing: the
+// browser refuses a second sheet, and that refusal used to fall through to a download as well, so
+// one double tap gave the share sheet and a second numbered file (QA batch 72).
+let sheetUp = false;
 export async function shareOrDownload(filename, data) {
+  if (sheetUp) return 'busy';
   const asked = filename;
   let keep = null;
   if (namer) { try { const r = namer(filename); if (r && r.name) { filename = r.name; keep = r.commit; } } catch (_) { /* keep the asked name */ } }
   lastName = filename;
   const how = await handOff(filename, data, asked);
-  if (how !== 'cancelled' && keep) { try { keep(); } catch (_) { /* the name still went out */ } }
+  if ((how === 'shared' || how === 'downloaded') && keep) { try { keep(); } catch (_) { /* the name still went out */ } }
   return how;
 }
 
@@ -63,8 +68,13 @@ async function handOff(filename, data, asked) {
   const file = toFile(filename, data);
   try { Object.defineProperty(file, 'askedAs', { value: asked }); } catch (_) { /* only tests read it */ }
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    sheetUp = true;
     try { await navigator.share({ files: [file] }); return 'shared'; }
-    catch (err) { if (err && err.name === 'AbortError') return 'cancelled'; /* otherwise fall back */ }
+    catch (err) {
+      if (err && err.name === 'AbortError') return 'cancelled';
+      if (err && err.name === 'InvalidStateError') return 'busy'; // another share sheet is still up
+      /* otherwise fall back */
+    } finally { sheetUp = false; }
   }
   const url = URL.createObjectURL(file);
   const a = document.createElement('a'); a.href = url; a.download = filename; a.rel = 'noopener';
