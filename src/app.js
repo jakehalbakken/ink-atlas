@@ -4832,7 +4832,7 @@ $('#refsPaste').addEventListener('click', oneAtATime(async () => {
   await addRefPictures([blob]);
 }));
 $('#refBack').addEventListener('click', () => { refsUi.open = null; renderRefs(); });
-$('#refText').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; snapshot(); const v = $('#refText').value.trim().slice(0, 300); if (v) r.note = v; else delete r.note; commit(); });
+$('#refText').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; const v = $('#refText').value.trim().slice(0, 300); if (v === (r.note || '')) { $('#refText').value = r.note || ''; return; } snapshot(); if (v) r.note = v; else delete r.note; commit(); }); // unchanged note: no step, Redo kept (QA batch 76)
 $('#refTattoo').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; snapshot(); const v = $('#refTattoo').value; if (v) r.tattooId = v; else delete r.tattooId; commit(); renderRefs(); });
 // Try a reference picture on the body as a planned tattoo (its own artwork copy, so the board keeps its picture)
 $('#refTry').addEventListener('click', async () => {
