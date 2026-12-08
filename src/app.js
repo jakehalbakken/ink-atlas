@@ -4421,8 +4421,11 @@ function approveAll() {
 }
 function setReview(verdict, note) {
   const t = sel(); if (!t) return;
+  const next = verdict ? { verdict, note: String(note || '').trim().slice(0, 300), by: myName(), at: todayIso() } : undefined;
+  // Looks good tapped again on a yes already given today, or the same change asked again: no undo step, Redo kept (QA batch 85)
+  if (JSON.stringify(next) === JSON.stringify(t.review)) { changeFor = null; renderAnswer(t); return; }
   snapshot();
-  if (verdict) t.review = { verdict, note: String(note || '').trim().slice(0, 300), by: myName(), at: todayIso() }; else delete t.review;
+  if (next) t.review = next; else delete t.review;
   changeFor = null; markTried('answer'); commit();
   toast(verdict === 'approved' ? `You said yes to ${t.name || 'this tattoo'}.` : verdict ? `Change asked on ${t.name || 'this tattoo'}.` : 'Answer taken back.', 'Undo', undo);
 }
