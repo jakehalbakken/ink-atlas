@@ -6829,7 +6829,7 @@ async function compareSavedLayouts({a,b}){
 }
 $('#openPlanning').addEventListener('click',oneAtATime(async()=>{
  toggle('#planMenu',false);
- try { await openPlanning({getState:()=>state,getPreview:()=>planningPreview(),onCompare3D:compareSavedLayouts,applyState:async next=>{snapshot();await openProject(next,images);commit();},getView:()=>({...goal}),setView:v=>{goal.roll=Number.isFinite(v.roll)?v.roll:0;for(const k of Object.keys(goal))if(Number.isFinite(v[k]))goal[k]=v[k];needsRender=true;}}); }
+ try { await openPlanning({getState:()=>state,getPreview:()=>planningPreview(),onCompare3D:compareSavedLayouts,applyState:async next=>{if(JSON.stringify(next)===JSON.stringify(state))return false;snapshot();await openProject(next,images);commit();return true;},getView:()=>({...goal}),setView:v=>{goal.roll=Number.isFinite(v.roll)?v.roll:0;for(const k of Object.keys(goal))if(Number.isFinite(v[k]))goal[k]=v[k];needsRender=true;}}); }
  catch(e){toast('Could not open planning: '+e.message);}
 }));
 $('#openProjects').addEventListener('click', oneAtATime(async () => {

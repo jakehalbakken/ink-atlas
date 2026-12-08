@@ -108,8 +108,8 @@ export function differenceLine(d){
   return parts.length?parts.join(', ')+'.':'Same tattoos in the same places as the body now.';
 }
 const COPY={
-  layouts:{one:'layout',explain:'Other ways to place your planned tattoos. Ink already on you stays as it is when you open one.',open:'Open',done:'Opened. Undo goes back.',empty:'No layouts yet. Name the one on the body now and tap Save.'},
-  checkpoints:{one:'checkpoint',explain:'A copy of the body and plan as it is now, to come back to. Ink already on you stays as it is.',open:'Restore',done:'Restored. Undo goes back.',empty:'No checkpoints yet. Tap Save to keep this moment.'},
+  layouts:{one:'layout',explain:'Other ways to place your planned tattoos. Ink already on you stays as it is when you open one.',open:'Open',done:'Opened. Undo goes back.',same:'This layout is already on the body.',empty:'No layouts yet. Name the one on the body now and tap Save.'},
+  checkpoints:{one:'checkpoint',explain:'A copy of the body and plan as it is now, to come back to. Ink already on you stays as it is.',open:'Restore',done:'Restored. Undo goes back.',same:'The body is already as this checkpoint keeps it.',empty:'No checkpoints yet. Tap Save to keep this moment.'},
   views:{one:'view',explain:'Saved camera angles. Going to one only moves the view.',open:'Go to view',done:'',empty:'No views yet. Turn the body the way you like and tap Save.'}
 };
 const CSS=`.ink-planning{position:fixed;inset:0;z-index:10000;padding:16px;display:grid;place-items:center;background:rgba(8,9,12,.42);color:var(--text);font:500 15px/1.35 var(--body);overscroll-behavior:contain;box-sizing:border-box}.ink-planning *{box-sizing:border-box}
@@ -163,8 +163,10 @@ export async function openPlanning({getState, applyState, getView, setView, getP
     $('[data-compare-3d]').hidden=typeof onCompare3D!=='function';
     const close=()=>{if(busy||closed)return;closed=true;document.removeEventListener('keydown',onKey,true);root.remove();focusBefore?.focus?.();resolve();};
     const run=async fn=>{if(busy||closed)return;busy=true;say('');root.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'That change could not be saved.',true);}finally{busy=false;if(!closed){root.querySelectorAll('button').forEach(b=>b.disabled=false);if(tab==='views'&&(typeof getView!=='function'||typeof setView!=='function'))$('[data-save]').disabled=true;}}};
-    const apply=async next=>{await applyState(next);};
-    const mutate=async fn=>{const next=clone(getState());fn(next);await apply(next);await render();};
+    // a change that leaves the project as it was (a rename to the same name, opening the layout that
+    // is already on the body) takes no undo step: applyState answers false then (QA batch 89)
+    const apply=async next=>(await applyState(next))!==false;
+    const mutate=async fn=>{const next=clone(getState());fn(next);const changed=await apply(next);await render();return changed;};
     const action=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=label;b.onclick=()=>run(fn);return b;};
     async function render(){
       const state=getState(),all=Array.isArray(state[tab])?state[tab]:[],rows=all.filter(x=>!!x.archived===archived),c=COPY[tab];
@@ -193,7 +195,7 @@ export async function openPlanning({getState, applyState, getView, setView, getP
         const primary=archived?action('Put back',()=>mutate(s=>{s[tab].find(x=>x.id===row.id).archived=false;})):action(c.open,async()=>{
           const latest=getState(),record=latest[tab]?.find(x=>x.id===row.id);if(!record)throw new Error('That saved item is no longer available.');
           if(tab==='views'){if(typeof setView!=='function')throw new Error('Camera views are unavailable.');await setView(clone(record.view));}
-          else await apply(restorePlanningState(latest,record.state,tab==='layouts'?'layout':'checkpoint'));
+          else if(!await apply(restorePlanningState(latest,record.state,tab==='layouts'?'layout':'checkpoint'))){await render();say(c.same);return;}
           await render();if(c.done)say(c.done);
         });
         const more=document.createElement('button');more.type='button';more.className='btn ip-more';more.innerHTML=DOTS;more.setAttribute('aria-label','More for '+(row.name||'Untitled'));more.setAttribute('aria-expanded',String(openMore===row.id));
