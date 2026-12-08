@@ -6765,9 +6765,10 @@ layersDock=createLayersDock({getState:()=>state,getImages:()=>images,selectedId:
 // the body is first framed before Layers takes its column, so frame it again in the room left of it
 if(!viewLocked){fullBody(0);Object.assign(cur,goal);}
 // Blend and colour for one tattoo: blend mode and colour changes, live on the body, one undo step a change
+let lookRedo=null;
 inkLook=createInkLook({get:()=>state.tattoos.find(x=>x.id===inkLookId)||null,
-  live:fn=>{const t=state.tattoos.find(x=>x.id===inkLookId);if(!t)return;if(!lookSnap){snapshot();lookSnap=true;}lookDraft=t.id;fn(t);syncDecals();if(layersDock)layersDock.render();},
-  done:()=>{const was=lookDraft;lookDraft=null;if(lookSnap){lookSnap=false;commit();}else if(was)syncDecals();},
+  live:fn=>{const t=state.tattoos.find(x=>x.id===inkLookId);if(!t)return;if(!lookSnap){lookRedo=redoStack.slice();snapshot();lookSnap=true;}lookDraft=t.id;fn(t);syncDecals();if(layersDock)layersDock.render();},
+  done:()=>{const was=lookDraft;lookDraft=null;if(lookSnap){lookSnap=false;liftInline(state);/* the mode in use tapped again, or a drag taken back: no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(lookRedo)redoStack.push(...lookRedo);lookRedo=null;refreshUndo();syncDecals();if(layersDock)layersDock.render();return;}lookRedo=null;commit();}else if(was)syncDecals();},
   onClose:()=>{inkLookId=null;renderSheetLook();needsRender=true;},
   onUse:k=>markTried(k==='blend'?'blendModes':k==='colour'?'inkColours':'blendModes')});
 function openInkLook(id){const t=state.tattoos.find(x=>x.id===id);if(!t)return;closePanels();if(selectedId!==id)select(id,true);inkLookId=id;inkLook.open();renderSheetLook();}
