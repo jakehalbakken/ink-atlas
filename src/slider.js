@@ -33,17 +33,19 @@ class InkSlider extends HTMLElement {
         const now = performance.now();
         if (now - lastTap < 320 && this.resetValue != null) { lastTap = 0; if (put(this.resetValue)) d.changed = true; } else { lastTap = now; if (put(fromX(e.clientX))) d.changed = true; }
       }
+      // a drag that ended where it began: listeners can drop the step they started (QA batch 82)
+      this.reverted = d.changed && this._v === d.v0;
       if (d.changed) emit('change');
     });
     this.addEventListener('pointercancel', (e) => {
       if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
-      if (d.changed) { put(d.v0); emit('change'); } // the browser took the gesture (a scroll): undo our part
+      if (d.changed) { put(d.v0); this.reverted = true; emit('change'); } // the browser took the gesture (a scroll): undo our part
     });
     this.addEventListener('keydown', (e) => {
       const step = this.step || (this.max - this.min) / 50; let v = null;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') v = this._v - step; else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') v = this._v + step;
       else if (e.key === 'Home') v = this.min; else if (e.key === 'End') v = this.max; else return;
-      e.preventDefault(); if (put(v)) emit('change');
+      e.preventDefault(); if (put(v)) { this.reverted = false; emit('change'); }
     });
   }
   get min() { return this.hasAttribute('min') ? +this.getAttribute('min') : 0; }
