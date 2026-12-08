@@ -4283,6 +4283,8 @@ const FIND_AREAS = [
   // Hide planned and Hide on my skin live on the folded rail only, so Find folds Layers to show them (QA batch 64)
   { root: '#ldKinds', where: 'Layers', open: () => { if (selectedId) select(null); layersDock.setOpen(false, true); return true; } },
   { root: '#top', where: 'Top bar', skip: '#findBtn', open: () => true },
+  // Aging's own panel holds Always show my ink healed, which Find missed (QA batch 86)
+  { root: '#agePop', where: 'Preview › Aging', open: () => { showLook(false); toggle('#agePop', true); renderAging(); return true; } },
 ];
 const findLabel = (n) => {
   if (n.matches('.card')) { const b = n.querySelector('b'); return (b ? b.textContent : n.textContent).trim(); }
@@ -4306,7 +4308,7 @@ function findItems() {
   const out = [];
   for (const a of FIND_AREAS) {
     const root = $(a.root); if (!root) continue;
-    for (const n of root.querySelectorAll('button, ink-slider, .card, summary')) {
+    for (const n of root.querySelectorAll('button, ink-slider, .card, summary, label:has(> input[type=checkbox])')) { // a tick box goes by its label's words (QA batch 86)
       if (a.skip && n.closest(a.skip)) continue;
       let hid = false; for (let p = n; p && p !== root; p = p.parentElement) if (p.hidden) { hid = true; break; }
       // Undo and Redo are found even before there is anything to undo
