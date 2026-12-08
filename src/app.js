@@ -6778,9 +6778,10 @@ function renderSheetLook(){const b=$('#bLook'),t=sel();if(!b||!t)return;b.setAtt
 $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.isOpen())inkLook.close();else openInkLook(t.id);});
 // Bend and warp: a grid on the tattoo on the skin, Distort for the corners, Arc to curve it; the shape
 // is t.warp, live while a finger moves (small pictures), one undo step a drag or slider pull
+let warpRedo=null;
 warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,
   canChange:t=>!!t&&!cannotMove(t)&&!t.hidden,
-  begin:()=>snapshot(),end:()=>commit(),
+  begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},
   draft:on=>{const t=sel();warpDraft=on&&t?t.id:null;if(!on)inkDirty=true;},
   used:(m,held)=>{markTried('warpInk');if(held)markTried('warpHeld');},
