@@ -1440,6 +1440,9 @@ function slideStart() { slideRedo = redoStack.slice(); snapshot(); }
 function slideEnd(r) { const keep = slideRedo; if (!keep || !r || !r.reverted || !undoStack.length) return false; slideRedo = null; restore(undoStack.pop()); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); return true; }
 // after the drag's change is kept: a step that changed nothing (it came back to where it was) is dropped, Redo back (QA batch 83)
 function slideSettle() { const keep = slideRedo; slideRedo = null; if (!keep || !undoStack.length) return false; liftInline(state); if (undoStack[undoStack.length - 1] !== JSON.stringify(state)) return false; undoStack.pop(); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); return true; }
+// A change from a panel (Layers and groups, Layers, Artist notes) that leaves the project as it was, such as Show on
+// lines that already show or Save on a note not edited, is no undo step and keeps Redo (QA batch 84).
+function changeStep(fn) { const keep = redoStack.slice(); snapshot(); const r = fn(state); commit(); liftInline(state); if (undoStack.length && undoStack[undoStack.length - 1] === JSON.stringify(state)) { undoStack.pop(); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); } return r; }
 // The record of approval pages sent is not undone, so replies still match.
 // What the body's shape depends on: an undo that leaves these alone (a name, a folder, a move) skips the shape refresh, which would rebuild every tattoo's ink.
 const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), +(s.weight ?? 0.5), s.fit || {}, s.figure === 'male' && s.genitals !== false]);
@@ -6673,7 +6676,7 @@ $('#openPhotoFit').addEventListener('click',oneAtATime(async()=>{
 }));
 $('#openNotes').addEventListener('click',oneAtATime(async()=>{
   toggle('#planMenu',false);
-  try {const {openBodyNotes}=await import('./body-notes.js');await openBodyNotes({getState:()=>state,change:fn=>{snapshot();fn(state);commit();}});}
+  try {const {openBodyNotes}=await import('./body-notes.js');await openBodyNotes({getState:()=>state,change:changeStep});}
   catch(e){toast('Could not open notes: '+e.message);}
 }));
 function projectGroupSurface(position,normal,tattoo) {
@@ -6744,13 +6747,13 @@ $('#openPlacement').addEventListener('click',oneAtATime(async()=>{
   snapshot();for(const t of plan.updates)Object.assign(state.tattoos.find(x=>x.id===t.id),t);state.tattoos.push(...plan.additions);commit();toast('Placement applied.','Undo',undo);
  }});}catch(e){toast('Placement tools: '+e.message);}
 }));
-function openLayersSheet(ticked){toggle('#planMenu',false);markTried('layersSheet');openLayers({ticked:Array.isArray(ticked)?ticked:[],getState:()=>state,onTransform:transformSelection,getImages:()=>images,onSolo:ids=>{soloIds=ids?new Set(ids):null;syncDecals();},select:id=>select(id,true),change:fn=>{snapshot();fn(state);commit();}});}
+function openLayersSheet(ticked){toggle('#planMenu',false);markTried('layersSheet');openLayers({ticked:Array.isArray(ticked)?ticked:[],getState:()=>state,onTransform:transformSelection,getImages:()=>images,onSolo:ids=>{soloIds=ids?new Set(ids):null;syncDecals();},select:id=>select(id,true),change:changeStep});}
 $('#openLayers').addEventListener('click',openLayersSheet);
 // The Layers panel at the right: folded to a slim rail or open the full height of the screen
 layersDock=createLayersDock({getState:()=>state,getImages:()=>images,selectedId:()=>selectedId,kinds:kindOff,
   pick:id=>{const t=state.tattoos.find(x=>x.id===id);if(!t)return;if(innerWidth>=700)markTried('layersRoom');if(t.id===selectedId){if(!viewLocked)focusTattoo(t);}else select(t.id,true);},
   adds:[$('#add'),$('#pasteArt'),$('#drawSkin'),$('#drawNew')],badges:t=>tatBadges(t),sheetShown:()=>!$('#sheet').hidden,
-  change:fn=>{snapshot();fn(state);commit();},openSheet:openLayersSheet,onPaint:()=>openPaintPop(),openLook:id=>openInkLook(id),
+  change:changeStep,openSheet:openLayersSheet,onPaint:()=>openPaintPop(),openLook:id=>openInkLook(id),
   onStatus:()=>markTried('statusSwitch'),
   duplicate:id=>duplicateLayer(id),remove:ids=>removeLayers(ids),merge:ids=>mergeLayers(ids),
   rename:(id,name)=>{const t=state.tattoos.find(x=>x.id===id);if(!t||commentOnly)return;snapshot();t.name=name.slice(0,60);commit();},
