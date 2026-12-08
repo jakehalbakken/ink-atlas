@@ -50,7 +50,9 @@ function tpl(r = reg()) { if (!r) return null; const k = R.measureKey(r); if (tp
 const fmt = (mm, d) => R.fmtLen(mm, units(), d);
 const fmtT = (mm) => fmt(mm).replace(/(\.\d*?)0+ (in|mm)$/, '$1 $2').replace(/\. (in|mm)$/, ' $1');
 // change the project: one undo step, saved, everything redrawn
-function change(fn) { C.snapshot(); fn(); C.commit(); }
+// A slider drag takes its undo step when it starts, before the live changes, so Undo puts back the value it had (QA batch 83).
+let slideHeld = false;
+function change(fn) { if (slideHeld) { slideHeld = false; fn(); C.commit(); C.slideSettle?.(); return; } C.snapshot(); fn(); C.commit(); }
 
 /* ---------------- style (uses the app's tokens only) ---------------- */
 const CSS = `
@@ -1544,7 +1546,14 @@ async function brushCommit(g) {
 /* ---------------- controls ---------------- */
 function slider(min, max, step, value, on) {
   const s = document.createElement('ink-slider'); s.setAttribute('min', min); s.setAttribute('max', max); s.setAttribute('step', step); s.setAttribute('value', value);
-  s.addEventListener('input', () => on(+s.value, false)); s.addEventListener('change', () => on(+s.value, true));
+  let held = false;
+  s.addEventListener('input', () => { if (!held && C.slideStart) { held = true; C.slideStart(); } on(+s.value, false); });
+  s.addEventListener('change', () => {
+    if (!held) { on(+s.value, true); return; }
+    held = false; if (C.slideEnd(s)) return; // taken back for a scroll: everything put back, no step
+    slideHeld = true; on(+s.value, true);
+    if (slideHeld) { slideHeld = false; C.slideSettle(); } // a setting outside the project (brush size): no step
+  });
   return s;
 }
 function fileButton(id, label, multiple, disabled, onFiles) {

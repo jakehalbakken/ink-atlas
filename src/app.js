@@ -1437,7 +1437,9 @@ function snapshot() { liftInline(state); undoStack.push(JSON.stringify(state)); 
 // for a scroll, or it ended where it began), the step is dropped, everything is put back exactly and Redo returns (QA batch 82).
 let slideRedo = null;
 function slideStart() { slideRedo = redoStack.slice(); snapshot(); }
-function slideEnd(r) { const keep = slideRedo; slideRedo = null; if (!keep || !r || !r.reverted || !undoStack.length) return false; restore(undoStack.pop()); redoStack.length = 0; if (keep) redoStack.push(...keep); refreshUndo(); return true; }
+function slideEnd(r) { const keep = slideRedo; if (!keep || !r || !r.reverted || !undoStack.length) return false; slideRedo = null; restore(undoStack.pop()); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); return true; }
+// after the drag's change is kept: a step that changed nothing (it came back to where it was) is dropped, Redo back (QA batch 83)
+function slideSettle() { const keep = slideRedo; slideRedo = null; if (!keep || !undoStack.length) return false; liftInline(state); if (undoStack[undoStack.length - 1] !== JSON.stringify(state)) return false; undoStack.pop(); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); return true; }
 // The record of approval pages sent is not undone, so replies still match.
 // What the body's shape depends on: an undo that leaves these alone (a name, a folder, a move) skips the shape refresh, which would rebuild every tattoo's ink.
 const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), +(s.weight ?? 0.5), s.fit || {}, s.figure === 'male' && s.genitals !== false]);
@@ -2057,7 +2059,7 @@ function toast(msg, action, fn, ms = 5200) {
   t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
 }
 let slideSnap = false;
-function slider(id, fn) { const r = $(id); r.addEventListener('input', () => { const t = sel(); if (!t) return; if (!slideSnap) { slideStart(); slideSnap = true; } fn(t, +r.value); syncDecals(); $('#size').textContent = sizeText(t); likeRender(t); renderGap(); }); r.addEventListener('change', () => { slideSnap = false; if (!slideEnd(r)) commit(); }); }
+function slider(id, fn) { const r = $(id); r.addEventListener('input', () => { const t = sel(); if (!t) return; if (!slideSnap) { slideStart(); slideSnap = true; } fn(t, +r.value); syncDecals(); $('#size').textContent = sizeText(t); likeRender(t); renderGap(); }); r.addEventListener('change', () => { slideSnap = false; if (!slideEnd(r)) { commit(); slideSettle(); } }); }
 slider('#rSize', (t, v) => { t.width = 0.012 * Math.pow(0.9 / 0.012, v / 1000); });
 slider('#rTurn', (t, v) => { t.rot = v * Math.PI / 180; });
 slider('#rFade', (t, v) => { t.opacity = v / 100; });
@@ -6122,7 +6124,7 @@ function setHeightCm(cm) {
   syncDecals(); renderBody(); renderSheet(); needsRender = true;
 }
 $('#rHeight').addEventListener('input', () => { if (!heightSlide) { slideStart(); heightSlide = { h0: state.heightCm || 175, w: new Map(state.tattoos.map((t) => [t.id, t.width])) }; } setHeightCm(+$('#rHeight').value); });
-$('#rHeight').addEventListener('change', () => { heightSlide = null; if (!slideEnd($('#rHeight'))) commit(); });
+$('#rHeight').addEventListener('change', () => { heightSlide = null; if (!slideEnd($('#rHeight'))) { commit(); slideSettle(); } });
 document.querySelectorAll('[data-fig]').forEach((b) => b.addEventListener('click', () => { if (state.figure === b.dataset.fig) return; snapshot(); reshape(() => { state.figure = b.dataset.fig; }); commit(); }));
 /* ---------- body shape sliders ---------- */
 // Every shape slider works the same way: pin the ink to its triangles when the drag
@@ -6130,7 +6132,7 @@ document.querySelectorAll('[data-fig]').forEach((b) => b.addEventListener('click
 let shapeSlide = null;
 function bindShape(r, set) {
   r.addEventListener('input', () => { if (!shapeSlide) { slideStart(); shapeSlide = anchorsNow(); } set(+r.value / 100); applyShape(); applyAnchors(shapeSlide); syncDecals(); if (state.tattoos.length >= 20) markTried('sliderQuick'); });
-  r.addEventListener('change', () => { shapeSlide = null; if (!slideEnd(r)) commit(); });
+  r.addEventListener('change', () => { shapeSlide = null; if (!slideEnd(r)) { commit(); slideSettle(); } });
 }
 bindShape($('#rMuscle'), (v) => { state.muscle = v; markTried('definition'); if (poseView.active) markTried('posedShape'); refreshMeasures(); });
 bindShape($('#rWeight'), (v) => { state.weight = v; if (poseView.active) markTried('posedShape'); refreshMeasures(); });
@@ -6145,7 +6147,7 @@ function skinFromSliders() {
 }
 for (const id of ['#rSkinDepth', '#rSkinWarm']) {
   $(id).addEventListener('input', skinFromSliders);
-  $(id).addEventListener('change', () => { skinSlide = false; if (!slideEnd($(id))) { save(); refreshUndo(); } });
+  $(id).addEventListener('change', () => { skinSlide = false; if (!slideEnd($(id))) { save(); refreshUndo(); slideSettle(); } });
 }
 // Match a photo: open it full screen, tap the skin, keep the middle colour of a small disc.
 let skinPhoto = null;
@@ -8883,7 +8885,7 @@ async function readPicture(file, max) {
   } catch (_) { return null; } finally { URL.revokeObjectURL(url); }
 }
 wrapStudio = initWrapStudio({
-  THREE, body: () => body, getState: () => state, snapshot, commit, toast, loadImg, markTried, requestRender: () => { needsRender = true; },
+  THREE, body: () => body, getState: () => state, snapshot, commit, slideStart, slideEnd, slideSettle, toast, loadImg, markTried, requestRender: () => { needsRender = true; },
   putImage: (dataUrl) => { const k = uid(); images[k] = dataUrl; return k; }, readPicture,
   closePanels: () => { closePanels(); toggle('#planMenu', false); if (selectedId) select(null); },
   rig: () => ({ bones: POSE_BONES, joints: poseView.restRig().joints, count: COUNTS.body, vertexBones, rest: () => (bodyGeo.attributes.rest || bodyGeo.attributes.position).array, index: bodyGeo.index.array }),
