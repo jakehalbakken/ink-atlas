@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'wrapQuickNoChange', date: '2026-12-08', title: 'Measured wrap Quick taps and drags that change nothing leave Undo alone', how: 'In Plan, Measured wrap, Quick, tap the side the tattoo already sits on, or drag a plant out and back to where it was. Undo and Redo stay as they were.', show: 'measuredWrap' },
   { id: 'wrapNoChange', date: '2026-12-08', title: 'Measured wrap taps that change nothing leave Undo alone', how: 'In Plan, Measured wrap, tap the side the cut already runs on, or the focal direction already picked. Undo and Redo stay as they were.', show: 'measuredWrap' },
   { id: 'findTicks', date: '2026-12-08', title: 'Find any tool finds tick boxes too', how: 'Tap Find in the top bar, or press /, and type healed or snap. Always show my ink healed and Snap to guides now come up, and a tap takes you to them with a ring round the box.', show: 'findTool' },
   { id: 'answerAgain', date: '2026-12-08', title: 'Looks good tapped again leaves Undo alone', how: 'On a project you work on together, tap a tattoo and tap Looks good. Tap Looks good again, or send the same change again: no new undo step, and Redo stays. Take back still works as one step.', show: 'answer' },

@@ -773,10 +773,12 @@ async function retrace() {
   mask.key = ''; await findInk({ inStep: true }); await findGaps({ inStep: true });
 }
 let quickBusy = false;
+// A Quick change that leaves the project as it was (the side it already sits on, the way it was already
+// measured, tapped again) takes no undo step and keeps Redo (QA batch 88).
 async function quickStep(fn) {
   if (quickBusy) return; quickBusy = true;
-  C.snapshot();
-  try { await fn(); } finally { quickBusy = false; ui.pkg = null; C.commit(); }
+  if (C.slideStart) C.slideStart(); else C.snapshot();
+  try { await fn(); } finally { quickBusy = false; ui.pkg = null; C.commit(); C.slideSettle?.(); }
 }
 // A new picture of the tattoo already there: its top and bottom found in it, scaled to its height,
 // stood on the bottom ring on the chosen side, the file cut opposite so it sits in the middle,
@@ -802,6 +804,7 @@ async function quickPicture(file) {
 }
 async function quickPlace({ tall, side }) {
   if (!quickOwns(reg())) return;
+  { const e = ex(reg()); if ((tall == null || tall === e.knownMm) && (side == null || side === (e.side ?? 270))) return; } // nothing would change: no step, the tracing kept (QA batch 88)
   await quickStep(async () => {
     const x = reg(), e = ex(x);
     if (tall) e.knownMm = tall;
@@ -814,6 +817,7 @@ async function quickPlace({ tall, side }) {
 async function quickMeasure(fn) {
   const r = reg(); if (!quickOwns(r)) return measure(fn);
   const before = R.measureKey(r), copy = JSON.parse(JSON.stringify(r)); fn(copy);
+  if (R.measureKey(copy) === before && copy.methodConfirmed === r.methodConfirmed) { refresh(); return; } // nothing would change: no step, Redo kept (QA batch 88)
   if (R.measureKey(copy) !== before && !R.templateOf(copy)) { C.toast('Those numbers do not make a shape: a length along the skin must be longer than the change in radius.'); refresh(); return; }
   if (r.approved && R.measureKey(copy) !== before && !(await ask('This wrap is approved for printing. Changing its measurements takes the approval off. Change it?', 'Change it'))) { refresh(); return; }
   await quickStep(async () => {
@@ -1478,7 +1482,8 @@ function pieceAt(p) {
   return null;
 }
 let dragSnap = false;
-function beginEdit() { if (!dragSnap) { C.snapshot(); dragSnap = true; } }
+// a drag that ends where it began (a piece dragged out and back) takes no undo step and keeps Redo (QA batch 88)
+function beginEdit() { if (!dragSnap) { if (C.slideStart) C.slideStart(); else C.snapshot(); dragSnap = true; } }
 function moveOne(g, p) {
   const dx = p[0] - g.start[0], dy = p[1] - g.start[1];
   if (!g.moved && Math.hypot(dx, dy) < 4) return; g.moved = true;
@@ -1527,7 +1532,7 @@ async function finish(g) {
   if (dragSnap) {
     dragSnap = false;
     if (g.kind === 'lm' || g.kind === 'corner') { const ph = activePhoto(r); if (g.kind === 'corner') { const q = ph.quad; ph.quad = g.q0; setQuad(ph, q); } if (ph.fit) storeLandmarkSpots(); }
-    C.commit(); refresh();
+    C.commit(); C.slideSettle?.(); refresh();
   }
 }
 // brushing: drawn straight onto the mask canvas while the finger moves, saved as one step
