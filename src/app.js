@@ -8893,7 +8893,7 @@ async function readPicture(file, max) {
   } catch (_) { return null; } finally { URL.revokeObjectURL(url); }
 }
 wrapStudio = initWrapStudio({
-  THREE, body: () => body, getState: () => state, snapshot, commit, slideStart, slideEnd, slideSettle, toast, loadImg, markTried, requestRender: () => { needsRender = true; },
+  THREE, body: () => body, getState: () => state, snapshot, commit, changeStep, slideStart, slideEnd, slideSettle, toast, loadImg, markTried, requestRender: () => { needsRender = true; },
   putImage: (dataUrl) => { const k = uid(); images[k] = dataUrl; return k; }, readPicture,
   closePanels: () => { closePanels(); toggle('#planMenu', false); if (selectedId) select(null); },
   rig: () => ({ bones: POSE_BONES, joints: poseView.restRig().joints, count: COUNTS.body, vertexBones, rest: () => (bodyGeo.attributes.rest || bodyGeo.attributes.position).array, index: bodyGeo.index.array }),

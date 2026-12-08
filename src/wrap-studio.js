@@ -52,7 +52,9 @@ const fmtT = (mm) => fmt(mm).replace(/(\.\d*?)0+ (in|mm)$/, '$1 $2').replace(/\.
 // change the project: one undo step, saved, everything redrawn
 // A slider drag takes its undo step when it starts, before the live changes, so Undo puts back the value it had (QA batch 83).
 let slideHeld = false;
-function change(fn) { if (slideHeld) { slideHeld = false; fn(); C.commit(); C.slideSettle?.(); return; } C.snapshot(); fn(); C.commit(); }
+// A tap that leaves the project as it was (the side or direction already picked, Forward on the front piece,
+// the focal point a piece already sits on) takes no undo step and keeps Redo (QA batch 87).
+function change(fn) { if (slideHeld) { slideHeld = false; fn(); C.commit(); C.slideSettle?.(); return; } if (C.changeStep) { C.changeStep(() => { fn(); }); return; } C.snapshot(); fn(); C.commit(); }
 
 /* ---------------- style (uses the app's tokens only) ---------------- */
 const CSS = `
