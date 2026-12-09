@@ -31,6 +31,10 @@ assert.equal(lineBelow(mk(), 'a'), 'c'); assert.equal(lineBelow(mk(), 'c'), 'b')
   const c2 = duplicateTattoo(s, 'a2', 'a3'); assert.equal(c2.name, 'Rose copy 2');
   assert.equal(duplicateTattoo(s, 'zz', 'x'), null); }
 assert.equal(copyName({ tattoos: [{ name: 'X copy' }, { name: 'X copy 2' }] }, 'X copy'), 'X copy 3');
+// a 60-letter name: the copy still ends in copy and fits the 60 a save keeps (QA batch 96)
+{ const L = 'A'.repeat(60), c1 = copyName({ tattoos: [{ name: L }] }, L); assert.ok(c1.length <= 60 && c1.endsWith(' copy'), c1);
+  const c2 = copyName({ tattoos: [{ name: L }, { name: c1 }] }, L); assert.ok(c2.length <= 60 && c2.endsWith(' copy 2'), c2);
+  assert.equal(copyName({ tattoos: [{ name: L }, { name: c1 }] }, c1), c2, 'a copy of the copy counts on'); }
 
 // moving a line: above another (joins its group), to the end of a group, out of groups
 { const s = mk(); assert.equal(moveLine(s, 'b', { before: 'a' }), true); assert.equal(s.tattoos.find((t) => t.id === 'b').group, 'g1'); assert.deepEqual(displayOrder(s), ['b', 'a', 'c', 'd']); }

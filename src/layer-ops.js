@@ -30,10 +30,12 @@ export function duplicateTattoo(state, id, newId) {
   state.tattoos.splice(i + 1, 0, c); return c;
 }
 export function copyName(state, name) {
+  // kept to 60 letters, as a reopened save keeps a name, so a copy of a long name still ends in copy (QA batch 96)
   const base = String(name).replace(/ copy( \d+)?$/, ''), used = new Set(state.tattoos.map((t) => t.name));
-  if (!used.has(base + ' copy')) return base + ' copy';
-  for (let n = 2; n < 999; n++) if (!used.has(`${base} copy ${n}`)) return `${base} copy ${n}`;
-  return base + ' copy';
+  const fit = (end) => base.slice(0, 60 - end.length).trimEnd() + end;
+  if (!used.has(fit(' copy'))) return fit(' copy');
+  for (let n = 2; n < 999; n++) if (!used.has(fit(` copy ${n}`))) return fit(` copy ${n}`);
+  return fit(' copy');
 }
 
 // Move a line to another place in the list: dropped above `before` (an id), or at the end of a

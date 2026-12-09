@@ -1510,6 +1510,8 @@ const SLOTS = [
 ];
 let slotI = 0;
 function nextSlot() { for (let i = 0; i < SLOTS.length; i++) { const s = SLOTS[(slotI++) % SLOTS.length]; const h = surfaceAt(new V3(...s[0]), new V3(...s[1])); if (h) return h; } return { pos: [0, 1.3, 0.12], normal: [0, 0, 1] }; }
+// a tattoo's name is kept to 60 letters, the same as a reopened save keeps it (QA batch 96)
+function tattooName(name) { return String(name || '').trim().slice(0, 60).trim() || 'Tattoo'; }
 async function addImage(dataUrl, name, place) {
   if (commentOnly) { toast('You can comment and answer on this project, not add tattoos. Add it as a reference picture instead.'); return null; }
   const im = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = dataUrl; });
@@ -1526,7 +1528,7 @@ async function addImage(dataUrl, name, place) {
   const k = uid(); images[k] = src; await loadImg(k);
   const p = place || nextSlot();
   if (isCodeName(name)) { let area = null; try { area = areaOfTattoo({ pos: p.pos }); } catch (e) { /* named plainly */ } name = plainName(name, area, state.tattoos.map((q) => q.name)); } // never a file's code as its name
-  const t = { id: uid(), name: name || 'Tattoo', img: k, imageTopDown:true, aspect: im.naturalWidth / im.naturalHeight, pos: p.pos, normal: p.normal, width: p.width || 0.11, rot: p.rot || 0, opacity: p.opacity ?? 0.92, flip: false, locked: false, hidden: false };
+  const t = { id: uid(), name: tattooName(name), img: k, imageTopDown:true, aspect: im.naturalWidth / im.naturalHeight, pos: p.pos, normal: p.normal, width: p.width || 0.11, rot: p.rot || 0, opacity: p.opacity ?? 0.92, flip: false, locked: false, hidden: false };
   for (const k of ['wrap', 'bend', 'taper']) if (p[k]) t[k] = p[k];
   if (p.warp) t.warp = structuredClone(p.warp);
   state.artworks ||= {}; t.artworkId = uid(); const sourceKey = src === dataUrl ? k : uid(); if (sourceKey !== k) images[sourceKey] = dataUrl; state.artworks[t.artworkId] = { source: sourceKey, output: k, name: t.name };
@@ -6775,7 +6777,7 @@ layersDock=createLayersDock({getState:()=>state,getImages:()=>images,selectedId:
   change:changeStep,openSheet:openLayersSheet,onPaint:()=>openPaintPop(),openLook:id=>openInkLook(id),
   onStatus:()=>markTried('statusSwitch'),
   duplicate:id=>duplicateLayer(id),remove:ids=>removeLayers(ids),merge:ids=>mergeLayers(ids),
-  rename:(id,name)=>{const t=state.tattoos.find(x=>x.id===id);if(!t||commentOnly)return;snapshot();t.name=name.slice(0,60);commit();},
+  rename:(id,name)=>{const t=state.tattoos.find(x=>x.id===id);if(!t||commentOnly)return;const v=tattooName(name);if(v===t.name){if(layersDock)layersDock.render();return;}snapshot();t.name=v;commit();}, // the same name once cut to 60 letters: no step (QA batch 96)
   move:(id,where)=>{if(commentOnly)return;const probe={groups:state.groups,tattoos:state.tattoos.map(t=>({id:t.id,group:t.group}))};if(!moveLine(structuredClone(probe),id,where))return;snapshot();moveLine(state,id,where);commit();markTried('layerReorder');},
   zoom:id=>{const t=state.tattoos.find(x=>x.id===id);if(!t)return;if(t.id!==selectedId)select(t.id,true);else if(!viewLocked)focusTattoo(t);},
   areaOf:t=>areaOfTattoo(t),frameFolder:gid=>frameFolder(gid),
