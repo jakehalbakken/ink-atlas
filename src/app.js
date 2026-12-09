@@ -8624,8 +8624,8 @@ async function restoreCopy(load, what) {
   cameUpEmpty = false;
   try { commit(); } catch (e) { try { save(); } catch (_) { /* saved below */ } }
   try { fullBody(); } catch (e) { /* the view stays where it is */ }
-  const n = state.tattoos.length;
-  toast(filled.standIns ? `Opened ${what}: ${n} tattoo${n === 1 ? '' : 's'}. ${filled.standIns} picture${filled.standIns === 1 ? ' was' : 's were'} not found, so ${filled.standIns === 1 ? 'it shows' : 'they show'} as Artwork missing in the right place and size.` : `Opened ${what}: ${n} tattoo${n === 1 ? '' : 's'}.`, 'Undo', undo, 12000);
+  const n = tatText(state.tattoos.length, state.tattoos.filter((t) => t && !isSample(t)).length, waitingOf(state));
+  toast(filled.standIns ? `Opened ${what}: ${n}. ${filled.standIns} picture${filled.standIns === 1 ? ' was' : 's were'} not found, so ${filled.standIns === 1 ? 'it shows' : 'they show'} as Artwork missing in the right place and size.` : `Opened ${what}: ${n}.`, 'Undo', undo, 12000);
   if (filled.standIns) setTimeout(() => findLostPictures({ quiet: true }), 4000);
 }
 /* ---------- pictures lost from this device ---------- */

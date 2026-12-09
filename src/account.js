@@ -20,6 +20,7 @@ import { mergeStates, commentsOnto, withoutComments } from './merge.js';
 import { changesBetween } from './changes.js';
 import { readPrefs, cleanPrefs, decide } from './prefs.js';
 import { dayKey } from './backups.js';
+import { tatText } from './tattoo-count.js';
 
 const BIND = 'ia-cloud-bind', BASE = 'ia-cloud-base', SEEN = 'ia-cloud-seen', CHANGES = 'ia-cloud-changes', LIVE_MS = 4000;
 const ls = {
@@ -77,6 +78,8 @@ export function createAccount(api) {
   let roleShown = null;
   const tellRole = () => { const c = !!(myBind() && myBind().role === 'comment'); if (c !== roleShown) { roleShown = c; if (api.setCommentOnly) api.setCommentOnly(c); } };
   const myBind = () => (bind && user() && bind.uid === user().id ? bind : null);
+  // a project's tattoos in words, counted the way Find my saves and Projects count them: samples left out, art waiting counted (QA batch 101)
+  const countText = (s) => { const list = (s && Array.isArray(s.tattoos)) ? s.tattoos : []; const t = tatText(list.length, api.realCount ? api.realCount(s) : list.length, api.waitingCount ? api.waitingCount(s) : 0); return t.charAt(0).toLowerCase() + t.slice(1); };
   const currentSig = () => sigOf(JSON.stringify(api.snapshot().state));
   // fix: the line under Ink Atlas becomes a button that opens Put it in your account (fixView),
   // and the account button carries a mark, while this device's project is not safely there
@@ -601,13 +604,13 @@ export function createAccount(api) {
   }
 
   function moveView() {
-    const snap = api.snapshot(), n = snap.state.tattoos.length, name = api.projectName();
+    const snap = api.snapshot(), n = countText(snap.state), name = api.projectName();
     const shelfBox = h('input', { type: 'checkbox', id: 'acctShelf' });
     const shelfRow = h('label', { class: 'acct-check', for: 'acctShelf', hidden: true }, shelfBox, h('span', { text: '' }));
     import('./shelf.js').then(async ({ openProjectShelf }) => { try { const s = await openProjectShelf(); const rows = await s.list(); s.close(); if (rows.length) { shelfRow.hidden = false; shelfRow.querySelector('span').textContent = `Also add the ${rows.length} project${rows.length === 1 ? '' : 's'} saved in Projects on this device`; shelfRow.dataset.n = rows.length; } } catch (e) { /* no shelf */ } });
     const done = () => { ls.set(ASKED, user().id); };
     put(header('Signed in'),
-      h('p', { text: `Add what is on this device to your account? "${name}" has ${n} tattoo${n === 1 ? '' : 's'}.` }),
+      h('p', { text: `Add what is on this device to your account? "${name}" has ${n}.` }),
       h('p', { class: 'muted', text: 'If this is someone else\'s iPad, choose Not now. Their work stays here and nothing goes into your account.' }),
       shelfRow, msgEl,
       h('div', { class: 'acct-row' },
@@ -988,9 +991,9 @@ export function createAccount(api) {
   }
 
   function sharedView(s) {
-    const n = s.state.tattoos.length;
+    const n = countText(s.state);
     put(header('Someone sent you a project'),
-      h('p', { text: `${s.fromName || 'Someone'} sent you "${s.name}", ${n} tattoo${n === 1 ? '' : 's'}.` }),
+      h('p', { text: `${s.fromName || 'Someone'} sent you "${s.name}", ${n}.` }),
       s.missing.length ? h('p', { class: 'muted', text: `${s.missing.length} artwork file${s.missing.length === 1 ? '' : 's'} could not be fetched and will be left out.` }) : null,
       h('p', { class: 'muted', text: 'Opening it keeps what is on screen now in Projects on this device.' }),
       msgEl,
