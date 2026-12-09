@@ -4037,6 +4037,7 @@ const SHOW = {
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
+  lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
   bodyPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Tap Save notes and drawing without changing anything: Undo stays as it was.']; },
   artLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Every picture in the project shows on its card, and Show original sources shows what you first added.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
@@ -6750,12 +6751,15 @@ async function openDraftEditor(){
  }});}catch(e){toast('Placement draft: '+e.message);}
 }
 $('#bDraft').addEventListener('click',oneAtATime(openDraftEditor));
+// the same tattoo, give or take what the eye can't see: under 0.2 mm in place and 0.1 degree in facing, every other field equal
+function sameSpot(a,b){if(!a||!b)return false;for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if((k==='pos'||k==='normal')&&Array.isArray(a[k])&&Array.isArray(b[k])&&a[k].length===3&&b[k].length===3){if(Math.hypot(a[k][0]-b[k][0],a[k][1]-b[k][1],a[k][2]-b[k][2])>(k==='pos'?2e-4:2e-3))return false;}else if(JSON.stringify(a[k])!==JSON.stringify(b[k]))return false;}return true;}
 $('#openPlacement').addEventListener('click',oneAtATime(async()=>{
  toggle('#planMenu',false);cancelGesture();const baseline=JSON.stringify(state);
  try{const {openPlacementTools}=await import('./placement-tools.js');await openPlacementTools({getState:()=>state,selectedId,projectToSurface:placementProjection,onPreview:previewPlacement,onApply:plan=>{
   if(JSON.stringify(state)!==baseline)throw new Error('Project changed while tools were open. Reopen tools.');
   for(const t of plan.updates){const old=state.tattoos.find(x=>x.id===t.id);if(!old||old.locked||old.status==='existing')throw new Error('Selected piece is no longer editable.');}
   if(plan.additions.some(t=>state.tattoos.some(x=>x.id===t.id)))throw new Error('Duplicate placement identity.');
+  if(!plan.additions.length&&plan.updates.every(u=>sameSpot(u,state.tattoos.find(x=>x.id===u.id)))){toast('Already lined up. Nothing changed.');return;}// a line-up that moves it under 0.2 mm: no undo step, Redo kept (QA batch 93)
   snapshot();for(const t of plan.updates)Object.assign(state.tattoos.find(x=>x.id===t.id),t);state.tattoos.push(...plan.additions);commit();toast('Placement applied.','Undo',undo);
  }});}catch(e){toast('Placement tools: '+e.message);}
 }));

@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'lineUpOnce', date: '2026-12-09', title: 'Line up tattoos lands on the line in one Apply', how: 'In Plan, open Line up tattoos, pick the one to move and the one to line it up with, then Preview and Apply. On a curved spot it now lands on the line in one go. Trying the same line-up again says it is already lined up, and Undo stays as it was.', show: 'lineUp' },
   { id: 'draftNoChange', date: '2026-12-09', title: 'Try exact numbers with nothing changed leaves Undo alone', how: 'Select a tattoo, open More controls, then Precise placement, and tap Try exact numbers. Tap Save without changing anything, or after taking a change back. It says nothing changed, and Undo and Redo stay as they were.', show: 'exactNumbers' },
   { id: 'boardsNoChange', date: '2026-12-09', title: 'Artwork board taps that change nothing leave Undo alone', how: 'In Plan, open Artwork library, then Boards. Rename a board to the name it has, or add artwork that is already on it. It says nothing changed, and Undo stays as it was.', show: 'artLibrary' },
   { id: 'pinsNoChange', date: '2026-12-09', title: 'Saving body pins with nothing changed leaves Undo alone', how: 'In Plan, open Pins and drawing on the body and tap Save notes and drawing without changing anything. Undo stays as it was.', show: 'bodyPins' },
