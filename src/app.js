@@ -1282,7 +1282,10 @@ const usedData = () => asDataMap(usedImages());
 // A project with nothing of yours in it: no tattoos but the samples, no paint, wraps, references or comments.
 // Such a project is never saved over an unreadable save, kept as an earlier copy, or sent over the account copy.
 const isSample = (t) => /\(sample\)$/.test(String((t && t.name) || ''));
-function looksBlank(s) { return !!s && !(Array.isArray(s.tattoos) && s.tattoos.some((t) => !isSample(t))) && !(Array.isArray(s.regions) && s.regions.length) && !(Array.isArray(s.refs) && s.refs.length) && !(Array.isArray(s.notes) && s.notes.length) && !s.paint; }
+// unplaced artwork, a saved layout or checkpoint holding ink of its own, an artwork board with pieces on it and a kept v47 original are work too, so a project holding only those is never taken as blank (QA batch 97)
+const realInk = (list) => Array.isArray(list) && list.some((t) => t && !isSample(t));
+const keptWork = (s) => realInk(s.unplacedTattoos) || !!s.v47Source || ['layouts', 'checkpoints'].some((k) => Array.isArray(s[k]) && s[k].some((r) => r && r.state && (realInk(r.state.tattoos) || realInk(r.state.unplacedTattoos)))) || (Array.isArray(s.artworkBoards) && s.artworkBoards.some((b) => b && Array.isArray(b.entryIds) && b.entryIds.length));
+function looksBlank(s) { return !!s && !(Array.isArray(s.tattoos) && s.tattoos.some((t) => !isSample(t))) && !keptWork(s) && !(Array.isArray(s.regions) && s.regions.length) && !(Array.isArray(s.refs) && s.refs.length) && !(Array.isArray(s.notes) && s.notes.length) && !s.paint; }
 // Set when the save on this device could not be read and could not be set aside yet: nothing is
 // written over it until it is set aside, and a blank or sample project never is.
 let guardSave = false, holdBlank = false;
