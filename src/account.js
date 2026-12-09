@@ -661,26 +661,28 @@ export function createAccount(api) {
   // copy is the one this device last matched, is gone, or holds only the samples. When it holds
   // other real work, the one tap keeps both, and replacing it is a second, named step that first
   // keeps the account's copy on this device (Find my saves).
-  const n_ = (n) => `${n} tattoo${n === 1 ? '' : 's'}`;
+  // art waiting to be placed is counted too, so a project holding only that never reads as 0 tattoos (QA batch 100)
+  const n_ = (n, w = 0) => { const t = `${n} tattoo${n === 1 ? '' : 's'}`; return !w ? t : n ? `${t} and ${w} waiting to be placed` : `${w} piece${w === 1 ? '' : 's'} waiting to be placed`; };
+  const waitOf = (s) => (api.waitingCount ? api.waitingCount(s) : 0);
   // waits for the send to finish, however long a big project's pictures take (it used to give up
   // after a minute and show the reason of the try before, as if this one had failed)
   async function waitPush() { await push(); for (let i = 0; i < 8000 && (pushing || again); i++) await new Promise((r) => setTimeout(r, 150)); }
   const there = () => !!(myBind() && myBind().sig === currentSig());
   async function planFix() {
-    const local = api.snapshot().state, n = api.realCount(local), name = api.projectName(), b = myBind();
-    if (!b) return { kind: goneName ? 'gone' : 'add', n, name: goneName || name };
+    const local = api.snapshot().state, n = api.realCount(local), w = waitOf(local), name = api.projectName(), b = myBind();
+    if (!b) return { kind: goneName ? 'gone' : 'add', n, w, name: goneName || name };
     if (b.sig === currentSig()) return { kind: 'done', name: b.name };
     const row = await inTime(cloud.peek(b.id), 15000);
-    if (!row) return { kind: 'gone', n, name: b.name };
-    const m = api.realCount(row.state), blank = !row.state || api.looksBlank(row.state);
+    if (!row) return { kind: 'gone', n, w, name: b.name };
+    const m = api.realCount(row.state), mw = waitOf(row.state), blank = !row.state || api.looksBlank(row.state);
     if (sigOf(JSON.stringify(row.state)) === currentSig()) return { kind: 'same', row };
     // this device lost its own save and came up empty: the account's real work is never sent over in one tap
     const lost = lostHere(b);
-    if (lost && !blank && api.looksBlank(local)) return { kind: 'open', m, name: row.name };
-    if (lost && !blank) return { kind: 'both', n, m, name: row.name, rev: row.rev, at: row.updated_at, by: row.edited_by || '' };
-    if (row.rev === b.rev || b.shared || b.role === 'comment') return { kind: 'send', n, name: row.name };
-    if (blank) return { kind: 'blank', n, name: row.name, rev: row.rev, s: Array.isArray(row.state && row.state.tattoos) ? row.state.tattoos.length : 0 };
-    return { kind: 'both', n, m, name: row.name, rev: row.rev, at: row.updated_at, by: row.edited_by || '' };
+    if (lost && !blank && api.looksBlank(local)) return { kind: 'open', m, mw, name: row.name };
+    if (lost && !blank) return { kind: 'both', n, w, m, mw, name: row.name, rev: row.rev, at: row.updated_at, by: row.edited_by || '' };
+    if (row.rev === b.rev || b.shared || b.role === 'comment') return { kind: 'send', n, w, name: row.name };
+    if (blank) return { kind: 'blank', n, w, name: row.name, rev: row.rev, s: Array.isArray(row.state && row.state.tattoos) ? row.state.tattoos.length : 0 };
+    return { kind: 'both', n, w, m, mw, name: row.name, rev: row.rev, at: row.updated_at, by: row.edited_by || '' };
   }
   function fixView() {
     const body = h('div', { class: 'acct-fix', id: 'acctFix' }, h('p', { class: 'muted', text: 'Looking at the copy in your account…' }));
@@ -703,23 +705,23 @@ export function createAccount(api) {
       if (k === 'same') { setBind({ ...myBind(), rev: p.row.rev, sig: currentSig(), name: p.row.name }); setBase(p.row.id, stateJson()); doneNow(`"${p.row.name}" is already in your account, exactly as it is here.`); return; }
       if (k === 'unreachable') { body.replaceChildren(h('p', { text: 'Your account did not answer, so nothing changed. Your work is safe on this device.' }), h('div', { class: 'acct-row' }, go('Try again', async () => show('fix'), 'acctFixAgain'))); return; }
       if (k === 'add' || k === 'gone') {
-        body.replaceChildren(h('p', { text: k === 'gone' ? `"${p.name}" is not in your account any more. Put this one, with ${n_(p.n)}, back in it?` : `"${p.name}" with ${n_(p.n)} is only on this device. Put it in your account?` }),
+        body.replaceChildren(h('p', { text: k === 'gone' ? `"${p.name}" is not in your account any more. Put this one, with ${n_(p.n, p.w)}, back in it?` : `"${p.name}" with ${n_(p.n, p.w)} is only on this device. Put it in your account?` }),
           h('div', { class: 'acct-row' }, go('Put it in my account', async () => { setBind(null); follow(true); ls.set(ASKED, user().id); await sendOrSay(`"${api.projectName()}" is saved to your account.`); }, 'acctFixGo')));
         return;
       }
       if (k === 'open') {
-        body.replaceChildren(h('p', { text: `This device has only the samples, and your account has "${p.name}" with ${n_(p.m)}. Open it here?` }),
+        body.replaceChildren(h('p', { text: `This device has only the samples, and your account has "${p.name}" with ${n_(p.m, p.mw)}. Open it here?` }),
           h('div', { class: 'acct-row' }, go('Open it here', async () => { await openAccountCopy(myBind()); doneNow(`"${myBind().name}" is open, and saved to your account.`); }, 'acctFixGo')));
         return;
       }
       if (k === 'send') {
-        body.replaceChildren(h('p', { text: `Your account has the copy this device last saved. Send this one, with ${n_(p.n)}, now?` }),
+        body.replaceChildren(h('p', { text: `Your account has the copy this device last saved. Send this one, with ${n_(p.n, p.w)}, now?` }),
           h('div', { class: 'acct-row' }, go('Put it in my account', () => { trusted.add(myBind().id); return sendOrSay(`"${p.name}" is saved to your account.`); }, 'acctFixGo')));
         return;
       }
       if (k === 'blank') {
-        body.replaceChildren(h('p', { text: `The copy in your account has only the ${p.s === 1 ? 'sample' : 'samples'}. Put this project, with your ${n_(p.n)}, there in its place?` }),
-          h('div', { class: 'acct-row' }, go('Put it in my account', async () => { const b = myBind(); trusted.add(b.id); setBind({ ...b, rev: p.rev, sig: '' }); await sendOrSay(`"${p.name}" is saved to your account with your ${n_(p.n)}.`); }, 'acctFixGo')));
+        body.replaceChildren(h('p', { text: `The copy in your account has only the ${p.s === 1 ? 'sample' : 'samples'}. Put this project, with your ${n_(p.n, p.w)}, there in its place?` }),
+          h('div', { class: 'acct-row' }, go('Put it in my account', async () => { const b = myBind(); trusted.add(b.id); setBind({ ...b, rev: p.rev, sig: '' }); await sendOrSay(`"${p.name}" is saved to your account with your ${n_(p.n, p.w)}.`); }, 'acctFixGo')));
         return;
       }
       // k === 'both': the account holds other real work
@@ -730,17 +732,17 @@ export function createAccount(api) {
         doneNow(`Both are in your account now. This one is "${c.name}".`);
       }, 'acctFixBoth');
       const replace = h('button', { class: 'btn', type: 'button', id: 'acctFixReplace', text: 'Replace that copy…', onclick: () => {
-        body.replaceChildren(h('p', { text: `This puts the ${n_(p.n)} on this device in your account in place of "${p.name}" with ${n_(p.m)}. That copy is kept on this device first, in Share > Find my saves.` }),
+        body.replaceChildren(h('p', { text: `This puts the ${n_(p.n, p.w)} on this device in your account in place of "${p.name}" with ${n_(p.m, p.mw)}. That copy is kept on this device first, in Share > Find my saves.` }),
           h('div', { class: 'acct-row' },
             go('Replace it', async () => {
               const b = myBind(), a = await cloud.load(b.id); markUp(a);
               if (a.rev !== p.rev) { show('fix'); throw new Error('The copy in your account changed just now, so nothing was replaced. Look again above.'); }
               await api.keepAside(a.state, a.images, `From your account, before this device replaced it`);
-              trusted.add(b.id); setBind({ ...b, rev: a.rev, sig: '' }); await sendOrSay(`Replaced. "${p.name}" in your account now has your ${n_(p.n)}, and its old copy is in Find my saves.`);
+              trusted.add(b.id); setBind({ ...b, rev: a.rev, sig: '' }); await sendOrSay(`Replaced. "${p.name}" in your account now has your ${n_(p.n, p.w)}, and its old copy is in Find my saves.`);
             }, 'acctFixReplaceGo', 'btn danger'),
             h('button', { class: 'btn', type: 'button', text: 'Back', onclick: () => draw(p) })));
       } });
-      body.replaceChildren(h('p', { text: `Your account has a different "${p.name}" with ${n_(p.m)}${p.by ? `, last changed by ${p.by}` : ''}${p.at ? ` on ${when(p.at)}` : ''}. This device has ${n_(p.n)}.` }),
+      body.replaceChildren(h('p', { text: `Your account has a different "${p.name}" with ${n_(p.m, p.mw)}${p.by ? `, last changed by ${p.by}` : ''}${p.at ? ` on ${when(p.at)}` : ''}. This device has ${n_(p.n, p.w)}.` }),
         h('p', { class: 'muted', text: 'Keep both puts this one in your account as its own project and changes nothing else.' }),
         h('div', { class: 'acct-row' }, keepBoth, replace));
     };

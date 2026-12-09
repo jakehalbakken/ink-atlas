@@ -39,7 +39,7 @@ import { createInkLook } from './ink-look-panel.js';
 import { warpOf, warpKey, warpBounds, renderWarp, warpCanvasSize, identityWarp, hasWarp, describeWarp, reframeWarp } from './ink-warp.js';
 import { createWarpPanel } from './warp-panel.js';
 import { makeArtistPacket } from './artist-packet.js';
-import { cleanState, imageKeysFor, REACTIONS, SUGGEST_KEYS } from './project.js';
+import { cleanState, imageKeysFor, REACTIONS, SUGGEST_KEYS, waitingOf } from './project.js';
 import { openStore } from './store.js';
 import { sampleSun, sampleSprig } from './sample-art.js';
 import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName, peekFileName } from './share.js';
@@ -8832,6 +8832,7 @@ function startAccount() {
     looksBlank: (s) => looksBlank(s),
     // how many of a project's tattoos are the person's own (samples left out)
     realCount: (s) => (s && Array.isArray(s.tattoos) ? s.tattoos.filter((t) => t && !isSample(t)).length : 0),
+    waitingCount: (s) => waitingOf(s),
     // a copy from the account kept on this device (Find my saves) before anything replaces it
     keepAside: (s, imgs, reason) => (store && store.ok ? store.addRecovery(s, imgs || {}, reason).catch(() => false) : Promise.resolve(false)),
     projectName: () => state.projectName || 'My tattoos',
