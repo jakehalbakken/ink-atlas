@@ -27,6 +27,7 @@ import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-p
 import * as SC from './sleeve-canvas.js';
 import * as SS from './sleeve-sheet.js';
 import { openShelf, openProjectShelf } from './shelf.js';
+import { tatText } from './tattoo-count.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
 import { openPlanning } from './planning.js';
@@ -4064,6 +4065,7 @@ const SHOW = {
   layerSelect: () => { showLayersFoot(); return ['#ldSelect', 'Tap Select, then tap lines to pick them. The bar at the top hides, duplicates, groups, locks, merges or deletes them all at once.']; },
   tapUndo: () => ['#undo', 'Tap the body with two fingers to undo, or three fingers to redo. Hold two fingers still to keep undoing.'],
   layersSheet: () => { toggle('#planMenu', true); return ['#openLayers', 'Tap Layers and groups. Each tattoo is one line with an eye to hide it and dots to move or lock it; tick several and the actions for them show below.']; },
+  shelfCounts: () => { toggle('#planMenu', true); return ['#openProjects', 'Tap Projects. Each saved project says how many of your tattoos it holds, leaving out the samples, and how many are waiting to be placed.']; },
   layouts: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. Name the layout on the body and tap Save; each saved one has Open, and the dots beside it hold Rename, What’s different and Archive.']; },
   measuredWrap: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap. Your ankle numbers are filled in to start; change any of them there.']; },
   together: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone and send the link to Liv or your artist. Once they join, you both see the same tattoos and each other\'s changes as they happen.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
@@ -8526,7 +8528,6 @@ async function backupNow() { const d = new Date(), p2 = (n) => String(n).padStar
 $('#cBackup').addEventListener('click', () => { toggle('#share', false); backupNow(); });
 /* ---------- find my saves: every copy kept on this device ---------- */
 // waiting: tattoos not yet placed on the body, shown beside the placed ones so a save holding only those reads as work (QA batch 98)
-const tatText = (n, real, waiting = 0) => { const k = real == null ? n : real, w = waiting > 0 ? `${waiting} waiting to be placed` : ''; return k ? `${k} tattoo${k === 1 ? '' : 's'}${w ? ', ' + w : ''}` : w || (n ? 'Only the samples' : 'No tattoos'); };
 const hasWork = (r) => (r.real == null ? r.tattoos : r.real) > 0 || r.waiting > 0;
 async function renderRecovery() {
   const host = $('#rcList'); host.replaceChildren();

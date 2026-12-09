@@ -1,4 +1,5 @@
 // Independent, recoverable project shelf. Never writes the active-project database.
+import { tatText } from './tattoo-count.js';
 const DB = 'ink-atlas-project-shelf', STORE = 'projects';
 // tattoos waiting to be placed that are not samples (QA batch 98)
 const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
@@ -115,7 +116,7 @@ export async function openShelf({current, currentName = 'Current project'} = {})
       for(const row of rows) {
         const article=document.createElement('article'), line=document.createElement('div'), icon=document.createElement('span'), text=document.createElement('span'), title=document.createElement('strong'), detail=document.createElement('small'), actions=document.createElement('div');
         line.className='is-line';icon.className='is-icon';icon.innerHTML=FOLDER;text.className='is-text';
-        const d=new Date(row.updatedAt);title.textContent=row.name;detail.textContent=`${row.tattoos} tattoo${row.tattoos===1?'':'s'} · ${d.toLocaleDateString([],{day:'numeric',month:'short'})}, ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;text.append(title,detail);
+        const d=new Date(row.updatedAt);title.textContent=row.name;detail.textContent=`${tatText(row.tattoos,row.real,row.waiting)} · ${d.toLocaleDateString([],{day:'numeric',month:'short'})}, ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;text.append(title,detail);
         const primary = archived ? button('Put back',async()=>{await shelf.restore(row.id);await render();}) : button('Open',async()=>{const project=await shelf.get(row.id);if(!project)throw new Error('Project not found.');await keepCurrent();busy=false;finish({action:'open',project});});
         const more=document.createElement('button');more.type='button';more.className='btn is-more';more.innerHTML=DOTS;more.setAttribute('aria-label','More for '+row.name);more.setAttribute('aria-expanded',String(openMore===row.id));
         line.append(icon,text,primary,more);
