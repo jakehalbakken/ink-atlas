@@ -10,15 +10,20 @@ export function planTattooAlignment(tattoos,movingId,referenceId,{mode='centerX'
  const f=frame(reference);if(dot(f.n,frame(moving).n)<.5)throw new Error('These tattoos span too much curvature. Choose a nearer reference.');
  const rw=reference.width/2,rh=reference.width/reference.aspect/2;
  // laid on the skin, a piece on a curve lands a little off the line, so it is lined up again from where it landed
- // until it moves under 0.2 mm (at most 5 goes): one Apply lands on the line, and a second one finds nothing to do (QA batch 93)
- let at=moving,hit=null;
- for(let go=0;go<5;go++){
-  const m=frame(at),offset=sub(at.pos,reference.pos);let x=dot(offset,f.r),y=dot(offset,f.u);const z=dot(offset,f.n),mw=Math.abs(dot(m.r,f.r))*at.width/2+Math.abs(dot(m.u,f.r))*at.width/at.aspect/2,mh=Math.abs(dot(m.r,f.u))*at.width/2+Math.abs(dot(m.u,f.u))*at.width/at.aspect/2;
+ // until it moves under 0.2 mm: one Apply lands on the line, and a second one finds nothing to do (QA batch 93).
+ // It travels there along the skin in steps of at most 1.5 cm, each laid on the skin from where the last one landed,
+ // so a line-up across a curve (the chest, a shoulder) is no longer refused for leaving the surface (QA batch 94).
+ const STEP=.015;let at=moving,hit=null,rest=Infinity;
+ for(let go=0;go<80;go++){
+  const m=frame(at),offset=sub(at.pos,reference.pos),x0=dot(offset,f.r),y0=dot(offset,f.u);let x=x0,y=y0;const z=dot(offset,f.n),mw=Math.abs(dot(m.r,f.r))*at.width/2+Math.abs(dot(m.u,f.r))*at.width/at.aspect/2,mh=Math.abs(dot(m.r,f.u))*at.width/2+Math.abs(dot(m.u,f.u))*at.width/at.aspect/2;
   switch(mode){case'centerX':x=0;break;case'centerY':y=0;break;case'centerBoth':x=y=0;break;case'left':x=-rw+mw;break;case'right':x=rw-mw;break;case'top':y=rh-mh;break;case'bottom':y=-rh+mh;break;case'spaceRight':x=rw+mw+gap;break;case'spaceLeft':x=-rw-mw-gap;break;case'spaceAbove':y=rh+mh+gap;break;case'spaceBelow':y=-rh-mh-gap;break;default:throw new Error('Unknown alignment');}
-  const candidate=reference.pos.map((v,i)=>v+f.r[i]*x+f.u[i]*y+f.n[i]*z);if(len(sub(candidate,at.pos))<2e-4&&hit)break;if(len(sub(candidate,moving.pos))>.35)throw new Error('Move is too large. Use a nearer reference.');
+  const d=Math.hypot(x-x0,y-y0);rest=d;if(d<2e-4&&hit)break;
+  const k=d>STEP?STEP/d:1,candidate=k===1?reference.pos.map((v,i)=>v+f.r[i]*x+f.u[i]*y+f.n[i]*z):at.pos.map((v,i)=>v+(f.r[i]*(x-x0)+f.u[i]*(y-y0))*k);
+  if(len(sub(candidate,moving.pos))>.35)throw new Error('Move is too large. Use a nearer reference.');
   const next=projected(candidate,m.n,at,projectToSurface,'align');if(len(sub(next.pos,moving.pos))>.35)throw new Error('Projected move is too large. Nothing changed.');
-  const step=len(sub(next.pos,at.pos));hit=next;at={...moving,...next};if(step<2e-4)break;
+  const step=len(sub(next.pos,at.pos));hit=next;at={...moving,...next};if(k===1&&step<2e-4){rest=0;break;}
  }
+ if(rest>1e-3)throw new Error('Could not line it up along the skin there. Choose a nearer reference.');
  return {operation:'align',updates:[{...structuredClone(moving),...hit}],additions:[],sourceId:movingId,referenceId};
 }
 export function planImageMirror(tattoos,id){const t=tattoos.find(t=>t.id===id);check(t,true);return {operation:'imageMirror',updates:[{...structuredClone(t),flip:!t.flip}],additions:[],sourceId:id};}
