@@ -3533,9 +3533,12 @@ function spotPlace(id) {
   if (poseView.active) { toast('Turn off the pose first, then try spots.'); return false; }
   const hit = spotHit(spot, spotSide); if (!hit) { toast('That spot could not be found on this body.'); return false; }
   const h = hit, aim = hit.aim, n = hit.normal;
+  const next = { ...t, pos: h.point.toArray(), normal: n.toArray(), rot: 0 };
+  next.rot = turnAlong(frameOf(next).up.toArray(), aim.along, next.normal);
+  // the spot it is already on tapped again, or its side tapped again: no step, Redo kept (QA batch 95)
+  if (sameSpot({ ...t, rot: 0 }, { ...next, rot: 0 }) && Math.abs(wrapAngle((t.rot || 0) - next.rot)) < 1e-4) { spotId = id; markTried('spots'); userFocus(t); renderSpots(); return true; }
   snapshot();
-  t.pos = h.point.toArray(); t.normal = n.toArray(); t.rot = 0;
-  const up0 = frameOf(t).up.toArray(); t.rot = turnAlong(up0, aim.along, t.normal);
+  t.pos = next.pos; t.normal = next.normal; t.rot = next.rot;
   spotId = id; markTried('spots'); if (spotNotesShown && spotNotesShown[id]) markTried('spotCompare'); commit(); userFocus(t); renderSpots();
   return true;
 }

@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'spotsNoChange', date: '2026-12-09', title: 'Tapping the spot a tattoo is on leaves Undo alone', how: 'Select a tattoo, open More controls and tap Try other spots, then tap Wrist. Tap Wrist again, or the side it is on: nothing moves, Undo has no extra step, and Redo is still there. A new spot or the other side is still one step.', show: 'spots' },
   { id: 'lineUpCurve', date: '2026-12-09', title: 'Line up tattoos works across a curve', how: 'In Plan, open Line up tattoos and line a chest piece up with one near the shoulder, side by side or with a gap. It now slides there along the skin instead of saying it left the surface, and Undo takes it back in one step.', show: 'lineUp' },
   { id: 'lineUpOnce', date: '2026-12-09', title: 'Line up tattoos lands on the line in one Apply', how: 'In Plan, open Line up tattoos, pick the one to move and the one to line it up with, then Preview and Apply. On a curved spot it now lands on the line in one go. Trying the same line-up again says it is already lined up, and Undo stays as it was.', show: 'lineUp' },
   { id: 'draftNoChange', date: '2026-12-09', title: 'Try exact numbers with nothing changed leaves Undo alone', how: 'Select a tattoo, open More controls, then Precise placement, and tap Try exact numbers. Tap Save without changing anything, or after taking a change back. It says nothing changed, and Undo and Redo stay as they were.', show: 'exactNumbers' },
