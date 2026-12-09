@@ -1,8 +1,8 @@
-import { imageKeysFor } from './project.js';
+import { imageKeysFor, waitingOf } from './project.js';
 // Durable storage on this device (IndexedDB `ink-atlas-proto`, store `kv`). Keys:
 //   project             { format: 2, state, imageKeys, savedAt }   older saves: { state, images }
 //   img:<key>           one artwork data URL, written once and shared by every copy below
-//   recovery            [{ id, at, reason, tattoos, sig, imageKeys }], newest first
+//   recovery            [{ id, at, reason, tattoos, real, waiting?, sig, imageKeys }], newest first
 //   rec:<id>            { state, imageKeys }: an earlier save the user can go back to
 //   quarantine:<time>   a stored project that could not be read, kept whole and untouched
 // Every write is one transaction that either lands completely or not at all, and callers
@@ -50,7 +50,7 @@ export async function openStore() {
       const json = JSON.stringify(state), sig = sigOf(json);
       if (list.length && list[0].sig === sig) { index = list; done(false); return; }
       const id = newId(), tattoos = Array.isArray(state.tattoos) ? state.tattoos : [];
-      const next = [{ id, at: Date.now(), reason, tattoos: tattoos.length, real: tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length, sig, imageKeys: keys }, ...list];
+      const next = [{ id, at: Date.now(), reason, tattoos: tattoos.length, real: tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length, waiting: waitingOf(state), sig, imageKeys: keys }, ...list];
       const drop = next.splice(MAX_RECOVERY);
       s.put({ state: JSON.parse(json), imageKeys: keys }, 'rec:' + id); for (const d of drop) s.delete('rec:' + d.id); s.put(next, 'recovery');
       index = next; done(true);
@@ -153,7 +153,7 @@ export async function openStore() {
       const rec = (await getMany(['project'])).project; const theirs = sidOf(rec);
       return !!theirs && theirs !== mine;
     },
-    listRecovery() { return index.map((r) => ({ id: r.id, at: r.at, reason: r.reason, tattoos: r.tattoos })); },
+    listRecovery() { return index.map((r) => ({ id: r.id, at: r.at, reason: r.reason, tattoos: r.tattoos, real: r.real, waiting: r.waiting })); },
     // Keep a copy to go back to. Skipped when it would be identical to the newest copy.
     async addRecovery(state, imgs, reason) {
       if (!startedOk) return false;
@@ -185,7 +185,7 @@ export async function openStore() {
       const got = keys.length ? await getMany(keys) : {};
       return keys.map((key) => {
         const q = got[key] || {}; const st = q.raw && typeof q.raw === 'object' ? (q.raw.state || q.raw) : null;
-        return { key, at: q.at || Number(key.slice(11)) || 0, tattoos: st && Array.isArray(st.tattoos) ? st.tattoos.length : 0, real: st && Array.isArray(st.tattoos) ? st.tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length : 0, names: st && Array.isArray(st.tattoos) ? st.tattoos.map((t) => t && t.name).filter(Boolean).slice(0, 4) : [] };
+        return { key, at: q.at || Number(key.slice(11)) || 0, tattoos: st && Array.isArray(st.tattoos) ? st.tattoos.length : 0, real: st && Array.isArray(st.tattoos) ? st.tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length : 0, waiting: waitingOf(st), names: st && Array.isArray(st.tattoos) ? st.tattoos.map((t) => t && t.name).filter(Boolean).slice(0, 4) : [] };
       }).sort((a, b) => b.at - a.at);
     },
     async loadQuarantine(key) {

@@ -1,5 +1,7 @@
 // Independent, recoverable project shelf. Never writes the active-project database.
 const DB = 'ink-atlas-project-shelf', STORE = 'projects';
+// tattoos waiting to be placed that are not samples (QA batch 98)
+const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const nameOf = (v) => String(v || 'Untitled project').trim().slice(0, 80) || 'Untitled project';
 const idOf = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -45,7 +47,7 @@ export async function openProjectShelf() {
   return {
     async list({archived = false} = {}) {
       const rows = await transaction('readonly', (s, done) => { const r = s.getAll(); r.onsuccess = () => done(r.result); });
-      return rows.filter((r) => !!r.archived === archived).sort((a,b) => b.updatedAt - a.updatedAt).map(({state,images,...meta}) => ({...meta,tattoos: state.tattoos.length, real: state.tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length}));
+      return rows.filter((r) => !!r.archived === archived).sort((a,b) => b.updatedAt - a.updatedAt).map(({state,images,...meta}) => ({...meta,tattoos: state.tattoos.length, real: state.tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length, waiting: waitingOf(state)}));
     },
     get, create,
     async save(id, snapshot) { const payload = snapshotOf(snapshot); return modify(id, (r) => ({...r, ...payload})); },

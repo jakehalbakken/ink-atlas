@@ -8525,7 +8525,9 @@ async function backupBlob(d = new Date()) {
 async function backupNow() { const d = new Date(), p2 = (n) => String(n).padStart(2, '0'); let b; try { b = await backupBlob(d); } catch (e) { toast('The backup could not be made: a picture could not be read back. Nothing was lost.'); return; } saveFile(`ink-atlas-backup-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`, b); }
 $('#cBackup').addEventListener('click', () => { toggle('#share', false); backupNow(); });
 /* ---------- find my saves: every copy kept on this device ---------- */
-const tatText = (n, real) => { const k = real == null ? n : real; return k ? `${k} tattoo${k === 1 ? '' : 's'}` : n ? 'Only the samples' : 'No tattoos'; };
+// waiting: tattoos not yet placed on the body, shown beside the placed ones so a save holding only those reads as work (QA batch 98)
+const tatText = (n, real, waiting = 0) => { const k = real == null ? n : real, w = waiting > 0 ? `${waiting} waiting to be placed` : ''; return k ? `${k} tattoo${k === 1 ? '' : 's'}${w ? ', ' + w : ''}` : w || (n ? 'Only the samples' : 'No tattoos'); };
+const hasWork = (r) => (r.real == null ? r.tattoos : r.real) > 0 || r.waiting > 0;
 async function renderRecovery() {
   const host = $('#rcList'); host.replaceChildren();
   if (!store || !store.ok) { host.append(el('p', { class: 'tip', text: 'Storage is off in this view, so no copies are kept.' })); return; }
@@ -8534,19 +8536,19 @@ async function renderRecovery() {
   const cards = (rows) => el('div', { class: 'cards' }, ...rows);
   const rec = store.listRecovery();
   host.append(head('Earlier saves'));
-  host.append(rec.length ? cards(rec.map((r) => row(whenText(r.at), `${tatText(r.tattoos, r.real)} · ${r.reason}`, () => restoreCopy(() => store.loadRecovery(r.id), 'the earlier save')))) : el('p', { class: 'tip', text: 'No earlier saves yet. Copies are kept as you work.' }));
+  host.append(rec.length ? cards(rec.map((r) => row(whenText(r.at), `${tatText(r.tattoos, r.real, r.waiting)} · ${r.reason}`, () => restoreCopy(() => store.loadRecovery(r.id), 'the earlier save')))) : el('p', { class: 'tip', text: 'No earlier saves yet. Copies are kept as you work.' }));
   let q = []; try { q = await store.listQuarantine(); } catch (e) { q = []; }
   if (q.length) {
     host.append(head('Set aside because they could not be opened'));
     host.append(cards(q.flatMap((r) => [
-      row(whenText(r.at), `${tatText(r.tattoos, r.real)}${r.names.length ? ' · ' + r.names.join(', ') : ''}`, () => restoreCopy(() => store.loadQuarantine(r.key), 'the save that was set aside')),
+      row(whenText(r.at), `${tatText(r.tattoos, r.real, r.waiting)}${r.names.length ? ' · ' + r.names.join(', ') : ''}`, () => restoreCopy(() => store.loadQuarantine(r.key), 'the save that was set aside')),
       el('button', { class: 'btn quiet', type: 'button', text: 'Save it as a file', onclick: async () => { const c = await store.loadQuarantine(r.key).catch(() => null); if (!c) { toast('That copy is no longer available.'); return; } saveFile(`ink-atlas-set-aside-${new Date(r.at).toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'ink-atlas-proto', v: 2, savedAt: new Date(r.at).toISOString(), state: c.state, images: c.images })); } }),
     ])));
   }
   let shelf = []; try { const sh = await openProjectShelf(); try { shelf = [...await sh.list(), ...await sh.list({ archived: true })]; } finally { sh.close(); } } catch (e) { shelf = []; }
   if (shelf.length) {
     host.append(head('Projects on this device'));
-    host.append(cards(shelf.map((r) => row(r.name, `${tatText(r.tattoos, r.real)} · ${whenText(r.updatedAt)}${r.archived ? ' · archived' : ''}`, () => restoreCopy(async () => { const sh = await openProjectShelf(); try { return await sh.get(r.id); } finally { sh.close(); } }, `"${r.name}"`)))));
+    host.append(cards(shelf.map((r) => row(r.name, `${tatText(r.tattoos, r.real, r.waiting)} · ${whenText(r.updatedAt)}${r.archived ? ' · archived' : ''}`, () => restoreCopy(async () => { const sh = await openProjectShelf(); try { return await sh.get(r.id); } finally { sh.close(); } }, `"${r.name}"`)))));
   }
   // one copy a day in the account (src/backups.js), the newest 30 days
   if (account && account.configured && account.status().signedIn) {
@@ -8564,9 +8566,9 @@ function openFindSaves() { toggle('#share', false); toggle('#recover', true); re
 // A blank project on screen while a copy with tattoos is still on this device: say so, once, with the way to it.
 async function offerFindSaves() {
   try {
-    const recs = store.listRecovery().filter((r) => (r.real == null ? r.tattoos : r.real) > 0);
-    let q = []; try { q = (await store.listQuarantine()).filter((r) => r.real > 0); } catch (e) { q = []; }
-    let shelf = []; try { const sh = await openProjectShelf(); try { shelf = [...await sh.list(), ...await sh.list({ archived: true })].filter((r) => r.real > 0); } finally { sh.close(); } } catch (e) { shelf = []; }
+    const recs = store.listRecovery().filter(hasWork);
+    let q = []; try { q = (await store.listQuarantine()).filter(hasWork); } catch (e) { q = []; }
+    let shelf = []; try { const sh = await openProjectShelf(); try { shelf = [...await sh.list(), ...await sh.list({ archived: true })].filter(hasWork); } finally { sh.close(); } } catch (e) { shelf = []; }
     if (!looksBlank(state) || !(recs.length + q.length + shelf.length)) return;
     toast('Your tattoos are still saved on this device.', 'Find my saves', openFindSaves, 15000);
   } catch (e) { /* nothing to offer */ }

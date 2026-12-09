@@ -171,6 +171,8 @@ export function cleanPin(p) {
 }
 
 // Shared asset traversal for current state, named layouts, checkpoints and backups.
+// tattoos waiting to be placed that are not samples: work of their own (QA batch 98)
+export const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
 export function imageKeysFor(state) {
   const keys = new Set();
   const scan = (s) => {
