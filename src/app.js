@@ -6727,6 +6727,7 @@ $('#openArtworkLibrary').addEventListener('click',oneAtATime(async()=>{
  toggle('#planMenu',false);cancelGesture();
  try{const {openArtworkLibrary}=await import('./artwork-library.js');await openArtworkLibrary({getState:()=>state,getImages:()=>images,onBoardsChange:async nextBoards=>{
   const {validateArtworkBoards}=await import('./artwork-boards.js');const boards=validateArtworkBoards(nextBoards),baseline=JSON.stringify(state);
+  if(JSON.stringify(boards)===JSON.stringify(state.artworkBoards||[]))return false;// the same boards (a rename to its own name, artwork already on it): no save, no undo step, Redo kept (QA batch 91)
   await flushSave();while(saving)await new Promise(r=>setTimeout(r,20));
   if(JSON.stringify(state)!==baseline)throw new Error('Project changed while saving the board. Try again.');
   if(!store?.ok)throw new Error('Project storage unavailable. Boards were not changed.');

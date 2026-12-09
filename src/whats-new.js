@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'boardsNoChange', date: '2026-12-09', title: 'Artwork board taps that change nothing leave Undo alone', how: 'In Plan, open Artwork library, then Boards. Rename a board to the name it has, or add artwork that is already on it. It says nothing changed, and Undo stays as it was.', show: 'artLibrary' },
   { id: 'pinsNoChange', date: '2026-12-09', title: 'Saving body pins with nothing changed leaves Undo alone', how: 'In Plan, open Pins and drawing on the body and tap Save notes and drawing without changing anything. Undo stays as it was.', show: 'bodyPins' },
   { id: 'layoutsNoChange', date: '2026-12-08', title: 'Renaming a layout to the name it has leaves Undo alone', how: 'In Plan, Layouts and views, tap the dots beside a saved layout, checkpoint or view, tap Rename and Save name without changing it. Undo stays as it was. Opening the layout already on the body says so and leaves Undo alone too.', show: 'layouts' },
   { id: 'wrapQuickNoChange', date: '2026-12-08', title: 'Measured wrap Quick taps and drags that change nothing leave Undo alone', how: 'In Plan, Measured wrap, Quick, tap the side the tattoo already sits on, or drag a plant out and back to where it was. Undo and Redo stay as they were.', show: 'measuredWrap' },
