@@ -50,7 +50,7 @@ for (const s of [lean, { figure: 'female', muscle: 0.5, weight: 0.5 }, { figure:
       assert.ok(allowed.has(tops[v]) || d < 0.001, `vertex ${v} on ${tops[v]} moved ${d.toFixed(4)}`);
     }
     assert.ok(moved > 80 && moved < 600, `a small patch of skin moves (${moved})`);
-    assert.ok(max < (c > 0 ? 0.02 : 0.012), `nothing moves more than 2 cm (${max.toFixed(4)})`);
+    assert.ok(max < (c > 0 ? 0.025 : 0.012), `nothing moves more than 2.5 cm (${max.toFixed(4)})`);
     assert.ok(hi - lo < 0.25, `from the base of the neck to the top of the chest (${(hi - lo).toFixed(3)})`);
     // 4. the same on both sides
     const key = new Map(); for (let v = 0; v < nv; v++) key.set(`${Math.round(b[v * 3] * 2000)},${Math.round(b[v * 3 + 1] * 2000)},${Math.round(b[v * 3 + 2] * 2000)}`, v);
@@ -71,8 +71,8 @@ for (const s of [lean, { figure: 'female', muscle: 0.5, weight: 0.5 }, { figure:
   const b = shapePositions({ ...lean, fit: {} }), a = shapePositions(at(lean, 1)), N = bodyNormals(b, INDEX, nv);
   let out = 0, inn = 0;
   for (let v = 0; v < nv; v++) { const d = (a[v * 3] - b[v * 3]) * N[v * 3] + (a[v * 3 + 1] - b[v * 3 + 1]) * N[v * 3 + 1] + (a[v * 3 + 2] - b[v * 3 + 2]) * N[v * 3 + 2]; out = Math.max(out, d); inn = Math.min(inn, d); }
-  assert.ok(inn < -0.008 && inn > -0.02, `the hollow above the bone sinks 8 to 20 mm (${(inn * 1000).toFixed(1)})`);
-  assert.ok(out > 0.002 && out < 0.01, `the bone stands up 2 to 10 mm (${(out * 1000).toFixed(1)})`);
+  assert.ok(inn < -0.008 && inn > -0.026, `the hollow above the bone sinks 8 to 26 mm (${(inn * 1000).toFixed(1)})`);
+  assert.ok(out > 0.004 && out < 0.01, `the bone stands up 4 to 10 mm (${(out * 1000).toFixed(1)})`);
   const soft = shapePositions(at(lean, -1)); let sIn = 0;
   for (let v = 0; v < nv; v++) { const d = (soft[v * 3] - b[v * 3]) * N[v * 3] + (soft[v * 3 + 1] - b[v * 3 + 1]) * N[v * 3 + 1] + (soft[v * 3 + 2] - b[v * 3 + 2]) * N[v * 3 + 2]; sIn = Math.max(sIn, d); }
   assert.ok(sIn > 0.003, `below 0 the hollow fills in (${(sIn * 1000).toFixed(1)} mm)`);

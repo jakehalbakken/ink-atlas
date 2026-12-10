@@ -22,12 +22,16 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Sizes at the slider's full value, in body units (the body is 1.75 tall, so about metres).
 export const COLLAR = Object.freeze({
-  ridge: 0.008, ridgeW: 0.009, // the bone standing up under the skin, and its half width
+  ridge: 0.010, ridgeW: 0.011, // the bone standing up under the skin, and its half width
   hollow: 0.022, hollowW: 0.013, hollowOff: 0.027, hollowAt: 0.45, hollowSpan: 0.2, // the hollow above it, over its middle
   dip: 0.005, dipAt: 0.78, // the small dip under its outer end
   notch: 0.008, // between the inner ends, at the top of the breastbone
   reach: 0.06, // nothing further than this from the bone moves
 });
+/** How far the shapes go for a slider value: as set up to about the middle, then faster, so the top
+ * of the slider (1.6 times the base sizes) gives the very prominent bones of a lean body seen close up
+ * (2026-12-10: at 1.0 it was about 1.5% of the chest in the full-body view). Below 0 only half as far. */
+export const collarStrength = (v) => { v = clamp(+v || 0, -1, 1); return v > 0 ? v * (1 + 0.6 * v * v) : 0.5 * v; };
 // The bones whose skin may move: chest, neck and shoulder, never the head, jaw or arm below the shoulder.
 export const COLLAR_BONES = Object.freeze(['spine01', 'spine02', 'spine03', 'neck01', 'neck02', 'clavicle.L', 'clavicle.R', 'shoulder01.L', 'shoulder01.R', 'breast.L', 'breast.R', 'upperarm01.L', 'upperarm01.R', 'pectoral.L', 'pectoral.R']);
 
@@ -125,12 +129,12 @@ export function applyCollarbones(positions, value, ctx) {
   }
   // even the field out over the mesh, so its coarse vertices make a smooth surface
   const nb = neighbours(index, nv); let cur = disp;
-  for (let it = 0; it < 2; it++) {
+  for (let it = 0; it < 3; it++) {
     const nx = new Float32Array(nv);
     for (const vi of verts) { const ns = nb[vi]; let s = 0; for (let k = 0; k < ns.length; k++) s += cur[ns[k]]; nx[vi] = ns.length ? 0.5 * cur[vi] + 0.5 * s / ns.length : cur[vi]; }
     cur = nx;
   }
-  const k = v > 0 ? v : 0.5 * v; // softer bones only go half as far
+  const k = collarStrength(v);
   for (const vi of verts) { const d = cur[vi] * k * mask[vi]; if (!d) continue; for (let a = 0; a < 3; a++) P[vi * 3 + a] += N[vi * 3 + a] * d; }
   return P;
 }

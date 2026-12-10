@@ -169,9 +169,11 @@ vec2 clavH(vec3 p) {
   vec3 t0 = normalize(uClav[1] - uClav[0]), t1 = normalize(uClav[11] - uClav[10]);
   float past = max(0.0, -dot(q - uClav[0], t0)) + max(0.0, dot(q - uClav[11], t1));
   float env = 0.65 + 0.35 * sin(3.14159 * s), fade = mg(past, 0.012);
-  float h = env * (0.5 * mg(length(vec2(u, past * 0.7)), 0.0075) - fade * (0.3 * mg(u - 0.017, 0.008) + 0.1 * mg(u + 0.013, 0.007)));
+  // the rounded bone only: the hollow above it is in the shape, and a groove here as well drew a thin
+  // dark crack along the deeper hollow at the top of the slider (2026-12-10)
+  float h = env * 0.5 * mg(length(vec2(u, past * 0.7)), 0.0095);
   float cr = env * fade * (0.3 * mg(u - 0.017, 0.008) + 0.08 * mg(u + 0.013, 0.007));
-  return vec2(h * 1.2 * uClavDef, cr * uClavDef);
+  return vec2(h * 0.7 * uClavDef, cr * uClavDef);
 }
 vec2 muscleH(vec3 p) {
   vec2 lh = (uLimbDef > 0.001 ? limbH(p) : vec2(0.0)) + (uElbowDef > 0.001 ? elbowH(p) : vec2(0.0)) + (uClavDef > 0.001 ? clavH(p) : vec2(0.0));
