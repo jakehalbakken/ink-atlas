@@ -6714,9 +6714,16 @@ function projectGroupSurface(position,normal,tattoo) {
 async function transformSelection(options) {
   const {planGroupTransform}=await import('./group-transform.js');
   const result=planGroupTransform(state.tattoos,options.ids,options,projectGroupSurface);
-  if(!result.updates.length)return {message:'No unlocked planned pieces selected.'};
+  const stay=result.skippedIds.length?' Locked tattoos and ink already on you stay put.':'';
+  if(!result.updates.length)return {message:'Tick a planned tattoo that is not locked. Locked tattoos and ink already on you stay put.'};
+  // a press that leaves every piece where it was (already as small or as large as a tattoo goes) adds no Undo step (QA batch 102)
+  const same=(a,b,e)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>Math.abs(v-b[i])<e); // under a tenth of a millimetre: only the skin found again under it
+  const moved=result.updates.filter((u)=>{const t=state.tattoos.find(x=>x.id===u.id);return t&&!(same(t.pos,u.pos,1e-4)&&same(t.normal,u.normal,1e-3)&&Math.abs(t.width-u.width)<1e-9&&Math.abs((t.rot||0)-(u.rot||0))<1e-9);});
+  const one=result.updates.length===1?(state.tattoos.find(x=>x.id===result.updates[0].id)?.name||'The tattoo'):'';
+  if(!moved.length){const how=options.scale<1?'as small':options.scale>1?'as large':'';return {message:(how?`${one||'They'} ${one?'is':'are'} already ${how} as a tattoo goes here.`:`${one||'They'} stayed where ${one?'it was':'they were'}.`)+stay};}
   snapshot();for(const update of result.updates){const t=state.tattoos.find(x=>x.id===update.id);if(t)Object.assign(t,update);}
-  commit();return {message:`${result.updates.length} pieces transformed.${result.skippedIds.length?' Locked/existing pieces unchanged.':''}`};
+  commit();const who=one||`${result.updates.length} tattoos`,verb=options.scale<1?'Made $ smaller':options.scale>1?'Made $ larger':options.rotation?'Turned $':'Moved $';
+  return {message:verb.replace('$',who)+'.'+stay};
 }
 function placementProjection(position,normal,tattoo,{operation}={}) {
  if(operation!=='bodySymmetry')return projectGroupSurface(position,normal,tattoo);
