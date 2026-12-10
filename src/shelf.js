@@ -37,11 +37,12 @@ export async function openProjectShelf() {
     const row = {id: idOf(), name: nameOf(name), createdAt: now, updatedAt: now, archived: false, ...payload};
     await transaction('readwrite', (s) => s.add(row)); return copy(row);
   };
-  const modify = (id, fn) => transaction('readwrite', (store, done, abort) => {
+  // Only a save changes when a copy was last saved; a rename, archive or put back keeps its time and its place in the list (QA batch 107).
+  const modify = (id, fn, touch = false) => transaction('readwrite', (store, done, abort) => {
     const r = store.get(id);
     r.onsuccess = () => {
       if (!r.result) { abort(); return; }
-      try { const row = fn(r.result); row.updatedAt = Date.now(); store.put(row); done(copy(row)); }
+      try { const row = fn(r.result); if (row === r.result) { done(copy(row)); return; } if (touch) row.updatedAt = Date.now(); store.put(row); done(copy(row)); }
       catch (_) { abort(); }
     };
   });
@@ -51,10 +52,10 @@ export async function openProjectShelf() {
       return rows.filter((r) => !!r.archived === archived).sort((a,b) => b.updatedAt - a.updatedAt).map(({state,images,...meta}) => ({...meta,tattoos: state.tattoos.length, real: state.tattoos.filter((t) => !/\(sample\)$/.test(String((t && t.name) || ''))).length, waiting: waitingOf(state)}));
     },
     get, create,
-    async save(id, snapshot) { const payload = snapshotOf(snapshot); return modify(id, (r) => ({...r, ...payload})); },
-    rename: (id, name) => modify(id, (r) => ({...r, name: nameOf(name)})),
-    archive: (id) => modify(id, (r) => ({...r, archived: true})),
-    restore: (id) => modify(id, (r) => ({...r, archived: false})),
+    async save(id, snapshot) { const payload = snapshotOf(snapshot); return modify(id, (r) => ({...r, ...payload}), true); },
+    rename: (id, name) => modify(id, (r) => (nameOf(name) === r.name ? r : {...r, name: nameOf(name)})),
+    archive: (id) => modify(id, (r) => (r.archived ? r : {...r, archived: true})),
+    restore: (id) => modify(id, (r) => (r.archived ? {...r, archived: false} : r)),
     async duplicate(id) { const row = await get(id); if (!row) throw new Error('That project is no longer available.'); return create(row.name + ' copy', row); },
     close: () => db.close(),
   };
@@ -123,7 +124,7 @@ export async function openShelf({current, currentName = 'Current project'} = {})
         actions.className='is-actions';actions.hidden=openMore!==row.id;
         const fill=()=>{actions.replaceChildren();
           actions.append(button('Duplicate',async()=>{await shelf.duplicate(row.id);await render();say('Saved a separate copy.');}));
-          actions.append(button('Rename',async()=>{actions.replaceChildren();const input=document.createElement('input');input.value=row.name;input.maxLength=80;input.setAttribute('aria-label','Project name');const save=button('Save name',async()=>{await shelf.rename(row.id,input.value);await render();},'primary');input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save.click();}};actions.append(input,save,button('Cancel',async()=>fill()));input.focus();}));
+          actions.append(button('Rename',async()=>{actions.replaceChildren();const input=document.createElement('input');input.value=row.name;input.maxLength=80;input.setAttribute('aria-label','Project name');const save=button('Save name',async()=>{const was=row.name,now=(await shelf.rename(row.id,input.value)).name;await render();say(now===was?`It is already called ${now}.`:`Renamed to ${now}.`);},'primary');input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save.click();}};actions.append(input,save,button('Cancel',async()=>fill()));input.focus();}));
           if(!archived) actions.append(button('Archive',async()=>{await shelf.archive(row.id);openMore=null;await render();},'danger'));
         };fill();
         more.onclick=()=>{const on=actions.hidden;root.querySelectorAll('.is-actions').forEach(a=>{a.hidden=true;});root.querySelectorAll('.is-more').forEach(m=>m.setAttribute('aria-expanded','false'));actions.hidden=!on;more.setAttribute('aria-expanded',String(on));openMore=on?row.id:null;};
