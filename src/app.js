@@ -8322,7 +8322,15 @@ async function bringBackNow(file) {
         // a layer changed since it last came back: its new tattoos take the place of the old
         // (not the base layer: its earlier tattoos are on the skin it was compared with, so stay)
         const old = isBase ? [] : state.tattoos.filter((t) => t.fromLayer && t.fromLayer.split(':')[0] === l.uuid && t.fromLayer !== mark && !got.includes(t));
-        for (const t of old) { state.tattoos = state.tattoos.filter((x) => x !== t); replaced.push(t.id); }
+        if (old.length) {
+          // the new ones take the old ones' place: same folder, same spot in Layers
+          const home = old.find((t) => t.group && (state.groups || []).some((g) => g && g.id === t.group));
+          if (home) for (const t of got) if (!t.group) t.group = home.group;
+          const gone = new Set([...old, ...got]), at = state.tattoos.slice(0, state.tattoos.indexOf(old[0])).filter((x) => !gone.has(x)).length;
+          const rest = state.tattoos.filter((x) => !gone.has(x)); rest.splice(at, 0, ...got); state.tattoos = rest;
+          for (const t of old) replaced.push(t.id);
+          dropEmptyGroups(state, new Set(old.map((t) => t.group).filter(Boolean)));
+        }
         added.push(...got);
       }
     } else {
