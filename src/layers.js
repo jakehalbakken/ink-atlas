@@ -111,7 +111,7 @@ export function openLayers({getState,change,select,getImages=()=>({}),onTransfor
         const up=btn('Move earlier',()=>{mutate(s=>reorderTattoo(s,t.id,-1));note(`${t.name} moved earlier.`);});up.disabled=index===0;up.setAttribute('aria-label',`Move ${t.name} earlier`);
         const down=btn('Move later',()=>{mutate(s=>reorderTattoo(s,t.id,1));note(`${t.name} moved later.`);});down.disabled=index===state.tattoos.length-1;down.setAttribute('aria-label',`Move ${t.name} later`);
         const lock=btn(t.locked?'Unlock':'Lock',()=>mutate(s=>changeSelected(s,[t.id],{locked:!t.locked})));
-        acts.append(up,down,lock);if(group)acts.append(btn('Take out of group',()=>mutate(s=>{const x=s.tattoos.find(v=>v.id===t.id);if(x)delete x.group;})));
+        acts.append(up,down,lock);if(group)acts.append(btn('Take out of group',()=>mutate(s=>{const x=s.tattoos.find(v=>v.id===t.id);if(x&&x.group){const g=x.group;delete x.group;dropEmptyGroups(s,new Set([g]));}})));
         item.append(acts);}
       list.append(item);
     });

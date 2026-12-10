@@ -31,7 +31,7 @@ import { tatText } from './tattoo-count.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
 import { openPlanning } from './planning.js';
-import { openLayers } from './layers.js';
+import { openLayers, dropEmptyGroups } from './layers.js';
 import { thumbImg, thumbStats, thumbsIdle, sameThumb } from './thumbs.js';
 import { createLayersDock, kindShown, WIDE as LD_WIDE } from './layers-dock.js';
 import { duplicateTattoo, copyName, mergePlan, applyMerge, affineFor, grow, inkFromDarkening, doubled, darkBox, moveLine } from './layer-ops.js';
@@ -2510,7 +2510,7 @@ $('#bDup').addEventListener('click', () => { const t = sel(); if (!t) return; sn
   underIt(t, c); selectedId = c.id; commit(); showCopyLine(c); });
 // Remove always works, locked or already on me too: it is one undo step, and nothing on the body should be stuck
 $('#bDelTop').addEventListener('click', () => $('#bDel').click());
-$('#bDel').addEventListener('click', () => { const t = sel(); if (!t) return; snapshot(); state.tattoos = state.tattoos.filter((x) => x.id !== t.id); selectedId = null; commit(); toast(`Removed ${t.name}`, 'Undo', undo); });
+$('#bDel').addEventListener('click', () => { const t = sel(); if (!t) return; snapshot(); state.tattoos = state.tattoos.filter((x) => x.id !== t.id); if (t.group) dropEmptyGroups(state, new Set([t.group])); selectedId = null; commit(); toast(`Removed ${t.name}`, 'Undo', undo); });
 function setWidthInches(value) {
  const t = sel(); if (!t || !Number.isFinite(value) || value <= 0) return;
  // a bent tattoo is sized so the box it fills on the skin is that wide, matching the size under its name
@@ -2711,7 +2711,7 @@ function duplicateLayer(id) {
 }
 function removeLayers(ids) {
   if (commentOnly) return; const gone = new Set(ids), list = state.tattoos.filter((t) => gone.has(t.id)); if (!list.length) return;
-  snapshot(); state.tattoos = state.tattoos.filter((t) => !gone.has(t.id)); if (gone.has(selectedId)) selectedId = null; commit();
+  snapshot(); state.tattoos = state.tattoos.filter((t) => !gone.has(t.id)); dropEmptyGroups(state, new Set(list.map((t) => t.group).filter(Boolean))); if (gone.has(selectedId)) selectedId = null; commit();
   toast(list.length === 1 ? `Removed ${list[0].name || 'the tattoo'}` : `Removed ${list.length} tattoos`, 'Undo', undo);
 }
 // Merge: every picked tattoo is flattened into one picture laid on the skin where the lowest of them is,
@@ -5960,6 +5960,7 @@ async function splitFlashNow(id) {
     made.push(n);
   }
   if (!made.length) { undo(); toast('The designs could not be split.'); return false; }
+  if (t.group) for (const n of made) n.group = t.group; // the designs stay in the sheet's folder (QA batch 104)
   state.tattoos = state.tattoos.filter((q) => q !== t);
   selectedId = made[0].id; commit(); userFocus(made[0]); markTried('flash');
   toast(`Split into ${made.length} tattoos. The first is where the sheet was. Undo puts the sheet back.`);

@@ -4,6 +4,7 @@
 // maths and state changes only; the panel's gestures are in layers-dock.js and the picture work
 // (flattening several tattoos into one picture on the skin) is in app.js.
 import { dockSections } from './layers-dock.js';
+import { dropEmptyGroups } from './layers.js';
 
 // The tattoo ids in the order the panel lists them (groups first, each in the project's order).
 export function displayOrder(state) {
@@ -46,7 +47,7 @@ export function moveLine(state, id, { before = null, group = null } = {}) {
   const t = state.tattoos[i], groups = new Set((state.groups || []).map((g) => g && g.id));
   const target = before ? state.tattoos.find((x) => x.id === before) : null;
   const want = target ? (target.group && groups.has(target.group) ? target.group : null) : (group && groups.has(group) ? group : null);
-  const was = JSON.stringify([displayOrder(state), t.group || null]);
+  const was = JSON.stringify([displayOrder(state), t.group || null]), from = t.group;
   state.tattoos.splice(i, 1);
   if (want) t.group = want; else delete t.group;
   let at;
@@ -57,6 +58,7 @@ export function moveLine(state, id, { before = null, group = null } = {}) {
     at = last >= 0 ? last + 1 : state.tattoos.length;
   }
   state.tattoos.splice(at, 0, t);
+  if (from && from !== t.group) dropEmptyGroups(state, new Set([from])); // the last line dragged out takes its folder with it (QA batch 104)
   return JSON.stringify([displayOrder(state), t.group || null]) !== was; // a change the list shows
 }
 
@@ -78,7 +80,9 @@ export function applyMerge(state, ids, targetId, merged) {
   const gone = new Set(ids.filter((x) => x !== targetId));
   const at = state.tattoos.findIndex((t) => t.id === targetId); if (at < 0) return false;
   state.tattoos[at] = merged;
+  const folders = new Set(state.tattoos.filter((t) => gone.has(t.id) && t.group).map((t) => t.group));
   state.tattoos = state.tattoos.filter((t) => !gone.has(t.id));
+  dropEmptyGroups(state, folders); // a folder left with nothing in it goes too (QA batch 104)
   for (const n of state.notes || []) { if (n && gone.has(n.tattooId)) n.tattooId = targetId; if (n && n.suggest && gone.has(n.suggest.tattooId)) delete n.suggest; }
   for (const r of state.refs || []) if (r && gone.has(r.tattooId)) r.tattooId = targetId;
   return true;
