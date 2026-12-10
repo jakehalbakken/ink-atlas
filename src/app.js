@@ -2077,10 +2077,10 @@ slider('#rBend', (t, v) => { t.bend = v / 100; });
 slider('#rTaper', (t, v) => { t.taper = v / 100; });
 $('#name').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = $('#name').value.trim(); if (!v || v === t.name) { $('#name').value = t.name || ''; return; } snapshot(); t.name = v; commit(); }); // same name or cleared: no step, Redo kept (QA batch 75)
 // a note for the artist, and who did ink that is already on and when: each change is one undo step
-$('#tNote').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = $('#tNote').value.trim().slice(0, 500); if (v === (t.note || '')) return; snapshot(); if (v) t.note = v; else delete t.note; commit(); markTried('note'); });
+$('#tNote').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = $('#tNote').value.trim().slice(0, 500); if (v === (t.note || '')) { $('#tNote').value = v; return; } snapshot(); if (v) t.note = v; else delete t.note; commit(); markTried('note'); });
 for (const [id, k] of [['#madeArtist', 'artist'], ['#madeStudio', 'studio'], ['#madeWhen', 'when']]) $(id).addEventListener('change', () => {
   const t = sel(); if (!t || commentOnly) return; let v = $(id).value.trim().slice(0, 60); if (k === 'when' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) v = '';
-  if (v === ((t.made && t.made[k]) || '')) return;
+  if (v === ((t.made && t.made[k]) || '')) { $(id).value = v; return; } // spaces, a bad month or no change: the box shows what is kept (QA batch 106)
   snapshot(); const m = { ...(t.made || {}) }; if (v) m[k] = v; else delete m[k]; if (Object.keys(m).length) t.made = m; else delete t.made; commit(); markTried('made');
 });
 // Versions: every earlier artwork of the selected tattoo. Tapping one shows it on the body (view
