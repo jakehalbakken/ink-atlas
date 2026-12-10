@@ -5,6 +5,12 @@ const DB = 'ink-atlas-project-shelf', STORE = 'projects';
 const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const nameOf = (v) => String(v || 'Untitled project').trim().slice(0, 80) || 'Untitled project';
+export function shelfCopyName(used, name) {
+  const base = nameOf(name).replace(/ copy( \d+)?$/, ''), fit = (end) => base.slice(0, 80 - end.length).trimEnd() + end;
+  if (!used.has(fit(' copy'))) return fit(' copy');
+  for (let n = 2; n < 999; n++) if (!used.has(fit(` copy ${n}`))) return fit(` copy ${n}`);
+  return fit(' copy');
+}
 const idOf = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 function snapshotOf(value) {
   if (!value || !value.state || !Array.isArray(value.state.tattoos) || !value.images || typeof value.images !== 'object') throw new Error('This project cannot be copied safely.');
@@ -56,7 +62,12 @@ export async function openProjectShelf() {
     rename: (id, name) => modify(id, (r) => (nameOf(name) === r.name ? r : {...r, name: nameOf(name)})),
     archive: (id) => modify(id, (r) => (r.archived ? r : {...r, archived: true})),
     restore: (id) => modify(id, (r) => (r.archived ? {...r, archived: false} : r)),
-    async duplicate(id) { const row = await get(id); if (!row) throw new Error('That project is no longer available.'); return create(row.name + ' copy', row); },
+    // a copy is named like a duplicated layer: "Name copy", then "Name copy 2", kept to 80 letters so it never reads the same as the one it came from (QA batch 108)
+    async duplicate(id) {
+      const row = await get(id); if (!row) throw new Error('That project is no longer available.');
+      const names = await transaction('readonly', (s, done) => { const r = s.getAll(); r.onsuccess = () => done(new Set(r.result.map((x) => x.name))); });
+      return create(shelfCopyName(names, row.name), row);
+    },
     close: () => db.close(),
   };
 }
@@ -123,7 +134,7 @@ export async function openShelf({current, currentName = 'Current project'} = {})
         line.append(icon,text,primary,more);
         actions.className='is-actions';actions.hidden=openMore!==row.id;
         const fill=()=>{actions.replaceChildren();
-          actions.append(button('Duplicate',async()=>{await shelf.duplicate(row.id);await render();say('Saved a separate copy.');}));
+          actions.append(button('Duplicate',async()=>{const c=await shelf.duplicate(row.id);await render();say(`Saved a separate copy called ${c.name}.`);}));
           actions.append(button('Rename',async()=>{actions.replaceChildren();const input=document.createElement('input');input.value=row.name;input.maxLength=80;input.setAttribute('aria-label','Project name');const save=button('Save name',async()=>{const was=row.name,now=(await shelf.rename(row.id,input.value)).name;await render();say(now===was?`It is already called ${now}.`:`Renamed to ${now}.`);},'primary');input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save.click();}};actions.append(input,save,button('Cancel',async()=>fill()));input.focus();}));
           if(!archived) actions.append(button('Archive',async()=>{await shelf.archive(row.id);openMore=null;await render();},'danger'));
         };fill();
