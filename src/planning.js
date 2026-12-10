@@ -16,6 +16,14 @@ export function assertPlanningRoom(state, kind, adding = 1) {
 const clone = value => JSON.parse(JSON.stringify(value));
 const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 const title = value => String(value || 'Untitled').trim().slice(0, 80) || 'Untitled';
+// a new layout, checkpoint or view whose name is already in the list gets the next free number,
+// "Front 2", "Front 3", so the Compare two pickers and the list can tell them apart (QA batch 109)
+export function planningName(used, name) {
+  const base = title(name), fit = (end) => base.slice(0, 80 - end.length).trimEnd() + end;
+  if (!used.has(base)) return base;
+  for (let n = 2; n < 999; n++) if (!used.has(fit(' ' + n))) return fit(' ' + n);
+  return base;
+}
 export function capturePlanningState(state) {
   if (!state || !Array.isArray(state.tattoos)) throw new Error('The current project cannot be captured.');
   const result = clone(state);
@@ -216,12 +224,12 @@ export async function openPlanning({getState, applyState, getView, setView, getP
     $('[data-archive]').onclick=()=>run(async()=>{archived=!archived;openMore=null;$('[data-archive]').setAttribute('aria-pressed',String(archived));await render();});
     $('[data-name]').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('[data-save]').click();}});
     $('[data-save]').onclick=()=>run(async()=>{
-      const base=getState();assertPlanningRoom(base,tab);const record={id:uid(),name:title($('[data-name]').value||new Date().toLocaleString()),at:Date.now(),archived:false};
+      const base=getState();assertPlanningRoom(base,tab);const used=new Set((Array.isArray(base[tab])?base[tab]:[]).map(x=>x.name)),record={id:uid(),name:planningName(used,$('[data-name]').value.trim()||new Date().toLocaleString()),at:Date.now(),archived:false};
       if(tab==='views'){if(typeof getView!=='function')throw new Error('Camera views are unavailable.');record.view=clone(await getView());if(!record.view||typeof record.view!=='object')throw new Error('Camera view could not be captured.');}
       else {record.state=capturePlanningState(base);if(typeof getPreview==='function'){try{const preview=validPlanningPreview(await getPreview());if(preview)record.preview=preview;}catch(_){/* A snapshot failure must not discard the saved plan. */}}}
       await mutate(s=>{assertPlanningRoom(s,tab);s[tab]=[...(Array.isArray(s[tab])?s[tab]:[]),record];});$('[data-name]').value='';say('Saved “'+record.name+'”.'+(tab!=='views'&&!record.preview?' No picture was saved with it.':''));
     });
-    $('[data-size-study]').onclick=()=>run(async()=>{const base=getState();assertPlanningRoom(base,'layouts',3);const id=$('[data-piece]').value,t=base.tattoos.find(x=>x.id===id);const records=[2,3,4].map(inches=>({id:uid(),name:title((t?.name||'Tattoo')+' at '+inches+' in'),at:Date.now(),archived:false,state:makeSizeStudy(base,inches,id)}));await mutate(s=>{assertPlanningRoom(s,'layouts',3);s.layouts=[...(Array.isArray(s.layouts)?s.layouts:[]),...records];});say('Saved three layouts, one at each size. The tattoo on the body is unchanged.');});
+    $('[data-size-study]').onclick=()=>run(async()=>{const base=getState();assertPlanningRoom(base,'layouts',3);const id=$('[data-piece]').value,t=base.tattoos.find(x=>x.id===id);const used=new Set((Array.isArray(base.layouts)?base.layouts:[]).map(x=>x.name)),records=[2,3,4].map(inches=>({id:uid(),name:(n=>(used.add(n),n))(planningName(used,(t?.name||'Tattoo')+' at '+inches+' in')),at:Date.now(),archived:false,state:makeSizeStudy(base,inches,id)}));await mutate(s=>{assertPlanningRoom(s,'layouts',3);s.layouts=[...(Array.isArray(s.layouts)?s.layouts:[]),...records];});say('Saved three layouts, one at each size. The tattoo on the body is unchanged.');});
     $('[data-compare-3d]').onclick=()=>run(async()=>{
       const rows=getState()[tab]||[],a=rows.find(r=>r.id===$('[data-compare-a]').value),b=rows.find(r=>r.id===$('[data-compare-b]').value);
       if(!a?.state||!b?.state||a.id===b.id)throw new Error('Pick two different ones to compare.');
