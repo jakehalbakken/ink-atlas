@@ -435,7 +435,7 @@ export function createLayersDock(o) {
       tile(DUP, 'Duplicate', `Duplicate ${them}`, () => { const x = [...ids]; picked.clear(); o.duplicate?.(x); lastKey = ''; render(); }),
       inGroup === n
         ? tile(UNGROUP, 'Ungroup', `Take ${them} out of ${n === 1 ? 'its group' : 'their groups'}`, () => { const x = new Set(ids); o.change((s) => { for (const t of s.tattoos) if (x.has(t.id)) delete t.group; s.groups = (s.groups || []).filter((g) => s.tattoos.some((t) => t.group === g.id)); }); o.onGroup?.(false); })
-        : tile(FOLDER, 'Group', `Group ${them}`, () => { const x = [...ids]; o.change((s) => assignGroup(s, x, `Group ${(s.groups || []).length + 1}`)); o.onGroup?.(true); }),
+        : tile(FOLDER, 'Group', `Group ${them}`, () => { const x = [...ids]; o.change((s) => { const used = new Set((s.groups || []).map((g) => String(g && g.name).toLowerCase())); let n = (s.groups || []).length + 1; while (used.has(`group ${n}`)) n++; assignGroup(s, x, `Group ${n}`); }); /* a new folder never takes a name already used (QA batch 103) */ o.onGroup?.(true); }),
       tile(LOCK, allLocked ? 'Unlock' : 'Lock', `${allLocked ? 'Unlock' : 'Lock'} ${them}`, () => o.change((s) => changeSelected(s, planned.map((t) => t.id), { locked: !allLocked }))),
       // filled only when the merge can go ahead; the picks stay until it has, so a merge that says no (on my skin with planned,
       // a locked one, too far apart) leaves them picked

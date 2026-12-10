@@ -8,9 +8,17 @@ export function reorderTattoo(state, id, direction) {
 export function assignGroup(state, ids, name, groupId) {
   const label = String(name || '').trim().slice(0,60);if(!label)return null;
   state.groups=Array.isArray(state.groups)?state.groups:[];
-  const id=groupId||`group-${globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)}`;
-  const existing=state.groups.find(g=>g.id===id);if(existing)existing.name=label;else state.groups.push({id,name:label});
-  const selected=new Set(ids);state.tattoos.forEach(t=>{if(selected.has(t.id))t.group=id;});return id;
+  // a name already used joins that folder rather than making a second one with the same name (QA batch 103)
+  const same=!groupId&&state.groups.find(g=>g&&typeof g.name==='string'&&g.name.trim().toLowerCase()===label.toLowerCase());
+  const id=groupId||same?.id||`group-${globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)}`;
+  const existing=state.groups.find(g=>g.id===id);if(existing)existing.name=same?existing.name:label;else state.groups.push({id,name:label});
+  const selected=new Set(ids),was=new Set(state.tattoos.filter(t=>selected.has(t.id)&&t.group&&t.group!==id).map(t=>t.group));
+  state.tattoos.forEach(t=>{if(selected.has(t.id))t.group=id;});dropEmptyGroups(state,was);return id;
+}
+// a folder its last tattoos just left goes too, so no empty folder is left in Layers (QA batch 103)
+export function dropEmptyGroups(state, ids) {
+  if(!Array.isArray(state.groups)||!ids||!ids.size)return;
+  state.groups=state.groups.filter(g=>!g||!ids.has(g.id)||state.tattoos.some(t=>t.group===g.id));
 }
 export function changeSelected(state, ids, values) {
   const selected=new Set(ids);for(const t of state.tattoos)if(selected.has(t.id)) {
@@ -138,7 +146,7 @@ export function openLayers({getState,change,select,getImages=()=>({}),onTransfor
   host.addEventListener('click',e=>{if(e.target===host)return close();const action=e.target.closest('[data-act]')?.dataset.act;if(!action)return;if(action==='close')return close();const ids=[...selected];
     if(action==='all')getState().tattoos.forEach(t=>selected.add(t.id));if(action==='none')selected.clear();
     if(action==='group'){const name=$('#il-group-name').value.trim();if(!name)return note('Type a name for the group first.');mutate(s=>assignGroup(s,ids,name));$('#il-group-name').value='';note(`Grouped as ${name}.`);}
-    if(action==='ungroup'){mutate(s=>s.tattoos.forEach(t=>{if(selected.has(t.id))delete t.group;}));note('Taken out of their group.');}
+    if(action==='ungroup'){mutate(s=>{const was=new Set();s.tattoos.forEach(t=>{if(selected.has(t.id)&&t.group){was.add(t.group);delete t.group;}});dropEmptyGroups(s,was);});note('Taken out of their group.');}
     if(action==='show'||action==='hide'){endSolo();mutate(s=>changeSelected(s,ids,{hidden:action==='hide'}));}
     if(action==='lock'||action==='unlock')mutate(s=>changeSelected(s,ids,{locked:action==='lock'}));
     if(action==='opacity'){const n=Number($('#il-opacity').value);if(!Number.isFinite(n)||n<10||n>100)return note('Ink strength goes from 10 to 100.');mutate(s=>changeSelected(s,ids,{opacity:n/100}));note(`Ink strength set to ${Math.round(n)}%. Locked ones stay as they are.`);}
