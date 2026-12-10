@@ -4107,6 +4107,7 @@ const SHOW = {
   numberPad: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Tap a number: a number pad opens instead of the keyboard, so the screen stays put.']; },
   bodyInches: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Your upper arm measured round the biceps. Slide and the number follows. Tap it to type your own.']; },
   bodyTypeIn: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Tap the number and type what your tape says, in inches or cm. The slider moves until the body measures the same.']; },
+  collarbones: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Torso'); if (G) G.d.open = true; return ['#fitGroups ink-slider[aria-label=Collarbones]', 'Slide Collarbones up for bones that show, with the hollow above them.']; },
   bodyGirth: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=foreArmSize]', 'Forearm and wrist size are new under Arms, ankle size under Legs.']; },
   heightExact: () => { toggle('#bodyPop', true); return ['#hText', 'Tap your height to type it exactly, like 5 ft 10.5 in or 179 cm. Your tattoos keep their real size.']; },
   bodySections: () => { toggle('#bodyPop', true); return ['#bodyPop .sec', 'Body in short sections: shape, your photos, skin, hair, eyes and each part.']; },
@@ -6347,6 +6348,7 @@ function editHeight() {
         state.fit = state.fit || {}; if (v) state.fit[it.key] = v; else delete state.fit[it.key];
         if (state.measured && state.measured[it.key] != null) { delete state.measured[it.key]; if (!Object.keys(state.measured).length) delete state.measured; }
         if (m) { liveMeasure(it.key); markTried(['foreArmSize', 'wristSize', 'ankleSize'].includes(it.key) ? 'bodyGirth' : 'bodyInches'); }
+        if (it.key === 'collarbones') markTried('collarbones');
       });
       grp.append(row); fitEls[it.key] = { s, row, when: it.when };
     }

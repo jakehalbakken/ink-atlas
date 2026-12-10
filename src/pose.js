@@ -2,7 +2,8 @@
 // Quaternions [x,y,z,w] use canonical world axes relative to the parent's pose,
 // NOT MakeHuman bone-roll axes. Always skin a fresh rest mesh, never posed output.
 import { RIG } from './rig.js';
-import { BODY_BASE, TARGETS } from './body.js';
+import { BODY_BASE, BODY_IDX, TARGETS, COUNTS } from './body.js';
+import { applyCollarbones, collarboneSkin, COLLAR_BONES } from './collarbone.js';
 import { b64typed } from './b64.js';
 function decode(s,Type){return b64typed(s,Type);}
 const BASE=decode(BODY_BASE,Float32Array), JB=decode(RIG.jointBase,Float64Array);
@@ -44,7 +45,7 @@ export function createRestRig(state={}){
  let lo=Infinity,hi=-Infinity;for(let i=1;i<positions.length;i+=3){lo=Math.min(lo,positions[i]);hi=Math.max(hi,positions[i]);}
  const scale=1.75/(hi-lo);if(!Number.isFinite(scale)||scale<=0)throw new Error('Invalid rest bounds');
  for(const arr of [positions,joints])for(let i=0;i<arr.length;i+=3){arr[i]*=scale;arr[i+1]=(arr[i+1]-lo)*scale;arr[i+2]*=scale;}
- applyLocalGirth(positions,joints,state.fit);
+ applyBodyDetail(positions,joints,state.fit);
  finite(positions,'Rest positions');finite(joints,'Rest joints');
  return {positions,joints,normalization:{lo,scale},vertexCount:RIG.vertexCount};
 }
@@ -298,4 +299,39 @@ export function applyLocalGirth(positions,joints,fit){
   }
  }
  return positions;
+}
+
+// ---- shape the sliders make on the skin itself (no MakeHuman target): girths and collarbones ----
+let bodyIndex=null,collarMask=null;
+export function applyBodyDetail(positions,joints,fit){
+ if(!fit)return positions;
+ applyLocalGirth(positions,joints,fit);
+ const c=clamp(+fit.collarbones||0,-1,1);
+ if(c){
+  if(!bodyIndex)bodyIndex=b64typed(BODY_IDX,Uint16Array);
+  if(!collarMask)collarMask=boneWeightSum(COLLAR_BONES.filter(n=>n in boneIndex));
+  const jointsOf=side=>({ch:joint({joints},'clavicle.'+side,'head'),ct:joint({joints},'clavicle.'+side,'tail'),ua:joint({joints},'upperarm01.'+side,'head')});
+  applyCollarbones(positions,c,{index:bodyIndex,nv:COUNTS.body,mask:collarMask,jointsOf});
+ }
+ return positions;
+}
+/** True when the fit has a slider that shapes the skin itself (applyBodyDetail has work to do). */
+export function hasBodyDetail(fit){return !!fit&&(Object.keys(LOCAL_GIRTH).some(g=>fit[g])||!!fit.collarbones);}
+// The left collarbone's line on the standing skin of a shape (12 points, inner end first), for the
+// skin shader. Kept for the last shape asked, since a slider drag asks many times a second.
+let clavFor=null,clavAt=null;
+// Found on the bones at full, so dragging the Collarbones slider itself reuses it.
+export function collarboneLineFor(state={}){
+ state={...state,fit:{...(state.fit||{}),collarbones:1}};
+ const key=JSON.stringify([state.figure,state.muscle,state.weight,state.fit]);
+ if(key===clavFor)return clavAt;
+ let out=null;
+ try{
+  const {positions,joints}=createRestRig(state);
+  if(!bodyIndex)bodyIndex=b64typed(BODY_IDX,Uint16Array);
+  const jointsOf=side=>({ch:joint({joints},'clavicle.'+side,'head'),ct:joint({joints},'clavicle.'+side,'tail'),ua:joint({joints},'upperarm01.'+side,'head')});
+  out=collarboneSkin(positions,bodyIndex,COUNTS.body,jointsOf,12);
+  if(out&&out.some(p=>p.some(x=>!Number.isFinite(x))))out=null;
+ }catch{out=null;}
+ clavFor=key;clavAt=out;return out;
 }

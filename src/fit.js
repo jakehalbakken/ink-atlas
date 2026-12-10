@@ -5,6 +5,7 @@
 export const FIT_GROUPS = [
   { title: 'Torso', items: [
     { key: 'shoulders', label: 'Shoulder width' },
+    { key: 'collarbones', label: 'Collarbones' },
     { key: 'chest', label: 'Chest size' },
     { key: 'waist', label: 'Waist' },
     { key: 'hips', label: 'Hips' },

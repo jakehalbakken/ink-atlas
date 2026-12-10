@@ -8,7 +8,7 @@ import { beardField } from './beard.js';
 import { COUNTS, MARKS, EYES, LIPS_MASK } from './mesh.js';
 import { FACE_MAP } from './face-map.js';
 import { landmarks3D, faceAttribute } from './face-fit.js';
-import { createRestRig, POSE_BONES } from './pose.js';
+import { createRestRig, POSE_BONES, collarboneLineFor } from './pose.js';
 import { bodyHairField } from './body-hair.js';
 
 const MUSCLE_GLSL = `
@@ -145,8 +145,36 @@ vec2 elbowH(vec3 p) {
   #undef ARC
   return vec2(h * 2.6 * uElbowDef, cr * uElbowDef);
 }
+// The collarbones (Body > Fine-tune > Torso > Collarbones, 2026-12-10): the mesh is about 1.7 cm a
+// vertex there, so it carries the hollow and a soft ridge; this adds the crisp edge of the bone and
+// the groove just above it. uClav is the left bone's line on the standing skin, inner end first;
+// the right one is its mirror. uClavDef is 0 unless the slider is up, so nobody else's look changes.
+uniform vec3 uClav[12];
+uniform float uClavDef;
+vec2 clavH(vec3 p) {
+  vec3 q = vec3(abs(p.x), p.y, p.z);
+  float bd = 1e3, bs = 0.0, acc = 0.0; vec3 bw = vec3(0.0), bt = vec3(1.0, 0.0, 0.0);
+  for (int i = 1; i < 12; i++) {
+    vec3 a = uClav[i - 1], ab = uClav[i] - a; float l2 = max(dot(ab, ab), 1e-8), l = sqrt(l2);
+    float t = clamp(dot(q - a, ab) / l2, 0.0, 1.0); vec3 w = q - (a + ab * t); float d = length(w);
+    if (d < bd) { bd = d; bs = acc + t * l; bw = w; bt = ab / l; }
+    acc += l;
+  }
+  if (bd > 0.04) return vec2(0.0);
+  float s = bs / max(acc, 1e-4);
+  vec3 up = vec3(0.0, 1.0, -0.4); up = normalize(up - bt * dot(up, bt));
+  // across the bone, leaving out any part along it (past either end)
+  float u = dot(bw - bt * dot(bw, bt), up);
+  // past either end the bone rounds off
+  vec3 t0 = normalize(uClav[1] - uClav[0]), t1 = normalize(uClav[11] - uClav[10]);
+  float past = max(0.0, -dot(q - uClav[0], t0)) + max(0.0, dot(q - uClav[11], t1));
+  float env = 0.65 + 0.35 * sin(3.14159 * s), fade = mg(past, 0.012);
+  float h = env * (0.5 * mg(length(vec2(u, past * 0.7)), 0.0075) - fade * (0.3 * mg(u - 0.017, 0.008) + 0.1 * mg(u + 0.013, 0.007)));
+  float cr = env * fade * (0.3 * mg(u - 0.017, 0.008) + 0.08 * mg(u + 0.013, 0.007));
+  return vec2(h * 1.2 * uClavDef, cr * uClavDef);
+}
 vec2 muscleH(vec3 p) {
-  vec2 lh = (uLimbDef > 0.001 ? limbH(p) : vec2(0.0)) + (uElbowDef > 0.001 ? elbowH(p) : vec2(0.0));
+  vec2 lh = (uLimbDef > 0.001 ? limbH(p) : vec2(0.0)) + (uElbowDef > 0.001 ? elbowH(p) : vec2(0.0)) + (uClavDef > 0.001 ? clavH(p) : vec2(0.0));
   if (uDef.x + uDef.y < 0.001) return vec2(lh.x * 0.0055, clamp(lh.y, 0.0, 1.0));
   float nipY = 0.5 * (uNipL.y + uNipR.y), hw = max(0.5 * abs(uNipL.x - uNipR.x), 0.05);
   float L = max(nipY - uNavel.y, 0.08), W = hw * 0.8, ax = abs(p.x);
@@ -231,7 +259,9 @@ export function definition(shape = {}) {
   const limbs = c(c(0.55 + 1.2 * (mus - 0.5), 0.12, 1.15) * lean * (1 - 0.45 * fem), 0, 1.2);
   // the elbow's bones show on everyone: plainer under more fat, clearer when lean
   const elbow = c(0.5 + 0.5 * lean * c(0.6 + 0.8 * (mus - 0.5), 0.3, 1), 0.45, 1);
-  return { front, back, chest: c(1 - 0.85 * fem, 0, 1), limbs, elbow };
+  // the collarbones' crisp edge: only with the Collarbones slider up, clearer when lean
+  const clav = c(+fit.collarbones || 0, 0, 1) * c(0.5 + 0.5 * lean, 0, 1);
+  return { front, back, chest: c(1 - 0.85 * fem, 0, 1), limbs, elbow, clav };
 }
 
 // "My face": one texture and one switch shared by every skin material, so the main body, the posed
@@ -323,7 +353,7 @@ export function createSkin(geo, color) {
   if (!geo.attributes.beard) geo.setAttribute('beard', new THREE.BufferAttribute(new Float32Array(n).fill(-0.02), 1));
   if (!geo.attributes.bhair) geo.setAttribute('bhair', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
   const V = () => ({ value: new THREE.Vector3() });
-  const uniforms = { uEyeL: V(), uEyeR: V(), uNipL: V(), uNipR: V(), uNavel: V(), uAreolaR: { value: 0.016 }, ...FACE_U, ...HAIR_U, ...BEARD_U, ...BODYHAIR_U, uBrow: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uBrowOn: { value: 0 }, uDef: { value: new THREE.Vector3(0.38, 0.38, 1) }, uLimb: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, uLimbDef: { value: 0 }, uElbowDef: { value: 0 } };
+  const uniforms = { uEyeL: V(), uEyeR: V(), uNipL: V(), uNipR: V(), uNavel: V(), uAreolaR: { value: 0.016 }, ...FACE_U, ...HAIR_U, ...BEARD_U, ...BODYHAIR_U, uBrow: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uBrowOn: { value: 0 }, uDef: { value: new THREE.Vector3(0.38, 0.38, 1) }, uLimb: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, uLimbDef: { value: 0 }, uElbowDef: { value: 0 }, uClav: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, uClavDef: { value: 0 } };
   const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.54, metalness: 0, specularIntensity: 0.45, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd9c8') });
   // A posed body keeps its standing positions in 'rest', so painted detail stays on the same
   // skin when the body bends; a standing body paints straight from its positions.
@@ -510,5 +540,7 @@ export function updateSkin(geo, uniforms, areola, shape) {
     const d = definition(shape); uniforms.uDef.value.set(d.front, d.back, d.chest);
     const j = limbJoints(shape);
     if (j) { j.forEach((v, i) => uniforms.uLimb.value[i].set(v[0], v[1], v[2])); uniforms.uLimbDef.value = d.limbs; uniforms.uElbowDef.value = d.elbow; } else { uniforms.uLimbDef.value = 0; uniforms.uElbowDef.value = 0; }
+    const cl = d.clav > 0.001 ? collarboneLineFor(shape) : null;
+    if (cl) { cl.forEach((v, i) => uniforms.uClav.value[i].set(v[0], v[1], v[2])); uniforms.uClavDef.value = d.clav; } else uniforms.uClavDef.value = 0;
   }
 }
