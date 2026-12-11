@@ -5,6 +5,7 @@
 // comes back is read layer by layer: a tattoo's own layer gives it new artwork on the same skin,
 // and ink on any other layer becomes new planned tattoos where it was drawn.
 // Pure maths and bookkeeping here; the drawing and the body are in app.js.
+import { cutText } from './text-fit.js';
 
 export const MARGIN_IN = 1;             // paper round the skin, in inches: room for the rulers and labels
 export const MAX_PIXELS = 8e6;          // a canvas Procreate opens with plenty of layers to spare
@@ -51,7 +52,7 @@ export function newCode(rand = Math.random) { const A = 'ABCDEFGHJKLMNPQRSTUVWXY
 export function layerNames(names) {
   const used = new Set([GUIDES_NAME, GRID_NAME, RULER_NAME, NEW_NAME].map((n) => n.toLowerCase())), out = [];
   for (const n0 of names) {
-    const base = String(n0 || 'Tattoo').replace(/Ink Atlas sleeve/gi, 'sleeve').trim().slice(0, 60) || 'Tattoo';
+    const base = cutText(String(n0 || 'Tattoo').replace(/Ink Atlas sleeve/gi, 'sleeve').trim(), 60) || 'Tattoo';
     let n = base, k = 2; while (used.has(n.toLowerCase()) || codeIn(n)) n = `${base} ${k++}`;
     used.add(n.toLowerCase()); out.push(n);
   }

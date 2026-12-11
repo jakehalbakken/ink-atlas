@@ -7,6 +7,7 @@
 // A layer may instead carry { box, rgba } from cropLayer, rgba being just the box.
 // Each layer is cropped to what it actually covers, so mostly-empty tattoo layers
 // stay small.
+import { cutText } from './text-fit.js';
 
 // The most bytes PackBits can take for a row of n bytes: a header for every literal of 128
 // and one for the last; a literal cut short by a run is paid for by that run.
@@ -110,11 +111,11 @@ export function writePsd({ width, height, layers, merged, ppi }) {
     rec.u8(L.opacity ?? 255); rec.u8(0); rec.u8(L.hidden ? 2 : 0); rec.u8(0);
     // extra data: no mask, no blending ranges, Pascal name padded to 4, then the full (Unicode) name
     const nm = asciiName(L.name), padded = Math.ceil((nm.length + 1) / 4) * 4;
-    const uni = [...String(L.name || 'Layer').slice(0, 255)], luniLen = 4 + uni.length * 2, luniPad = luniLen % 2;
+    const uni = cutText(String(L.name || 'Layer'), 255), luniLen = 4 + uni.length * 2, luniPad = luniLen % 2;
     rec.u32(4 + 4 + padded + 12 + luniLen + luniPad + (L.locked ? 16 : 0));
     rec.u32(0); rec.u32(0);
     rec.u8(nm.length); rec.ascii(nm); for (let k = nm.length + 1; k < padded; k++) rec.u8(0);
-    rec.ascii('8BIM'); rec.ascii('luni'); rec.u32(luniLen + luniPad); rec.u32(uni.length); for (const c of uni) rec.u16(c.charCodeAt(0)); if (luniPad) rec.u8(0);
+    rec.ascii('8BIM'); rec.ascii('luni'); rec.u32(luniLen + luniPad); rec.u32(uni.length); for (let k = 0; k < uni.length; k++) rec.u16(uni.charCodeAt(k)); if (luniPad) rec.u8(0);
     if (L.locked) { rec.ascii('8BIM'); rec.ascii('lspf'); rec.u32(4); rec.u32(0x80000000); }
     for (const c of chans) c.write();
   }
