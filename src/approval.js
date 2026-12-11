@@ -161,7 +161,7 @@ export function cleanAsks(list) {
   for (const a of list.slice(-10)) {
     if (!a || typeof a !== 'object' || typeof a.ref !== 'string' || !/^[A-Z2-9]{5}$/.test(a.ref) || !Array.isArray(a.ids)) continue;
     const ask = { ref: a.ref, ids: a.ids.filter((x) => typeof x === 'string').slice(0, 50), at: typeof a.at === 'number' && Number.isFinite(a.at) ? a.at : 0 };
-    if (a.reply && typeof a.reply === 'object') ask.reply = { by: typeof a.reply.by === 'string' ? a.reply.by.slice(0, 60) : '', note: typeof a.reply.note === 'string' ? a.reply.note.slice(0, 500) : '', at: typeof a.reply.at === 'string' ? a.reply.at.slice(0, 10) : '' };
+    if (a.reply && typeof a.reply === 'object') ask.reply = { by: typeof a.reply.by === 'string' ? cutText(a.reply.by, 60) : '', note: typeof a.reply.note === 'string' ? cutText(a.reply.note, 500) : '', at: typeof a.reply.at === 'string' ? a.reply.at.slice(0, 10) : '' };
     out.push(ask);
   }
   return out.length ? out : null;

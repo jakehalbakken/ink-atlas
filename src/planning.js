@@ -1,4 +1,5 @@
 import { sessionKeys } from './cleanup-store.js';
+import { cutText } from './text-fit.js';
 // Planning metadata lives inside the parent project. This module never persists,
 // publishes, or replaces active state itself: the caller's applyState owns undo,
 // validation and saving. Image keys referenced by snapshots must remain in backups.
@@ -15,11 +16,11 @@ export function assertPlanningRoom(state, kind, adding = 1) {
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
-const title = value => String(value || 'Untitled').trim().slice(0, 80) || 'Untitled';
+const title = value => cutText(String(value || 'Untitled').trim(), 80).trim() || 'Untitled';
 // a new layout, checkpoint or view whose name is already in the list gets the next free number,
 // "Front 2", "Front 3", so the Compare two pickers and the list can tell them apart (QA batch 109)
 export function planningName(used, name) {
-  const base = title(name), fit = (end) => base.slice(0, 80 - end.length).trimEnd() + end;
+  const base = title(name), fit = (end) => cutText(base, 80 - end.length).trimEnd() + end;
   if (!used.has(base)) return base;
   for (let n = 2; n < 999; n++) if (!used.has(fit(' ' + n))) return fit(' ' + n);
   return base;

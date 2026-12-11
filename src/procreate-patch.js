@@ -1,4 +1,5 @@
 import {shareOrDownload,dataUrlBlob} from './share.js';
+import {cutText} from './text-fit.js';
 export const PATCH_SIZE=768;
 /** Clip nonindexed decal UV triangles to the full-square PNG. UV V maps to PNG Y. */
 export function patchMaskTriangles(positions,uvs){
@@ -15,7 +16,7 @@ function checkMask(triangles){if(!Array.isArray(triangles)||!triangles.length||t
 function canvas(){const c=document.createElement('canvas');c.width=c.height=PATCH_SIZE;return c;}
 function path(ctx,triangles){ctx.beginPath();for(const t of triangles){ctx.moveTo(t[0]*PATCH_SIZE,t[1]*PATCH_SIZE);ctx.lineTo(t[2]*PATCH_SIZE,t[3]*PATCH_SIZE);ctx.lineTo(t[4]*PATCH_SIZE,t[5]*PATCH_SIZE);ctx.closePath();}}
 export function createPatchGuide({positions,uvs,label='Tattoo patch',widthCm}){
- const maskTriangles=patchMaskTriangles(positions,uvs),c=canvas(),g=c.getContext('2d');g.fillStyle='#ada69e';g.fillRect(0,0,PATCH_SIZE,PATCH_SIZE);path(g,maskTriangles);g.fillStyle='#eee9df';g.fill();g.strokeStyle='#79746e';g.setLineDash([8,6]);g.lineWidth=2;g.strokeRect(1,1,766,766);g.beginPath();g.moveTo(384,28);g.lineTo(384,740);g.moveTo(28,384);g.lineTo(740,384);g.stroke();g.setLineDash([]);g.fillStyle='#343333';g.font='bold 20px system-ui';g.fillText(String(label).slice(0,60),24,36,700);g.font='16px system-ui';g.fillText('TOP ↑ · 768 × 768 · Keep this entire square',24,63);g.fillText(Number.isFinite(widthCm)&&widthCm>0?`Approximate artwork width: ${widthCm.toFixed(1)} cm`:'Approximate patch guide, not a calibrated stencil',24,708);g.fillText('Draw on a separate layer. Hide guide + background before export.',24,740,720);
+ const maskTriangles=patchMaskTriangles(positions,uvs),c=canvas(),g=c.getContext('2d');g.fillStyle='#ada69e';g.fillRect(0,0,PATCH_SIZE,PATCH_SIZE);path(g,maskTriangles);g.fillStyle='#eee9df';g.fill();g.strokeStyle='#79746e';g.setLineDash([8,6]);g.lineWidth=2;g.strokeRect(1,1,766,766);g.beginPath();g.moveTo(384,28);g.lineTo(384,740);g.moveTo(28,384);g.lineTo(740,384);g.stroke();g.setLineDash([]);g.fillStyle='#343333';g.font='bold 20px system-ui';g.fillText(cutText(String(label),60),24,36,700);g.font='16px system-ui';g.fillText('TOP ↑ · 768 × 768 · Keep this entire square',24,63);g.fillText(Number.isFinite(widthCm)&&widthCm>0?`Approximate artwork width: ${widthCm.toFixed(1)} cm`:'Approximate patch guide, not a calibrated stencil',24,708);g.fillText('Draw on a separate layer. Hide guide + background before export.',24,740,720);
  return {dataUrl:c.toDataURL('image/png'),maskTriangles};
 }
 export async function validatePatchReturn(dataUrl,{width=PATCH_SIZE,height=PATCH_SIZE,maskTriangles}={}){

@@ -29,7 +29,7 @@ export function kindOf(file, project = '') {
 }
 
 export function projectLabel(project) {
-  const p = clean(project).replace(/^ink atlas\b[\s:-]*/i, '').slice(0, 40).trim();
+  const p = cutText(clean(project).replace(/^ink atlas\b[\s:-]*/i, ''), 40).trim();
   return p || 'My tattoos';
 }
 

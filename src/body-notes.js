@@ -1,9 +1,10 @@
 // Project and piece-linked notes. This is intentionally not a 3D pinning tool.
+import { cutText } from './text-fit.js';
 const noteText=n=>typeof n==='string'?n:typeof n?.text==='string'?n.text:typeof n?.note==='string'?n.note:'';
 const noteId=(n,index)=>typeof n?.id==='string'?n.id:`legacy-note-${index}`;
 const uid=()=>`note-${globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)}`;
 export function saveBodyNote(state,{id,text,tattooId}) {
-  const value=String(text??'').trim().slice(0,5000);if(!value)return null;
+  const value=cutText(String(text??'').trim(),5000);if(!value)return null;
   const notes=Array.isArray(state.notes)?state.notes:[];
   const index=notes.findIndex((n,i)=>noteId(n,i)===id);
   const old=index>=0&&notes[index]&&typeof notes[index]==='object'?notes[index]:{};
