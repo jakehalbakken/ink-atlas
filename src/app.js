@@ -5768,7 +5768,7 @@ function planSitsRender(t) {
 }
 $('#planCal').addEventListener('click', () => {
   const pieces = planPieces(); if (pieces.length < 2) return;
-  const file = planCalendarFile(pieces.map((x) => ({ name: x.name, plan: x.plan, wear: [sitWearOf(x.t), sleepLine(x.t.pos, x.t.normal)].filter(Boolean).join(' ') })), new Date());
+  const file = planCalendarFile(pieces.map((x) => ({ name: x.name, plan: x.plan, id: x.t.id, wear: [sitWearOf(x.t), sleepLine(x.t.pos, x.t.normal)].filter(Boolean).join(' ') })), new Date());
   saveFile('tattoo-plan-sittings.ics', new Blob([file], { type: 'text/calendar' })); markTried('planCal');
 });
 // what it shows in: the share of the tattoo's skin each everyday outfit covers, cut the same
@@ -5912,7 +5912,7 @@ for (const id of ['#sitLater', '#sitEarlier']) $(id).addEventListener('click', (
 $('#sitCal').addEventListener('click', () => {
   const t = sel(), plan = sitPlan(t); if (!plan || !plan.healed) return;
   const name = (t.name || 'Tattoo').trim() || 'Tattoo';
-  saveFile((name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tattoo') + '-sittings.ics', new Blob([sittingsCalendar(name, plan, new Date(), [sitWearOf(t), sleepLine(t.pos, t.normal)].filter(Boolean).join(' '))], { type: 'text/calendar' }));
+  saveFile((name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tattoo') + '-sittings.ics', new Blob([sittingsCalendar(name, plan, new Date(), [sitWearOf(t), sleepLine(t.pos, t.normal)].filter(Boolean).join(' '), t.id)], { type: 'text/calendar' }));
   markTried('sittings');
 });
 const readRate = () => { try { const n = +localStorage.getItem('ia-rate'); return n > 0 && n < 5000 ? n : 0; } catch { return 0; } };

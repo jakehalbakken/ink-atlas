@@ -55,12 +55,22 @@ export function sittingHours({ lo, hi }) {
 }
 
 // An .ics calendar file with one all-day event per sitting, to add to the phone's calendar.
-export function sittingsCalendar(name, plan, stamp = new Date(), wear = '') {
+// Each event's UID names the piece by its id when given (else by a hash of its whole name), so two
+// pieces whose names start alike, or share no plain letters, never give one event the same UID as
+// another, which a calendar takes as the same event and keeps only one of.
+export function sittingKey(name, id = '') {
+  const own = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (own) return own;
+  let h = 0x811c9dc5; for (const c of String(name)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return 'n' + h.toString(36);
+}
+
+export function sittingsCalendar(name, plan, stamp = new Date(), wear = '', id = '') {
   const esc = (x) => String(x).replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
   const ymd = (s) => s.replace(/-/g, ''), next = (s) => iso(parse(s) + DAY).replace(/-/g, '');
-  const now = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const now = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), key = sittingKey(name, id);
   const ev = plan.sittings.filter((x) => x.date).map((x) => [
-    'BEGIN:VEVENT', `UID:${ymd(x.date)}-${x.n}-${esc(name).replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}@ink-atlas`, `DTSTAMP:${now}`,
+    'BEGIN:VEVENT', `UID:${ymd(x.date)}-${x.n}-${key}@ink-atlas`, `DTSTAMP:${now}`,
     `DTSTART;VALUE=DATE:${ymd(x.date)}`, `DTEND;VALUE=DATE:${next(x.date)}`,
     `SUMMARY:${esc(`${name}: sitting ${x.n} of ${plan.sittings.length} (${x.what})`)}`,
     `DESCRIPTION:${esc(`${sittingHours(x)}. Keep it out of pools, the sea, baths and strong sun until ${dayWords(clearOn(x.date))}.${wear ? ' ' + wear : ''} Planned in Ink Atlas.`)}`, 'END:VEVENT'].join('\r\n'));
@@ -119,6 +129,6 @@ export function planCalendarText(cal, today = '', max = 4) {
 
 // One calendar file for every piece's sittings: each piece's events from sittingsCalendar.
 export function planCalendarFile(pieces, stamp = new Date()) {
-  const ev = pieces.map(({ name, plan, wear = '' }) => { const c = sittingsCalendar(name, plan, stamp, wear); const a = c.indexOf('BEGIN:VEVENT'), b = c.lastIndexOf('END:VEVENT'); return a < 0 ? '' : c.slice(a, b + 'END:VEVENT'.length); }).filter(Boolean);
+  const ev = pieces.map(({ name, plan, wear = '', id = '' }) => { const c = sittingsCalendar(name, plan, stamp, wear, id); const a = c.indexOf('BEGIN:VEVENT'), b = c.lastIndexOf('END:VEVENT'); return a < 0 ? '' : c.slice(a, b + 'END:VEVENT'.length); }).filter(Boolean);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ink Atlas//Sittings//EN', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }

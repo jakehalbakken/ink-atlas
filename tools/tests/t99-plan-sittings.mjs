@@ -30,6 +30,9 @@ export default async function (p) {
   assert.ok(ics.startsWith('BEGIN:VCALENDAR'), 'a calendar: ' + ics.slice(0, 40));
   assert.ok((ics.match(/BEGIN:VEVENT/g) || []).length >= 2, 'every sitting');
   assert.ok(/SUMMARY:Rose/.test(ics) && /SUMMARY:Moth/.test(ics));
+  // each sitting's UID names its own tattoo, so a calendar keeps every one (batch 113)
+  { const u = (ics.replace(/\r\n /g, '').match(/^UID:.*$/gm) || []); assert.equal(new Set(u).size, u.length, 'no UID twice: ' + u.join(' '));
+    assert.ok(u.some((x) => /-ra@ink-atlas$/.test(x)) && u.some((x) => /-mb@ink-atlas$/.test(x)), 'UIDs carry the tattoo ids: ' + u.join(' ')); }
   const tried = await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '[]'));
   assert.ok(tried.includes('planCal'), 'ticks it');
   // move Moth well after every Rose sitting: no clash; undate it: the list goes
