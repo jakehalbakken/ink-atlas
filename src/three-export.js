@@ -1,5 +1,6 @@
 // Local GLB handoff only. Separate tattoo meshes, NOT UV-baked skin or a rig.
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {cutText} from './text-fit.js';
 export function whiteToAlphaPixels(data){
  const out=new Uint8ClampedArray(data);if(out.length%4)throw new Error('Invalid RGBA image');
  for(let i=0;i<out.length;i+=4){const min=Math.min(out[i],out[i+1],out[i+2]),ink=255-min,alpha=out[i+3];for(let c=0;c<3;c++)out[i+c]=ink?Math.round((out[i+c]-min)*255/ink):0;out[i+3]=Math.round(ink*alpha/255);}return out;
@@ -39,7 +40,7 @@ export async function exportSceneGlb({THREE,bodyGeometry,bodyMaterial,decals=[],
   const mesh=new THREE.Mesh(geometry(entry.geometry),mat);mesh.name=`Tattoo ${++decalCount}`;group.add(mesh);
  }
  const modelVersion=typeof state.modelVersion==='string'||Number.isFinite(state.modelVersion)?state.modelVersion:'ink-atlas-neutral-v1';
- const name=typeof state.projectName==='string'?state.projectName.slice(0,160):'Ink Atlas model';
+ const name=typeof state.projectName==='string'?cutText(state.projectName,160):'Ink Atlas model';
  const manifest={format:'glb',units:'meters',projectName:name,modelVersion,heightCm:height,bodyMeshes:1,tattooMeshes:decalCount,textureCount,convertedMultiplyTextures:convertedCount,approximate:true,uvBaked:false,includesReferencePhotos:false,includesNotes:false,limitations};
  // Only this explicit whitelist enters extras. Input object names/userData,
  // references, notes, source image URLs and other project fields are not copied.

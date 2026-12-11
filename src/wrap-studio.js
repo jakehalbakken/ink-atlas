@@ -13,6 +13,7 @@ import * as R from './measured-region.js';
 import * as K from './wrap-register.js';
 import * as PP from './print-profiles.js';
 import * as P from './procreate-package.js';
+import { cutText } from './text-fit.js';
 import { peekFileName as peekName } from './share.js';
 
 let C = null; // what the app gives the studio (see initWrapStudio)
@@ -445,7 +446,7 @@ async function addPhotos(files) {
   const added = [];
   for (const f of files) {
     const pic = await C.readPicture(f, 4096); if (!pic) { C.toast('That picture could not be opened.'); continue; }
-    added.push({ id: uid(), img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, name: (f.name || 'Photo').replace(/\.[a-z0-9]+$/i, '').slice(0, 60) });
+    added.push({ id: uid(), img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, name: cutText((f.name || 'Photo').replace(/\.[a-z0-9]+$/i, ''), 60) });
   }
   if (!added.length) return;
   change(() => { const e = ex(reg()); e.photos = [...(e.photos || []), ...added].slice(0, 6); e.active = e.active && e.photos.some((p) => p.id === e.active) ? e.active : added[0].id; if (!e.landmarks) e.landmarks = K.LANDMARKS.slice(0, 4).map((l) => ({ id: uid(), key: l.key, name: l.name })); });
@@ -591,7 +592,7 @@ function designPanel(r) {
   if (p) {
     const ar = p.w / p.aspect;
     out.push(h('div', { class: 'box', id: 'wsPiece' },
-      h('label', { class: 'f' }, 'Name', h('input', { type: 'text', value: p.name || '', maxlength: '60', onchange: (e) => change(() => { selPiece().name = e.target.value.trim().slice(0, 60); }) })),
+      h('label', { class: 'f' }, 'Name', h('input', { type: 'text', value: p.name || '', maxlength: '60', onchange: (e) => change(() => { selPiece().name = cutText(e.target.value.trim(), 60).trim(); }) })),
       h('div', { class: 'row' }, lenInput('wsPieceW', p.w, (v) => change(() => { selPiece().w = Math.max(1, Math.min(600, v)); }), 'Width'),
         h('p', {}, 'At true size ', h('b', { text: `${fmt(p.w)} × ${fmt(ar)}` }))),
       h('label', { class: 'f' }, 'Turn', slider(-180, 180, 1, p.rot || 0, (v, done) => { if (done) change(() => { selPiece().rot = v; }); else { selPiece().rot = v; draw(); syncOverlay(); } })),
@@ -635,7 +636,7 @@ async function addPieces(files) {
     const n = start + added.length, focal = focalCentre(r);
     // the first plant goes to the front focal point, the rest round the wrap low down
     let at = focal; if (n > 0) { const f2 = ((n * 0.21) % 1) - 0.5; at = G.point(t, f2 * 0.9, t.slant * 0.3); }
-    added.push({ id: uid(), img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, x: at[0], y: at[1], w: n === 0 ? 70 : 35, aspect: pic.w / pic.h, rot: 0, flip: false, name: (f.name || 'Plant').replace(/\.[a-z0-9]+$/i, '').slice(0, 60) });
+    added.push({ id: uid(), img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, x: at[0], y: at[1], w: n === 0 ? 70 : 35, aspect: pic.w / pic.h, rot: 0, flip: false, name: cutText((f.name || 'Plant').replace(/\.[a-z0-9]+$/i, ''), 60) });
   }
   if (!added.length) return;
   change(() => { const x = reg(); x.art = x.art || {}; x.art.pieces = [...(x.art.pieces || []), ...added].slice(0, 60); ui.sel = added[added.length - 1].id; });
@@ -791,7 +792,7 @@ async function quickPicture(file) {
   const { box: [x0, y0, x1, y1], left, right } = await inkBox(pic.dataUrl, pic.w, pic.h), cx = (x0 + x1) / 2;
   await quickStep(async () => {
     const x = reg(), id = uid(), e = ex(x), side = e0.side ?? 270, at = { top: [cx, y0], base: [cx, y1], left, right };
-    const ph = { id, img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, name: (file.name || 'Tattoo').replace(/\.[a-z0-9]+$/i, '').slice(0, 60) };
+    const ph = { id, img: C.putImage(pic.dataUrl), pw: pic.w, ph: pic.h, name: cutText((file.name || 'Tattoo').replace(/\.[a-z0-9]+$/i, ''), 60) };
     ph.quad = cornersOf(ph);
     for (const k of Object.keys(e)) delete e[k];
     Object.assign(e, { photos: [ph], active: id, landmarks: K.LANDMARKS.slice(0, 4).map((l) => ({ id: uid(), key: l.key, name: l.name, src: { [id]: at[l.key] } })), knownMm: totalLen(x), knownHow: x.method === 'axial' ? 'vertical' : 'skin', side, buffer: 2, locked: false });
@@ -902,7 +903,7 @@ function printPanel(r) {
   const note = h('input', { type: 'text', id: 'wsFitNote', placeholder: 'What was off (optional)', 'aria-label': 'What was off', value: f && !f.ok && f.note ? f.note : '' });
   out.push(h('div', { class: 'row' },
     h('button', { class: 'btn', type: 'button', id: 'wsFitYes', text: 'It fits', 'aria-pressed': String(!!(f && f.ok)), onclick: () => change(() => { reg().fitted = { at: nowIso(), ok: true }; }) }),
-    h('button', { class: 'btn', type: 'button', id: 'wsFitNo', text: 'It doesn’t fit', 'aria-pressed': String(!!(f && !f.ok)), onclick: () => change(() => { const n = note.value.trim().slice(0, 300); reg().fitted = { at: nowIso(), ok: false, ...(n ? { note: n } : {}) }; }) })), note);
+    h('button', { class: 'btn', type: 'button', id: 'wsFitNo', text: 'It doesn’t fit', 'aria-pressed': String(!!(f && !f.ok)), onclick: () => change(() => { const n = cutText(note.value.trim(), 300).trim(); reg().fitted = { at: nowIso(), ok: false, ...(n ? { note: n } : {}) }; }) })), note);
   return out;
 }
 function printKey(r) { return JSON.stringify([ui.printKind, printOf(r), r.calib, artSig(r), approval(r).state, r.existing?.ink, r.existing?.gap, r.existing?.buffer]); }

@@ -1,12 +1,13 @@
 // Independent, recoverable project shelf. Never writes the active-project database.
 import { tatText } from './tattoo-count.js';
+import { cutText } from './text-fit.js';
 const DB = 'ink-atlas-project-shelf', STORE = 'projects';
 // tattoos waiting to be placed that are not samples (QA batch 98)
 const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
 const copy = (v) => JSON.parse(JSON.stringify(v));
-const nameOf = (v) => String(v || 'Untitled project').trim().slice(0, 80) || 'Untitled project';
+const nameOf = (v) => cutText(String(v || 'Untitled project').trim(), 80).trim() || 'Untitled project';
 export function shelfCopyName(used, name) {
-  const base = nameOf(name).replace(/ copy( \d+)?$/, ''), fit = (end) => base.slice(0, 80 - end.length).trimEnd() + end;
+  const base = nameOf(name).replace(/ copy( \d+)?$/, ''), fit = (end) => cutText(base, 80 - end.length).trimEnd() + end;
   if (!used.has(fit(' copy'))) return fit(' copy');
   for (let n = 2; n < 999; n++) if (!used.has(fit(` copy ${n}`))) return fit(` copy ${n}`);
   return fit(' copy');

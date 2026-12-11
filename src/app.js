@@ -4662,7 +4662,7 @@ $('#pinListBtn').addEventListener('click', () => { pins.list = !pins.list; rende
 $('#pinListOpen').addEventListener('click', () => { pins.filter = 'open'; renderPins(); });
 $('#pinListAll').addEventListener('click', () => { pins.filter = 'all'; renderPins(); });
 $('#pinListMe').addEventListener('click', () => { pins.filter = 'me'; renderPins(); markTried('mention'); });
-$('#pinListFind').addEventListener('input', (e) => { pins.find = e.target.value.slice(0, 80); renderPins(); if (pins.find.trim()) markTried('findComment'); });
+$('#pinListFind').addEventListener('input', (e) => { pins.find = cutText(e.target.value, 80); renderPins(); if (pins.find.trim()) markTried('findComment'); });
 $('#pinsBtn').addEventListener('click', () => { showLook(false); if (pins.on) pinsOff(); else pinsOn(); });
 $('#pinsDone').addEventListener('click', pinsOff);
 $('#pinCancel').addEventListener('click', () => { pins.pending = null; renderPins(); });

@@ -5,6 +5,7 @@
 // A .swatches file is a ZIP holding Swatches.json: a list of palettes, each with a name and up
 // to 30 swatches given as hue, saturation and brightness from 0 to 1.
 import { zipStored } from './obj-export.js';
+import { cutText } from './text-fit.js';
 
 export function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null;
@@ -60,7 +61,7 @@ function tintOf(c, f) {
 }
 export function swatchesJson(name, colours) {
   const swatches = colours.slice(0, 30).map((c) => ({ ...rgbToHsb(c), alpha: 1, colorSpace: 0 }));
-  return [{ name: String(name || 'Ink Atlas').slice(0, 60), swatches }];
+  return [{ name: cutText(String(name || 'Ink Atlas'), 60), swatches }];
 }
 export function swatchesFile(name, colours) {
   return zipStored([{ name: 'Swatches.json', data: new TextEncoder().encode(JSON.stringify(swatchesJson(name, colours))) }]);

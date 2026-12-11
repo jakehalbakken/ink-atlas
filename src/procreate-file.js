@@ -7,6 +7,7 @@
 // body's own texture layout, apart from the others. That is what lets each layer painted in
 // Procreate come back as its own tattoo.
 import { readZip } from './procreate-import.js';
+import { cutText } from './text-fit.js';
 
 /* ---------- binary property lists ---------- */
 export function readBplist(u8) {
@@ -202,7 +203,7 @@ export function documentLayers(doc) {
   const out = [], composite = new Set();
   const add = (layer, info = layer) => {
     if (!isLayer(layer) || out.some((l) => l.uuid === layer.UUID)) return;
-    out.push({ uuid: layer.UUID, name: String(info.name || layer.name || '').slice(0, 60), hidden: !!(info.hidden || layer.hidden), opacity: typeof info.opacity === 'number' ? info.opacity : typeof layer.opacity === 'number' ? layer.opacity : 1 });
+    out.push({ uuid: layer.UUID, name: cutText(String(info.name || layer.name || ''), 60), hidden: !!(info.hidden || layer.hidden), opacity: typeof info.opacity === 'number' ? info.opacity : typeof layer.opacity === 'number' ? layer.opacity : 1 });
   };
   if (three) {
     // texture sets hold material layers, each with its colour (albedo) layer; the composite

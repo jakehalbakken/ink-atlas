@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {legacyPositions,shapePositions,INDEX} from './mesh.js';
 import {fitFromV47} from './fit.js';
+import {cutText} from './text-fit.js';
 const K=1.75/1.8,copy=x=>JSON.parse(JSON.stringify(x));
 const imageOK=s=>typeof s==='string'&&s.length<=12000000&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(s);
 const id=s=>{if(typeof s!=='string'||!s.trim()||s.length>120)throw Error('Invalid v47 identity');return s;};
@@ -24,7 +25,7 @@ export function importV47Project({project,assets=[]}={}){
  if(studio.boards!=null){if(typeof studio.boards!=='object'||Array.isArray(studio.boards)||Object.keys(studio.boards).length>120)throw Error('Invalid v47 boards');for(const board of Object.values(studio.boards)){if(!board||typeof board.notes!=='string'||board.notes.length>3000||!Array.isArray(board.images)||board.images.length>8||board.images.some(s=>!imageOK(resolve(s))||resolve(s).length>2500000))throw Error('Invalid v47 board');}}
  for(const mark of studio.marks||[]){if(!Array.isArray(mark.points)||mark.points.length>220||mark.points.some(p=>!p||!vec(p.position)||!vec(p.normal))||mark.text!=null&&(typeof mark.text!=='string'||mark.text.length>240))throw Error('Invalid v47 mark');}
 
- const base={app:'ink-atlas-proto',v:2,id:studio.id?id(studio.id):'v47-import',name:typeof studio.name==='string'?studio.name.slice(0,120):'Imported Ink Atlas project',figure:raw.figure==='male'?'male':'neutral',heightCm:Math.max(150,Math.min(205,Math.round(height*2.54))),skin:1,skinHex:raw.skin,muscle:.5,weight:.5,fit:fitFromV47(studio.bodyFit),genitals:false,tattoos:[],unplacedTattoos:[],artworks:{},groups:groupsRaw.map(g=>({id:g.id,name:typeof g.name==='string'?g.name:'Group'})),notes:[],layouts:[],checkpoints:[],views:[]};
+ const base={app:'ink-atlas-proto',v:2,id:studio.id?id(studio.id):'v47-import',name:typeof studio.name==='string'?cutText(studio.name,120):'Imported Ink Atlas project',figure:raw.figure==='male'?'male':'neutral',heightCm:Math.max(150,Math.min(205,Math.round(height*2.54))),skin:1,skinHex:raw.skin,muscle:.5,weight:.5,fit:fitFromV47(studio.bodyFit),genitals:false,tattoos:[],unplacedTattoos:[],artworks:{},groups:groupsRaw.map(g=>({id:g.id,name:typeof g.name==='string'?g.name:'Group'})),notes:[],layouts:[],checkpoints:[],views:[]};
  const images={},keys=new Map(),artworks=base.artworks;let serial=0;
  function image(s){const value=resolve(s);if(!imageOK(value))throw Error('Missing or invalid tattoo image');if(!keys.has(value)){const key='v47-image-'+serial++;keys.set(value,key);images[key]=value;}return keys.get(value);}
  // Archive every provided asset, including currently unreferenced library content.

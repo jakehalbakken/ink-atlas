@@ -9,13 +9,14 @@
 // The pending edit lives in this device's local storage, outside the project, so it survives
 // iPadOS closing Ink Atlas while you draw, and it needs no change to the saved project format.
 
+import { cutText } from './text-fit.js';
 const KEY = 'ia-procreate-edit';
 
 export function readPending(storage = globalThis.localStorage) {
   try {
     const v = JSON.parse(storage?.getItem(KEY) || 'null');
     if (!v || typeof v.tattooId !== 'string' || typeof v.name !== 'string') return null;
-    const out = { tattooId: v.tattooId, name: v.name.slice(0, 100), at: Number(v.at) || 0, width: Number(v.width) || 0, height: Number(v.height) || 0 };
+    const out = { tattooId: v.tattooId, name: cutText(v.name, 100), at: Number(v.at) || 0, width: Number(v.width) || 0, height: Number(v.height) || 0 };
     if (v.kind === 'new') {
       // a new drawing: where the guide square sits on the body
       const p = v.patch, nums = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
