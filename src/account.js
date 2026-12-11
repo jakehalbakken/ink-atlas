@@ -15,7 +15,7 @@
 //   someone else's changes come in by themselves when this device has nothing unsent. When
 //   both changed it, the two are put together (src/merge.js) instead of making a copy.
 // - Signed out, or with accounts not set up, nothing here runs and the app is as it was.
-import { cutText } from './text-fit.js';
+import { cutText, firstLetter } from './text-fit.js';
 import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime } from './cloud.js';
 import { mergeStates, commentsOnto, withoutComments } from './merge.js';
 import { changesBetween } from './changes.js';
@@ -147,7 +147,7 @@ export function createAccount(api) {
     badge.hidden = !(u && (badgeN || stuckOn)); badge.textContent = !badgeN ? (stuckOn ? '!' : '') : badgeN > 9 ? '9+' : String(badgeN);
     btn.classList.toggle('signed', !!u);
     const label = btn.querySelector('span');
-    if (u) { const n = cloud.displayName(u) || '?'; label.textContent = n.slice(0, 1).toUpperCase(); btn.setAttribute('aria-label', 'Your account: ' + n + (badgeN ? `, ${badgeN} project${badgeN === 1 ? '' : 's'} waiting on you` : '') + (stuckOn ? ', this project is not in it yet' : '')); btn.title = 'Signed in as ' + (u.email || n); }
+    if (u) { const n = cloud.displayName(u) || '?'; label.textContent = firstLetter(n); btn.setAttribute('aria-label', 'Your account: ' + n + (badgeN ? `, ${badgeN} project${badgeN === 1 ? '' : 's'} waiting on you` : '') + (stuckOn ? ', this project is not in it yet' : '')); btn.title = 'Signed in as ' + (u.email || n); }
     else { label.textContent = 'Sign in'; btn.setAttribute('aria-label', 'Sign in'); btn.title = 'Sign in'; }
   }
 
@@ -374,7 +374,7 @@ export function createAccount(api) {
     if (!hereBtn) return;
     const list = liveOthers.slice(0, 3);
     hereBtn.hidden = !list.length;
-    hereBtn.replaceChildren(...list.map((o) => { const i = document.createElement('i'); i.textContent = (o.name || '?').slice(0, 1).toUpperCase(); return i; }));
+    hereBtn.replaceChildren(...list.map((o) => { const i = document.createElement('i'); i.textContent = firstLetter(o.name); return i; }));
     if (liveOthers.length > 3) { const i = document.createElement('i'); i.className = 'more'; i.textContent = '+' + (liveOthers.length - 3); hereBtn.append(i); }
     const names = liveOthers.map((o) => o.name || 'Someone');
     const label = names.length ? `${names.length === 1 ? names[0] + ' is' : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' are'} here now` : '';

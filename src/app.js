@@ -105,7 +105,7 @@ import { limbAxis, limbPlace, limbPoint, LimbDrag, rotFor, rotRound, shareRound,
 import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
-import { fitText, cutText } from './text-fit.js';
+import { fitText, cutText, firstLetter } from './text-fit.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -1974,7 +1974,7 @@ function tatBadges(t) {
   const out = {};
   if (t.status !== 'existing' && !t.locked && t.review) out.tag = t.review.verdict === 'approved' ? { text: 'Approved', cls: 'rv-ok' } : { text: 'Change asked', cls: 'rv-chg' };
   const watching = peersHere.filter((o) => o.look === t.id);
-  if (watching.length) out.peer = { letter: (watching[0].name || '?').slice(0, 1).toUpperCase() + (watching.length > 1 ? '+' : ''), names: watching.map((o) => o.name || 'Someone').join(' and ') };
+  if (watching.length) out.peer = { letter: firstLetter(watching[0].name) + (watching.length > 1 ? '+' : ''), names: watching.map((o) => o.name || 'Someone').join(' and ') };
   const cs = pinNotes().filter((x) => x.tattooId === t.id && !x.done);
   if (cs.length) { let fresh = false; try { fresh = cs.some(pinUnread); } catch { /* before comments are set up */ } out.cmts = { n: cs.length, fresh }; }
   return out.tag || out.peer || out.cmts ? out : null;
@@ -2078,9 +2078,9 @@ slider('#rBend', (t, v) => { t.bend = v / 100; });
 slider('#rTaper', (t, v) => { t.taper = v / 100; });
 $('#name').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = $('#name').value.trim(); if (!v || v === t.name) { $('#name').value = t.name || ''; return; } snapshot(); t.name = v; commit(); }); // same name or cleared: no step, Redo kept (QA batch 75)
 // a note for the artist, and who did ink that is already on and when: each change is one undo step
-$('#tNote').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = $('#tNote').value.trim().slice(0, 500); if (v === (t.note || '')) { $('#tNote').value = v; return; } snapshot(); if (v) t.note = v; else delete t.note; commit(); markTried('note'); });
+$('#tNote').addEventListener('change', () => { const t = sel(); if (!t || commentOnly) return; const v = cutText($('#tNote').value.trim(), 500); if (v === (t.note || '')) { $('#tNote').value = v; return; } snapshot(); if (v) t.note = v; else delete t.note; commit(); markTried('note'); });
 for (const [id, k] of [['#madeArtist', 'artist'], ['#madeStudio', 'studio'], ['#madeWhen', 'when']]) $(id).addEventListener('change', () => {
-  const t = sel(); if (!t || commentOnly) return; let v = $(id).value.trim().slice(0, 60); if (k === 'when' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) v = '';
+  const t = sel(); if (!t || commentOnly) return; let v = cutText($(id).value.trim(), 60); if (k === 'when' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) v = '';
   if (v === ((t.made && t.made[k]) || '')) { $(id).value = v; return; } // spaces, a bad month or no change: the box shows what is kept (QA batch 106)
   snapshot(); const m = { ...(t.made || {}) }; if (v) m[k] = v; else delete m[k]; if (Object.keys(m).length) t.made = m; else delete t.made; commit(); markTried('made');
 });
@@ -4865,13 +4865,13 @@ $('#refsPaste').addEventListener('click', oneAtATime(async () => {
   await addRefPictures([blob]);
 }));
 $('#refBack').addEventListener('click', () => { refsUi.open = null; renderRefs(); });
-$('#refText').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; const v = $('#refText').value.trim().slice(0, 300); if (v === (r.note || '')) { $('#refText').value = r.note || ''; return; } snapshot(); if (v) r.note = v; else delete r.note; commit(); }); // unchanged note: no step, Redo kept (QA batch 76)
+$('#refText').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; const v = cutText($('#refText').value.trim(), 300); if (v === (r.note || '')) { $('#refText').value = r.note || ''; return; } snapshot(); if (v) r.note = v; else delete r.note; commit(); }); // unchanged note: no step, Redo kept (QA batch 76)
 $('#refTattoo').addEventListener('change', () => { const r = refList().find((x) => x.id === refsUi.open); if (!r || !canChangeRef(r)) return; snapshot(); const v = $('#refTattoo').value; if (v) r.tattooId = v; else delete r.tattooId; commit(); renderRefs(); });
 // Try a reference picture on the body as a planned tattoo (its own artwork copy, so the board keeps its picture)
 $('#refTry').addEventListener('click', async () => {
   const r = refList().find((x) => x.id === refsUi.open); if (!r || commentOnly || !images[r.img]) return;
   toggle('#refs', false); snapshot();
-  const t = await addImage(images[r.img], (r.note || 'From the reference board').slice(0, 40), viewCenterSpot());
+  const t = await addImage(images[r.img], cutText(r.note || 'From the reference board', 40), viewCenterSpot());
   if (!t) return;
   t.status = 'planned'; selectedId = t.id; markTried('refTry'); commit(); userFocus(t);
   toast('On the body as a planned tattoo. Clean up takes away its background.', 'Undo', undo);
@@ -4892,7 +4892,7 @@ function showChange(it) {
 // what someone else just added, said when their changes come in
 function newFromOthers(before) {
   const fresh = pinNotes().filter((n) => !before.pins.has(n.id) && (n.by || '') !== myName());
-  if (fresh.length) { const n = fresh[fresh.length - 1]; toast(`${n.by || 'Someone'} pinned a comment: "${(n.text || '').slice(0, 60)}${(n.text || '').length > 60 ? '…' : ''}"`, 'Show', () => { pinsOn(); openPin(n.id); turnToPin(n.id); }); return true; }
+  if (fresh.length) { const n = fresh[fresh.length - 1]; toast(`${n.by || 'Someone'} pinned a comment: "${cutText(n.text || '', 60)}${(n.text || '').length > 60 ? '…' : ''}"`, 'Show', () => { pinsOn(); openPin(n.id); turnToPin(n.id); }); return true; }
   for (const t of state.tattoos) {
     const r = t.review, was = before.reviews.get(t.id);
     if (r && JSON.stringify(r) !== was && (r.by || '') !== myName()) { toast(r.verdict === 'approved' ? `${r.by || 'Someone'} said yes to ${t.name || 'a tattoo'}.` : `${r.by || 'Someone'} asked for a change on ${t.name || 'a tattoo'}: "${cutText(r.note || '', 60)}"`, 'Show', () => select(t.id, true)); return true; }

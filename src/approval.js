@@ -3,6 +3,7 @@
 // picture of it on the body, its artwork and real size, Yes or Change and a note. Send my
 // answers shares a short plain text, which also works as a typed reply ("1 yes, 2 change:
 // smaller") when the page is only previewed. Bring in answers reads that text back.
+import { cutText } from './text-fit.js';
 
 export const VERDICTS = ['approved', 'changes'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -21,8 +22,8 @@ function extras(refs, comments, plan) {
   const r = (Array.isArray(refs) ? refs : []).filter((x) => x && isImg(x.src)).slice(0, 8);
   const c = (Array.isArray(comments) ? comments : []).filter((x) => x && typeof x.text === 'string' && x.text.trim()).slice(0, 12);
   let out = '';
-  if (r.length) out += `<div class="refs"><h3>${plan ? 'Reference pictures for the whole plan' : 'Reference pictures'}</h3><div class="refgrid">${r.map((x) => `<figure><img src="${x.src}" alt="${esc(x.note || 'Reference picture')}">${x.note ? `<figcaption>${esc(String(x.note).slice(0, 300))}</figcaption>` : ''}</figure>`).join('')}</div></div>`;
-  if (c.length) out += `<div class="notes"><h3>${plan ? 'Comments on the whole plan' : 'Comments so far'}</h3><ul>${c.map((x) => `<li><b>${esc(x.by || 'Someone')}:</b> ${esc(String(x.text).slice(0, 500))}${(Array.isArray(x.replies) ? x.replies : []).slice(0, 12).map((y) => y && y.text ? `<div class="re"><b>${esc(y.by || 'Someone')}:</b> ${esc(String(y.text).slice(0, 500))}</div>` : '').join('')}</li>`).join('')}</ul></div>`;
+  if (r.length) out += `<div class="refs"><h3>${plan ? 'Reference pictures for the whole plan' : 'Reference pictures'}</h3><div class="refgrid">${r.map((x) => `<figure><img src="${x.src}" alt="${esc(x.note || 'Reference picture')}">${x.note ? `<figcaption>${esc(cutText(String(x.note), 300))}</figcaption>` : ''}</figure>`).join('')}</div></div>`;
+  if (c.length) out += `<div class="notes"><h3>${plan ? 'Comments on the whole plan' : 'Comments so far'}</h3><ul>${c.map((x) => `<li><b>${esc(x.by || 'Someone')}:</b> ${esc(cutText(String(x.text), 500))}${(Array.isArray(x.replies) ? x.replies : []).slice(0, 12).map((y) => y && y.text ? `<div class="re"><b>${esc(y.by || 'Someone')}:</b> ${esc(cutText(String(y.text), 500))}</div>` : '').join('')}</li>`).join('')}</ul></div>`;
   return out;
 }
 
@@ -101,7 +102,7 @@ ${general ? `<section class="general">${general}</section>` : ''}
 
 const YES = /^(yes|yep|yeah|yup|ok|okay|approve|approved|good|great|fine|sure|perfect|love it|looks good|go ahead|go|do it|\u{1F44D}|\u2705|\u{1F44C})(?=$|[\s:,.!\-\u2013\u2014])/iu;
 const NO = /^(no|nope|change it|changes|change|not yet|needs changes|needs work|\u{1F44E}|\u274C)(?=$|[\s:,.!\-\u2013\u2014])/iu;
-const tidy = (s) => s.replace(/^[\s:,.!\-\u2013\u2014]+/, '').trim().slice(0, 300);
+const tidy = (s) => cutText(s.replace(/^[\s:,.!\-\u2013\u2014]+/, '').trim(), 300);
 
 // Read answers back. asks: the asks this project sent ([{ ref, ids }], newest last); tattoos:
 // [{ id, name }]. Returns which ask it answers, who from, and each answer by tattoo id.
@@ -111,8 +112,8 @@ export function parseAnswers(text, asks = [], tattoos = []) {
   const ref = refM ? refM[1].toUpperCase() : null;
   const ask = (ref && asks.find((a) => a.ref === ref)) || (asks.length ? asks[asks.length - 1] : null);
   const out = { ref, ask: ask ? ask.ref : null, refMatched: !!(ref && ask && ask.ref === ref), by: '', note: '', answers: [], unread: [] };
-  const byM = src.match(/^\s*from\s*:\s*(.+)$/im); if (byM) out.by = byM[1].trim().slice(0, 60);
-  const alsoM = src.match(/^\s*(?:also|note|anything else)\s*:\s*(.+)$/im); if (alsoM) out.note = alsoM[1].trim().slice(0, 500);
+  const byM = src.match(/^\s*from\s*:\s*(.+)$/im); if (byM) out.by = cutText(byM[1].trim(), 60);
+  const alsoM = src.match(/^\s*(?:also|note|anything else)\s*:\s*(.+)$/im); if (alsoM) out.note = cutText(alsoM[1].trim(), 500);
   const byName = new Map(tattoos.map((t) => [String(t.name).trim().toLowerCase(), t.id]));
   const seen = new Set();
   // one answer per line; "1 yes, 2 change: smaller" on one line is split at the numbers
@@ -130,7 +131,7 @@ export function parseAnswers(text, asks = [], tattoos = []) {
     if (!id) {
       for (const [name, tid] of byName) if (name && line.toLowerCase().startsWith(name) && /^[\s:\-\u2013\u2014]/.test(line.slice(name.length))) { id = tid; rest = line.slice(name.length); break; }
     }
-    if (!id) { if (/\S/.test(line) && out.unread.length < 20) out.unread.push(line.slice(0, 120)); continue; }
+    if (!id) { if (/\S/.test(line) && out.unread.length < 20) out.unread.push(cutText(line, 120)); continue; }
     if (seen.has(id)) continue;
     // drop the tattoo's own name in front ("1 Sunburst: yes")
     const t = tattoos.find((x) => x.id === id);
@@ -152,7 +153,7 @@ export function parseAnswers(text, asks = [], tattoos = []) {
 export function cleanReview(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r) || !VERDICTS.includes(r.verdict)) return null;
   const at = typeof r.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.at) ? r.at : null;
-  return { verdict: r.verdict, note: typeof r.note === 'string' ? r.note.slice(0, 300) : '', by: typeof r.by === 'string' ? r.by.slice(0, 60) : '', ...(at ? { at } : {}) };
+  return { verdict: r.verdict, note: typeof r.note === 'string' ? cutText(r.note, 300) : '', by: typeof r.by === 'string' ? cutText(r.by, 60) : '', ...(at ? { at } : {}) };
 }
 export function cleanAsks(list) {
   if (!Array.isArray(list)) return null;

@@ -29,3 +29,14 @@ export function cutText(text, n) {
   for (const p of parts) { if (out.length + p.length > n) break; out += p; }
   return out;
 }
+
+// The first letter of a name, as one whole letter, for a round badge: an emoji or an
+// accented letter at the start stays whole instead of half of it showing as a box.
+export function firstLetter(text, fallback = '?') {
+  const s = String(text == null ? '' : text).trim();
+  if (!s) return fallback;
+  const first = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)[Symbol.iterator]().next().value.segment
+    : Array.from(s)[0];
+  return first.toUpperCase();
+}

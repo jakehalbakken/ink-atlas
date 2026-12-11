@@ -5,6 +5,7 @@
 //
 // Every length is stored in millimetres. Inches are only for showing and typing.
 import { develop } from './wrap-geometry.js';
+import { cutText } from './text-fit.js';
 
 export const REGION_V = 1;
 export const MAX_REGIONS = 8;
@@ -15,7 +16,7 @@ export const LIMB_NAMES = { legR: 'Right leg', legL: 'Left leg', armR: 'Right ar
 export const SEAMS = [[0, 'Inside'], [90, 'Front'], [180, 'Outside'], [270, 'Back']];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const uid = () => Math.random().toString(36).slice(2, 10);
-const text = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : '');
+const text = (v, n) => (typeof v === 'string' && v.trim() ? cutText(v.trim(), n) : '');
 
 // Jake's ankle, the starting values of his first wrap: 9 in round at the bottom of the existing
 // cactus, 12.5 in round at its top, 4 in between. Whether that 4 in ran along the skin or straight
@@ -170,9 +171,9 @@ export function cleanSession(s) {
   const o = { id: s.id, at: typeof s.at === 'string' ? s.at.slice(0, 30) : '', calib: s.calib, ppi: s.ppi, w: s.w, h: s.h, wMm: s.wMm, hMm: s.hMm, originMm: s.originMm.slice(), padMm: num(s.padMm) ? s.padMm : 0, seam: num(s.seam) ? s.seam : 0, method: s.method === 'axial' ? 'axial' : 'skin', mapping: 'frustum-v1' };
   if (Array.isArray(s.levels)) o.levels = s.levels.filter((l) => l && num(l.circ)).slice(0, MAX_LEVELS).map((l) => (num(l.gap) ? { circ: l.circ, gap: l.gap } : { circ: l.circ }));
   if (Array.isArray(s.marks)) o.marks = s.marks.filter((m) => Array.isArray(m) && m.length === 2 && m.every(num)).slice(0, 16).map((m) => m.slice());
-  if (Array.isArray(s.layers)) o.layers = s.layers.filter((n) => typeof n === 'string').slice(0, 12).map((n) => n.slice(0, 60));
+  if (Array.isArray(s.layers)) o.layers = s.layers.filter((n) => typeof n === 'string').slice(0, 12).map((n) => cutText(n, 60));
   if (Array.isArray(s.sources)) o.sources = s.sources.filter((n) => typeof n === 'string' && n.length <= 80).slice(0, 50);
-  if (typeof s.name === 'string') o.name = s.name.slice(0, 80);
+  if (typeof s.name === 'string') o.name = cutText(s.name, 80);
   // the share of a turn drawn past each cut edge (none on a file made before that existed)
   if (num(s.runOn) && s.runOn > 0 && s.runOn <= 0.5) o.runOn = s.runOn;
   if (s.returned && typeof s.returned === 'object' && typeof s.returned.at === 'string') o.returned = { at: s.returned.at.slice(0, 30), how: ['registered', 'scaled'].includes(s.returned.how) ? s.returned.how : 'exact' };
