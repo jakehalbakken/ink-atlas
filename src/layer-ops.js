@@ -39,6 +39,20 @@ export function copyName(state, name) {
   return fit(' copy');
 }
 
+// A twin on the other side of the body is named "Name (left)" or "Name (right)", the side last so
+// it reads the same on every list, kept to the 60 letters a reopened save keeps, so the side is
+// never cut off and the name never cut shorter than it was; a second twin on the same side
+// becomes "Name 2 (left)" instead of a name already used (QA batch 110). skipId leaves out the
+// tattoo being renamed.
+export function sideCopyName(state, name, side, skipId) {
+  const base = String(name || 'Tattoo').replace(/ · opposite side$/, '').replace(/ \((left|right)\)$/i, '').trim() || 'Tattoo';
+  const used = new Set(state.tattoos.filter((t) => t.id !== skipId).map((t) => t.name));
+  const fit = (mid) => { const end = mid + ` (${side})`; return base.slice(0, 60 - end.length).trimEnd() + end; };
+  if (!used.has(fit(''))) return fit('');
+  for (let n = 2; n < 999; n++) if (!used.has(fit(` ${n}`))) return fit(` ${n}`);
+  return fit('');
+}
+
 // Move a line to another place in the list: dropped above `before` (an id), or at the end of a
 // group's lines (`group`, or null for the lines not in a group). It joins the group it lands in.
 // Only the moved tattoo changes place in the project's order, so the others keep theirs.

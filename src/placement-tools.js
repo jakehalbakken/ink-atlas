@@ -1,5 +1,6 @@
 // Placement planning is pure; caller owns same-surface raycasting, ghost preview,
 // history and atomic commit. Reference tattoos are never changed.
+import {sideCopyName} from './layer-ops.js';
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a);
 function unit(a){if(!a||a.length!==3||!Array.from(a).every(Number.isFinite)||len(a)<1e-9)throw new Error('Invalid surface normal');return Array.from(a,x=>x/len(a));}
 function frame(t,rotation=t.rot||0){const n=unit(t.normal),r=unit(cross(Math.abs(n[1])>.93?[0,0,-1]:[0,1,0],n)),u=cross(n,r),c=Math.cos(rotation),s=Math.sin(rotation);return {n,r:r.map((x,i)=>x*c+u[i]*s),u:u.map((x,i)=>x*c-r[i]*s)};}
@@ -33,7 +34,7 @@ export function planBodySymmetry(tattoos,id,projectToSurface,newId=globalThis.cr
  // Reflection reverses handedness. Reverse reflected right, not the bitmap,
  // retaining upright orientation with readable (unmirrored) artwork.
  const sourceFrame=frame(t),right=reflect(sourceFrame.r).map(x=>-x),base=frame({...t,normal:hit.normal},0),rot=Math.atan2(dot(right,base.u),dot(right,base.r));
- const copy={...structuredClone(t),id:newId,name:(t.name||'Tattoo')+' · opposite side',...hit,rot,locked:false,status:'planned'};
+ const copy={...structuredClone(t),id:newId,name:sideCopyName({tattoos},t.name,hit.pos[0]>0?'left':'right'),...hit,rot,locked:false,status:'planned'};
  // a new piece: its own approval and its own layer for Procreate's bring back
  delete copy.review;delete copy.fromLayer;
  return {operation:'bodySymmetry',updates:[],additions:[copy],sourceId:id};

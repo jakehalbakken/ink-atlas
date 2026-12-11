@@ -34,7 +34,7 @@ import { openPlanning } from './planning.js';
 import { openLayers, dropEmptyGroups } from './layers.js';
 import { thumbImg, thumbStats, thumbsIdle, sameThumb } from './thumbs.js';
 import { createLayersDock, kindShown, WIDE as LD_WIDE } from './layers-dock.js';
-import { duplicateTattoo, copyName, mergePlan, applyMerge, affineFor, grow, inkFromDarkening, doubled, darkBox, moveLine } from './layer-ops.js';
+import { duplicateTattoo, copyName, sideCopyName, mergePlan, applyMerge, affineFor, grow, inkFromDarkening, doubled, darkBox, moveLine } from './layer-ops.js';
 import { createInkLook } from './ink-look-panel.js';
 import { warpOf, warpKey, warpBounds, renderWarp, warpCanvasSize, identityWarp, hasWarp, describeWarp, reframeWarp } from './ink-warp.js';
 import { createWarpPanel } from './warp-panel.js';
@@ -2159,13 +2159,13 @@ $('#bOtherSide').addEventListener('click', () => {
   snapshot();
   const base = t.name.replace(/ \((left|right)\)$/i, '');
   const sideName = (x) => (x > 0 ? 'left' : 'right'); // the body's own left is +x
-  const c = { ...structuredClone(t), id: uid(), name: `${base} (${sideName(m.pos[0])})`.slice(0, 40), locked: false, ...m };
+  const c = { ...structuredClone(t), id: uid(), name: sideCopyName(state, base, sideName(m.pos[0]), t.id), locked: false, ...m };
   // the twin is a new piece: a plan even when copied from ink already on you (so it can be moved,
   // and who did the original is not its history), its own layer for Procreate's bring back (so a
   // changed layer never takes it away), and it needs its own approval
   delete c.fromLayer; delete c.review;
   if (c.status === 'existing') { c.status = 'planned'; delete c.made; markTried('otherSidePlan'); }
-  if (!/\((left|right)\)$/i.test(t.name)) t.name = `${base} (${sideName(t.pos[0])})`.slice(0, 40);
+  if (!/\((left|right)\)$/i.test(t.name)) t.name = sideCopyName({ tattoos: [...state.tattoos, c] }, base, sideName(t.pos[0]), t.id);
   underIt(t, c); selectedId = c.id; commit(); showCopyLine(c);
   toast('Copied to the other side.', 'Undo', undo);
 });
