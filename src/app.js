@@ -8602,7 +8602,7 @@ function standIn(name) {
   const c = document.createElement('canvas'); c.width = 400; c.height = 400; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.strokeStyle = '#555'; g.lineWidth = 10; g.setLineDash([26, 18]); g.strokeRect(14, 14, 372, 372);
   g.setLineDash([]); g.fillStyle = '#333'; g.textAlign = 'center'; g.font = 'bold 44px -apple-system, Helvetica, Arial'; g.fillText('Artwork', 200, 175); g.fillText('missing', 200, 228);
-  g.font = '30px -apple-system, Helvetica, Arial'; g.fillText(String(name || '').slice(0, 22), 200, 290);
+  g.font = '30px -apple-system, Helvetica, Arial'; g.fillText(fitText((x) => g.measureText(x).width, name, 320), 200, 290);
   return c.toDataURL('image/png');
 }
 // device only, no stand-ins: null when nothing new was found
@@ -8740,7 +8740,7 @@ async function importBackup(text) {
     if (Array.isArray(p) && p.length === 3 && p.every((x) => typeof x === 'number')) { const s = nearestSurface(p); if (s.dist < 0.25) { place = { pos: s.pos, normal: s.normal }; placed++; } }
     if (place && typeof f.o.width === 'number' && f.o.width > 0.01 && f.o.width < 1) place.width = f.o.width;
     if (place && typeof f.o.opacity === 'number') place.opacity = f.o.opacity;
-    const t = await addImage(f.src, (typeof f.o.name === 'string' && f.o.name.slice(0, 40)) || 'Imported tattoo', place); if (t) n++;
+    const t = await addImage(f.src, (typeof f.o.name === 'string' && f.o.name.trim()) || 'Imported tattoo', place); if (t) n++;
   }
   commit(); fullBody(); toast(`Imported ${n} piece${n === 1 ? '' : 's'}${placed < n ? '. Some need placing by hand.' : '. Check the placements.'}`);
 }
