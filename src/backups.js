@@ -2,6 +2,7 @@
 // person's own artwork folder (<user>/backups/<project id>_<YYYY-MM-DD>.json), so nothing new is
 // needed on the server: the folder's own rules already let only its owner read, add and remove.
 // The pictures are not copied: they stay where the project keeps them, which never deletes them.
+import { cutText } from './text-fit.js';
 
 export const KEEP_DAYS = 30;
 const ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -48,7 +49,7 @@ export function dayWords(day, now = new Date()) {
 // the file's contents: the project as the account has it, and which pictures it needs
 export function backupBody({ projectId, name, state, imageKeys, shared = false, at = new Date() }) {
   const tattoos = Array.isArray(state && state.tattoos) ? state.tattoos.length : 0;
-  return JSON.stringify({ app: 'ink-atlas-proto', kind: 'daily-backup', v: 2, savedAt: at.toISOString(), projectId, name: String(name || 'My tattoos').slice(0, 80), shared: !!shared, tattoos, image_keys: (imageKeys || []).filter((k) => typeof k === 'string'), state });
+  return JSON.stringify({ app: 'ink-atlas-proto', kind: 'daily-backup', v: 2, savedAt: at.toISOString(), projectId, name: cutText(String(name || 'My tattoos'), 80), shared: !!shared, tattoos, image_keys: (imageKeys || []).filter((k) => typeof k === 'string'), state });
 }
 export function readBackupBody(text) {
   let j; try { j = JSON.parse(text); } catch (e) { throw new Error('That backup could not be read.'); }

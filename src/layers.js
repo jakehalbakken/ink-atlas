@@ -1,3 +1,4 @@
+import { cutText } from './text-fit.js';
 import { thumbImg } from './thumbs.js';
 // Layer/group controls. The caller owns history, persistence and decal regeneration.
 export function reorderTattoo(state, id, direction) {
@@ -6,7 +7,7 @@ export function reorderTattoo(state, id, direction) {
   [state.tattoos[index],state.tattoos[target]]=[state.tattoos[target],state.tattoos[index]];return true;
 }
 export function assignGroup(state, ids, name, groupId) {
-  const label = String(name || '').trim().slice(0,60);if(!label)return null;
+  const label = cutText(String(name || '').trim(), 60);if(!label)return null;
   state.groups=Array.isArray(state.groups)?state.groups:[];
   // a name already used joins that folder rather than making a second one with the same name (QA batch 103)
   const same=!groupId&&state.groups.find(g=>g&&typeof g.name==='string'&&g.name.trim().toLowerCase()===label.toLowerCase());

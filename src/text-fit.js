@@ -8,7 +8,24 @@ export function fitText(measure, text, maxW) {
   let out = '';
   for (const w of words) { const next = out ? out + ' ' + w : w; if (measure(next + '…') > maxW) break; out = next; }
   if (out) return out.replace(/[\s,;:.\-–]+$/, '') + '…';
-  let cut = s;
-  while (cut.length > 1 && measure(cut + '…') > maxW) cut = cut.slice(0, -1);
-  return cut + '…';
+  const letters = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment)
+    : Array.from(s);
+  while (letters.length > 1 && measure(letters.join('') + '…') > maxW) letters.pop();
+  return letters.join('') + '…';
+}
+
+// Cut text to at most n characters (as JavaScript counts them) without breaking a letter,
+// an emoji or an accented letter in two: a cut never leaves half of an emoji behind,
+// which shows as a box or a question mark. Whole letters as a reader sees them
+// (Intl.Segmenter where the browser has it), otherwise whole code points.
+export function cutText(text, n) {
+  const s = String(text == null ? '' : text);
+  if (s.length <= n) return s;
+  let out = '';
+  const parts = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment)
+    : Array.from(s);
+  for (const p of parts) { if (out.length + p.length > n) break; out += p; }
+  return out;
 }

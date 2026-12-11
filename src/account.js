@@ -15,6 +15,7 @@
 //   someone else's changes come in by themselves when this device has nothing unsent. When
 //   both changed it, the two are put together (src/merge.js) instead of making a copy.
 // - Signed out, or with accounts not set up, nothing here runs and the app is as it was.
+import { cutText } from './text-fit.js';
 import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime } from './cloud.js';
 import { mergeStates, commentsOnto, withoutComments } from './merge.js';
 import { changesBetween } from './changes.js';
@@ -216,7 +217,7 @@ export function createAccount(api) {
         markUp(p);
         if (!p.shared) {
           // changed on another of this person's devices as well: keep both, this one as its own project
-          const copyName = (name + ' (' + deviceName() + ')').slice(0, 80);
+          const copyName = cutText(name + ' (' + deviceName() + ')', 80);
           const c = await cloud.create(state, snap.images, copyName, doneSet());
           setBind({ uid: user().id, id: c.id, rev: c.rev, sig, name: c.name, shared: false, mine: true }); setBase(c.id, json);
           api.toast(`This project was also changed on another device. Both are in your account: this one is "${c.name}".`);
@@ -650,7 +651,7 @@ export function createAccount(api) {
     for (let i = 0; i < 100 && (pushing || pulling); i++) await new Promise((r) => setTimeout(r, 100));
     if (b.role !== 'comment' && myBind() && myBind().sig !== currentSig()) await push();
     const from = myBind() || b, snap = api.snapshot(), json = JSON.stringify(snap.state);
-    const name = (from.name.replace(/ \(my copy\)$/, '') + ' (my copy)').slice(0, 80);
+    const name = cutText(from.name.replace(/ \(my copy\)$/, '') + ' (my copy)', 80);
     const r = await cloud.create(JSON.parse(json), snap.images, name, doneSet());
     markSeen();
     setBind({ uid: user().id, id: r.id, rev: r.rev, sig: sigOf(json), name: r.name, shared: false, mine: true }); setBase(r.id, json); follow(true);
@@ -730,7 +731,7 @@ export function createAccount(api) {
       // k === 'both': the account holds other real work
       const keepBoth = go('Keep both', async () => {
         const snap = api.snapshot(), json = JSON.stringify(snap.state);
-        const c = await cloud.create(JSON.parse(json), snap.images, (api.projectName() + ' (' + deviceName() + ')').slice(0, 80), doneSet());
+        const c = await cloud.create(JSON.parse(json), snap.images, cutText(api.projectName() + ' (' + deviceName() + ')', 80), doneSet());
         setBind({ uid: user().id, id: c.id, rev: c.rev, sig: sigOf(json), name: c.name, shared: false, mine: true }); setBase(c.id, json); follow(true);
         doneNow(`Both are in your account now. This one is "${c.name}".`);
       }, 'acctFixBoth');

@@ -12,6 +12,7 @@
 // A project someone else has joined keeps its artwork in artwork/p/<project id>/ instead,
 // which everyone on the project can read and add to; invites, members and accept_invite()
 // are the rest of working on a project together.
+import { cutText } from './text-fit.js';
 
 import { dayKey, backupName, parseBackupName, toPrune, listBackups, backupBody, readBackupBody } from './backups.js';
 
@@ -174,7 +175,7 @@ export async function openCloud() {
   }
   const row = (state, images, name) => {
     const keys = Object.keys(images).filter((k) => typeof images[k] === 'string');
-    return { name: String(name || 'My tattoos').trim().slice(0, 80) || 'My tattoos', state, image_keys: keys, tattoos: Array.isArray(state.tattoos) ? state.tattoos.length : 0 };
+    return { name: cutText(String(name || 'My tattoos').trim(), 80) || 'My tattoos', state, image_keys: keys, tattoos: Array.isArray(state.tattoos) ? state.tattoos.length : 0 };
   };
 
   return {
@@ -183,7 +184,7 @@ export async function openCloud() {
     displayName(u = user) { return (u && (u.user_metadata?.name || '').trim()) || (u && u.email ? u.email.split('@')[0] : ''); },
 
     async signUp(email, password, name) {
-      const d = check(await sb.auth.signUp({ email, password, options: { data: name ? { name: String(name).slice(0, 60) } : {}, emailRedirectTo: homeUrl() } }));
+      const d = check(await sb.auth.signUp({ email, password, options: { data: name ? { name: cutText(String(name), 60) } : {}, emailRedirectTo: homeUrl() } }));
       return { needsConfirm: !d.session };
     },
     async signIn(email, password) { check(await sb.auth.signInWithPassword({ email, password })); },
@@ -191,7 +192,7 @@ export async function openCloud() {
     async sendCode(email, create = true) { check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: !!create, emailRedirectTo: homeUrl() } })); },
     async verifyCode(email, token) { check(await sb.auth.verifyOtp({ email, token: String(token).replace(/\s+/g, ''), type: 'email' })); },
     async setPassword(password) { check(await sb.auth.updateUser({ password })); },
-    async setName(name) { check(await sb.auth.updateUser({ data: { name: String(name).slice(0, 60) } })); },
+    async setName(name) { check(await sb.auth.updateUser({ data: { name: cutText(String(name), 60) } })); },
     // Settings that follow you (prefs.js): { at, s } in the user's own details, nothing else
     prefs() { const p = user && user.user_metadata && user.user_metadata.prefs; return p && typeof p === 'object' ? p : null; },
     async setPrefs(v) { const d = check(await sb.auth.updateUser({ data: { prefs: v } })); if (d && d.user) user = d.user; },
@@ -329,7 +330,7 @@ export async function openCloud() {
       const d = check(await sb.from('projects').update({ state, image_keys, rev: rev + 1, edited_by: this.displayName() || null }).eq('id', id).eq('rev', rev).select('id,name,rev,updated_at,shared'));
       return d && d[0] ? d[0] : { conflict: true };
     },
-    async rename(id, name) { check(await sb.from('projects').update({ name: String(name).trim().slice(0, 80) || 'My tattoos' }).eq('id', id).select('id')); },
+    async rename(id, name) { check(await sb.from('projects').update({ name: cutText(String(name).trim(), 80) || 'My tattoos' }).eq('id', id).select('id')); },
     async remove(id) { check(await sb.from('projects').update({ archived: true }).eq('id', id).select('id')); },
 
     // Working on a project together -----------------------------------------
@@ -373,7 +374,7 @@ export async function openCloud() {
       const me = uid(), ch = sb.channel(topic, { config: { presence: { key: me } } });
       const others = () => Object.entries(ch.presenceState()).filter(([k]) => k !== me).map(([k, metas]) => {
         const m = metas[metas.length - 1] || {};
-        return { id: k, name: typeof m.name === 'string' ? m.name.slice(0, 60) : '', look: typeof m.look === 'string' ? m.look.slice(0, 80) : null, rev: Number.isFinite(m.rev) ? m.rev : 0, at: Number.isFinite(m.at) ? m.at : 0, view: cleanView(m.view), point: cleanPoint(m.point), typing: typeof m.typing === 'string' && m.typing.length <= 80 ? m.typing : null };
+        return { id: k, name: typeof m.name === 'string' ? cutText(m.name, 60) : '', look: typeof m.look === 'string' ? m.look.slice(0, 80) : null, rev: Number.isFinite(m.rev) ? m.rev : 0, at: Number.isFinite(m.at) ? m.at : 0, view: cleanView(m.view), point: cleanPoint(m.point), typing: typeof m.typing === 'string' && m.typing.length <= 80 ? m.typing : null };
       });
       ch.on('presence', { event: 'sync' }, () => onSync(others()));
       await new Promise((res, rej) => {
@@ -381,7 +382,7 @@ export async function openCloud() {
         ch.subscribe((s) => { if (s === 'SUBSCRIBED') { clearTimeout(t); res(); } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') { clearTimeout(t); rej(new Error('Realtime ' + s)); } });
       }).catch((e) => { sb.removeChannel(ch); throw e; });
       return {
-        track: (meta) => ch.track({ name: String(meta.name || '').slice(0, 60), look: meta.look || null, rev: meta.rev || 0, view: cleanView(meta.view), point: cleanPoint(meta.point), typing: typeof meta.typing === 'string' ? meta.typing.slice(0, 80) : null, at: Date.now() }),
+        track: (meta) => ch.track({ name: cutText(String(meta.name || ''), 60), look: meta.look || null, rev: meta.rev || 0, view: cleanView(meta.view), point: cleanPoint(meta.point), typing: typeof meta.typing === 'string' ? meta.typing.slice(0, 80) : null, at: Date.now() }),
         others,
         leave: () => sb.removeChannel(ch),
       };

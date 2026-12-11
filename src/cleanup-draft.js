@@ -4,6 +4,7 @@
 // One draft at a time, in its own IndexedDB database `ink-atlas-cleanup-draft`, never in the project,
 // the backups or the account. Written a moment after each change and when the app leaves the screen,
 // cleared when Clean up closes with Done, Cancel or Discard.
+import { cutText } from './text-fit.js';
 const DB = 'ink-atlas-cleanup-draft', STORE = 'draft', KEY = 'current';
 // a draft older than this is left alone and cleared: the person has long moved on
 export const DRAFT_MAX_AGE = 14 * 24 * 3600 * 1000;
@@ -37,7 +38,7 @@ export function cleanDraft(d) {
   if (!Number.isFinite(d.at) || !Number.isFinite(d.fw) || !Number.isFinite(d.fh) || d.fw < 1 || d.fh < 1) return null;
   if (d.rect.x < 0 || d.rect.y < 0 || d.rect.x + d.rect.w > d.fw || d.rect.y + d.rect.h > d.fh) return null;
   return {
-    v: 1, tattooId: d.tattooId, img: d.img, name: typeof d.name === 'string' ? d.name.slice(0, 80) : '', sourceHash: d.sourceHash, openHash: d.openHash,
+    v: 1, tattooId: d.tattooId, img: d.img, name: typeof d.name === 'string' ? cutText(d.name, 80) : '', sourceHash: d.sourceHash, openHash: d.openHash,
     full: d.full, baseline: d.baseline, fw: d.fw, fh: d.fh, rect: { ...d.rect }, ref: { ...d.ref },
     opened: d.opened && isRect(d.opened.ref) ? { ref: { ...d.opened.ref }, fw: +d.opened.fw || 0, fh: +d.opened.fh || 0 } : null,
     hadSession: !!d.hadSession, tool: typeof d.tool === 'string' ? d.tool : '', steps: Math.max(0, Math.floor(+d.steps || 0)), at: d.at,

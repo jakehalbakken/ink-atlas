@@ -105,7 +105,7 @@ import { limbAxis, limbPlace, limbPoint, LimbDrag, rotFor, rotRound, shareRound,
 import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
-import { fitText } from './text-fit.js';
+import { fitText, cutText } from './text-fit.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -1516,7 +1516,7 @@ const SLOTS = [
 let slotI = 0;
 function nextSlot() { for (let i = 0; i < SLOTS.length; i++) { const s = SLOTS[(slotI++) % SLOTS.length]; const h = surfaceAt(new V3(...s[0]), new V3(...s[1])); if (h) return h; } return { pos: [0, 1.3, 0.12], normal: [0, 0, 1] }; }
 // a tattoo's name is kept to 60 letters, the same as a reopened save keeps it (QA batch 96)
-function tattooName(name) { return String(name || '').trim().slice(0, 60).trim() || 'Tattoo'; }
+function tattooName(name) { return cutText(String(name || '').trim(), 60).trim() || 'Tattoo'; }
 async function addImage(dataUrl, name, place) {
   if (commentOnly) { toast('You can comment and answer on this project, not add tattoos. Add it as a reference picture instead.'); return null; }
   const im = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = dataUrl; });
@@ -4412,7 +4412,7 @@ function renderReview(t) {
 // Looks good / Ask for a change save straight into the tattoo's review (the same field the
 // approval page's answers fill), with who said it and when, so everyone on the project sees it.
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const myName = () => ((account && account.displayName && account.displayName()) || '').slice(0, 60);
+const myName = () => cutText((account && account.displayName && account.displayName()) || '', 60);
 const workingTogether = () => { const st = account && account.status && account.status(); return !!(st && st.bind && st.bind.shared); };
 function renderAnswer(t) {
   const row = $('#approveRow'), box = $('#changeBox'); if (!row) return;
@@ -4439,7 +4439,7 @@ function approveAll() {
 }
 function setReview(verdict, note) {
   const t = sel(); if (!t) return;
-  const next = verdict ? { verdict, note: String(note || '').trim().slice(0, 300), by: myName(), at: todayIso() } : undefined;
+  const next = verdict ? { verdict, note: cutText(String(note || '').trim(), 300), by: myName(), at: todayIso() } : undefined;
   // Looks good tapped again on a yes already given today, or the same change asked again: no undo step, Redo kept (QA batch 85)
   if (JSON.stringify(next) === JSON.stringify(t.review)) { changeFor = null; renderAnswer(t); return; }
   snapshot();
@@ -4476,7 +4476,7 @@ function suggestEnd(send) {
   const moved = after && SUGGEST_KEYS.some((k) => JSON.stringify(after[k]) !== JSON.stringify(was[k]));
   if (!send || !moved) { commit(); refreshUndo(); if (send) toast('Move, size or turn it first, then send.'); return; }
   const h = skinHit(after.pos, after.normal);
-  const note = { id: uid(), text: $('#suggestNote').value.trim().slice(0, 500) || `Suggested a new spot for ${was.name || 'this tattoo'}`, by: myName(), at: todayIso(), tattooId: was.id, suggest: { tattooId: was.id, ...after } };
+  const note = { id: uid(), text: cutText($('#suggestNote').value.trim(), 500) || `Suggested a new spot for ${was.name || 'this tattoo'}`, by: myName(), at: todayIso(), tattooId: was.id, suggest: { tattooId: was.id, ...after } };
   if (h && h.faceIndex != null && h.barycoord) note.pin = { tri: h.faceIndex, w: [h.barycoord.x, h.barycoord.y, h.barycoord.z] };
   else { const k = nearestIndex(after.pos), I = bodyGeo.index.array; let tri = 0; for (let q = 0; q < I.length; q++) if (I[q] === k) { tri = Math.floor(q / 3); break; } const w = [0, 0, 0]; w[[I[tri * 3], I[tri * 3 + 1], I[tri * 3 + 2]].indexOf(k)] = 1; note.pin = { tri, w }; }
   snapshot(); state.notes = [...(Array.isArray(state.notes) ? state.notes : []), note]; commit(); refreshUndo();
@@ -4895,7 +4895,7 @@ function newFromOthers(before) {
   if (fresh.length) { const n = fresh[fresh.length - 1]; toast(`${n.by || 'Someone'} pinned a comment: "${(n.text || '').slice(0, 60)}${(n.text || '').length > 60 ? '…' : ''}"`, 'Show', () => { pinsOn(); openPin(n.id); turnToPin(n.id); }); return true; }
   for (const t of state.tattoos) {
     const r = t.review, was = before.reviews.get(t.id);
-    if (r && JSON.stringify(r) !== was && (r.by || '') !== myName()) { toast(r.verdict === 'approved' ? `${r.by || 'Someone'} said yes to ${t.name || 'a tattoo'}.` : `${r.by || 'Someone'} asked for a change on ${t.name || 'a tattoo'}: "${(r.note || '').slice(0, 60)}"`, 'Show', () => select(t.id, true)); return true; }
+    if (r && JSON.stringify(r) !== was && (r.by || '') !== myName()) { toast(r.verdict === 'approved' ? `${r.by || 'Someone'} said yes to ${t.name || 'a tattoo'}.` : `${r.by || 'Someone'} asked for a change on ${t.name || 'a tattoo'}: "${cutText(r.note || '', 60)}"`, 'Show', () => select(t.id, true)); return true; }
   }
   return false;
 }
@@ -6092,7 +6092,7 @@ $('#file').addEventListener('change', async (e) => {
     if (f.size > 10*1024*1024) { toast('Use a picture smaller than 10 MiB.'); continue; }
     const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
     if (typeof url !== 'string') continue;
-    snap(); const t = await addImage(url, f.name.replace(/\.[^.]+$/, '').slice(0, 100), first ? viewCenterSpot() : null); if (t) {first = false;last = t;}
+    snap(); const t = await addImage(url, cutText(f.name.replace(/\.[^.]+$/, ''), 100), first ? viewCenterSpot() : null); if (t) {first = false;last = t;}
   }
   if (last) {
     // written straight away, not after the usual short wait: a new picture is the work most at risk
@@ -7597,7 +7597,7 @@ async function sleeveBackNow(file) {
       if (art && art.empty) left.erased.push(t.name || 'Tattoo'); else if (art) changes.push({ id: t.id, ...art, blend: layer.blend });
       for (const p of sleevePieces(past, ix, inside)) if (p.off) left.off++; else pieces.push({ ...p, name: (t.name || 'Tattoo') + ' extra' });
     } else {
-      const base = kind.kind === 'new' && layer.name.trim().toLowerCase() !== SC.NEW_NAME.toLowerCase() && !/^layer \d+$/i.test(layer.name.trim()) ? layer.name.trim().slice(0, 100) : 'Sleeve piece';
+      const base = kind.kind === 'new' && layer.name.trim().toLowerCase() !== SC.NEW_NAME.toLowerCase() && !/^layer \d+$/i.test(layer.name.trim()) ? cutText(layer.name.trim(), 100) : 'Sleeve piece';
       for (const p of sleevePieces(back, ix, null)) if (p.off) left.off++; else pieces.push({ ...p, name: base });
     }
   }

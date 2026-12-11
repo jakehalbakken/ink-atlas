@@ -5,6 +5,7 @@
 // side it is on, and Sort into areas files every tattoo that is not in a folder of your own into a
 // folder for its area. A folder made this way carries `area` (its area's own name, kept when the
 // folder is renamed), an optional field on the existing groups list, so no migration.
+import { cutText } from './text-fit.js';
 
 // The areas in the order the panel lists them, head to foot, left before right.
 const SIDED = ['upper arm', 'forearm', 'hand', 'ribs', 'thigh', 'lower leg', 'foot'];
@@ -87,7 +88,7 @@ export function unfolder(state, groupId) {
 }
 // Rename a folder (60 characters at most). Its area, if it has one, stays, so a later sort still uses it.
 export function renameFolder(state, groupId, name) {
-  const label = String(name || '').trim().slice(0, 60); if (!label) return false;
+  const label = cutText(String(name || '').trim(), 60); if (!label) return false;
   const g = (state.groups || []).find((x) => x && x.id === groupId); if (!g || g.name === label) return false;
   g.name = label; return true;
 }

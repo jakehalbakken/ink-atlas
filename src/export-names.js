@@ -2,6 +2,7 @@
 // "Ink Atlas - <project> - <what it is> <n>.<ext>", and n counts up from the last export
 // of that kind in that project. Pure maths here; the counts live on the device (localStorage
 // `ia-export-n`), never in the project, so nothing about a save or an account copy changes.
+import { cutText } from './text-fit.js';
 
 const BAD = /[\\/:*?"<>|\u0000-\u001f]+/g;
 const clean = (s) => String(s || '').replace(BAD, ' ').replace(/\s+/g, ' ').trim();
@@ -23,7 +24,7 @@ export function kindOf(file, project = '') {
   b = clean(b.replace(/[_-]+/g, ' '));
   const p = clean(project);
   if (p && b.toLowerCase().startsWith(p.toLowerCase() + ' ')) b = b.slice(p.length + 1).trim();
-  b = b.slice(0, 60).trim() || 'Export';
+  b = cutText(b, 60).trim() || 'Export';
   return b[0].toUpperCase() + b.slice(1);
 }
 

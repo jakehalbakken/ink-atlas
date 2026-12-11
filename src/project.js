@@ -1,3 +1,4 @@
+import { cutText } from './text-fit.js';
 import { sessionKeys } from './cleanup-store.js';
 // Checks and repairs a project state before it is allowed to replace the working one.
 // Used for the save on this device, backup files and recovery copies alike.
@@ -44,7 +45,7 @@ export function cleanState(raw, hasImage) {
     if (!t || typeof t !== 'object' || Array.isArray(t) || typeof t.img !== 'string' || !hasImage(t.img) || out.length >= MAX_TATTOOS) { dropped++; continue; }
     if (typeof t.id !== 'string' || !t.id || seen.has(t.id)) t.id = uid();
     seen.add(t.id);
-    t.name = typeof t.name === 'string' && t.name.trim() ? t.name.slice(0, 60) : 'Tattoo';
+    t.name = typeof t.name === 'string' && t.name.trim() ? cutText(t.name, 60) : 'Tattoo';
     t.aspect = num(t.aspect) && t.aspect >= 0.05 && t.aspect <= 20 ? t.aspect : 0; // 0 = work it out from the picture
     t.width = num(t.width) ? clamp(t.width, 0.012, 0.9) : 0.11;
     t.rot = num(t.rot) ? t.rot : 0;
@@ -54,9 +55,9 @@ export function cleanState(raw, hasImage) {
     if (t.status !== 'existing' && t.status !== 'planned') delete t.status;
     if (t.fromLayer !== undefined && (typeof t.fromLayer !== 'string' || t.fromLayer.length > 100)) delete t.fromLayer;
     // a note for the artist and, for ink already on, who did it and when (optional)
-    if (t.note !== undefined) { if (typeof t.note === 'string' && t.note.trim()) t.note = t.note.slice(0, 500); else delete t.note; }
+    if (t.note !== undefined) { if (typeof t.note === 'string' && t.note.trim()) t.note = cutText(t.note, 500); else delete t.note; }
     if (t.sittings !== undefined) { const m = t.sittings, c = {}; if (m && typeof m === 'object' && !Array.isArray(m)) { if (typeof m.start === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(m.start)) c.start = m.start; if ([2, 3, 4, 6, 8].includes(m.gap)) c.gap = m.gap; if (typeof m.away === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(m.away)) c.away = m.away; } if (Object.keys(c).length) t.sittings = c; else delete t.sittings; }
-    if (t.made !== undefined) { const m = t.made, c = {}; if (m && typeof m === 'object' && !Array.isArray(m)) { for (const k of ['artist', 'studio']) if (typeof m[k] === 'string' && m[k].trim()) c[k] = m[k].trim().slice(0, 60); if (typeof m.when === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.when)) c.when = m.when; } if (Object.keys(c).length) t.made = c; else delete t.made; }
+    if (t.made !== undefined) { const m = t.made, c = {}; if (m && typeof m === 'object' && !Array.isArray(m)) { for (const k of ['artist', 'studio']) if (typeof m[k] === 'string' && m[k].trim()) c[k] = cutText(m[k].trim(), 60); if (typeof m.when === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.when)) c.when = m.when; } if (Object.keys(c).length) t.made = c; else delete t.made; }
     cleanVersions(t, hasImage); // earlier artwork of this tattoo (optional)
     cleanLook(t); // blend mode and colour adjustments (optional)
     if (t.warp !== undefined) { const w = cleanWarp(t.warp); if (w) t.warp = w; else delete t.warp; } // a shape it is warped into (optional)
@@ -76,7 +77,7 @@ export function cleanState(raw, hasImage) {
   if (Array.isArray(s.notes)) for (const n of s.notes) {
     if (!n || typeof n !== 'object' || Array.isArray(n)) continue;
     if (n.pin !== undefined) { const p = cleanPin(n.pin); if (p) n.pin = p; else delete n.pin; }
-    if (n.by !== undefined) { if (typeof n.by === 'string') n.by = n.by.slice(0, 60); else delete n.by; }
+    if (n.by !== undefined) { if (typeof n.by === 'string') n.by = cutText(n.by, 60); else delete n.by; }
     if (n.at !== undefined && !(typeof n.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.at))) delete n.at;
     // replies to a pinned comment, and who marked it resolved (optional)
     if (n.replies !== undefined) { const r = cleanReplies(n.replies); if (r.length) n.replies = r; else delete n.replies; }
@@ -97,7 +98,7 @@ const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 // who did something and on which day: { by?, at? }
 export function cleanWho(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const o = {}; if (typeof v.by === 'string' && v.by) o.by = v.by.slice(0, 60); if (isDay(v.at)) o.at = v.at;
+  const o = {}; if (typeof v.by === 'string' && v.by) o.by = cutText(v.by, 60); if (isDay(v.at)) o.at = v.at;
   return o;
 }
 // replies to a pinned comment: [{ id, text, by?, at? }], at most 50
@@ -109,7 +110,7 @@ export function cleanReplies(list) {
     if (out.length >= MAX_REPLIES) break;
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || seen.has(r.id) || typeof r.text !== 'string' || !r.text.trim()) continue;
     seen.add(r.id);
-    out.push({ id: r.id.slice(0, 40), text: r.text.slice(0, 500), ...cleanWho(r) });
+    out.push({ id: r.id.slice(0, 40), text: cutText(r.text, 500), ...cleanWho(r) });
   }
   return out;
 }
@@ -134,7 +135,7 @@ export function cleanReacts(list) {
   for (const r of list) {
     if (out.length >= MAX_REACTS) break;
     if (!r || typeof r !== 'object' || !kinds.has(r.e) || typeof r.by !== 'string' || !r.by.trim()) continue;
-    const by = r.by.slice(0, 60), id = (r.e + '|' + by).slice(0, 80);
+    const by = cutText(r.by, 60), id = cutText(r.e + '|' + by, 80);
     if (seen.has(id)) continue;
     seen.add(id); out.push({ id, e: r.e, by });
   }
@@ -154,8 +155,8 @@ export function cleanRefs(list, hasImage, tattooIds) {
     seen.add(r.id);
     const c = { id: r.id, img: r.img };
     if (typeof r.tattooId === 'string' && tattooIds.has(r.tattooId)) c.tattooId = r.tattooId;
-    if (typeof r.note === 'string' && r.note.trim()) c.note = r.note.trim().slice(0, 300);
-    if (typeof r.by === 'string' && r.by.trim()) c.by = r.by.slice(0, 60);
+    if (typeof r.note === 'string' && r.note.trim()) c.note = cutText(r.note.trim(), 300);
+    if (typeof r.by === 'string' && r.by.trim()) c.by = cutText(r.by, 60);
     if (typeof r.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.at)) c.at = r.at;
     if (Number.isFinite(r.aspect) && r.aspect > 0.05 && r.aspect < 20) c.aspect = r.aspect;
     out.push(c);

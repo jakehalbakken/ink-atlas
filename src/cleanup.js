@@ -1,4 +1,5 @@
 // Local-only artwork editor. The caller retains the untouched source artwork.
+import { cutText } from './text-fit.js';
 import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, wandMask, growSimilar, selectSimilar, refineMask, borderColor, removeBackground, brightnessContrast, levels, curveLut, threshold, sharpen, blur, applyMasked, histogram, autoLevels } from './cleanup-tools.js';
 import { createMultiTap } from './multi-tap.js';
 import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, inkBounds, identityFor, pieceToLocal, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from './cleanup-select.js';
@@ -643,7 +644,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       const r = stage.getBoundingClientRect(), c = workPt(r.left + r.width / 2, r.top + r.height / 2);
       const cx = Math.max(0, Math.min(work.width, c.x)), cy = Math.max(0, Math.min(work.height, c.y));
       const s = Math.max(0.05, Math.min(20, 0.6 * work.width / w, 0.6 * work.height / h)), T = { cx, cy, s, rot: 0, fx: 1, fy: 1 };
-      float = { src, mask: null, w, h, T, T0: { ...T }, copy: true, placed: true, name: String(name).slice(0, 80), opacity: 1, blend: 'source-over' };
+      float = { src, mask: null, w, h, T, T0: { ...T }, copy: true, placed: true, name: cutText(String(name), 80), opacity: 1, blend: 'source-over' };
       setSel(null); pendingBox = null; nudge = null; layerGo = -1; used.add('image'); draw();
       say('Picture added. Drag it, size it with the corners, then tap Place it.');
       return true;
