@@ -105,6 +105,7 @@ import { limbAxis, limbPlace, limbPoint, LimbDrag, rotFor, rotRound, shareRound,
 import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
+import { fitText } from './text-fit.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -4139,6 +4140,7 @@ const SHOW = {
   sleeve: () => { toggle('#share', true); return ['#cSleeve', 'Tap for each arm and leg’s skin laid flat with your tattoos on it, the way artists plan a sleeve.']; },
   mirror: () => { toggle('#share', true); return ['#cMirror', 'Tap for this view beside how it looks in a mirror, where lettering reads backwards.']; },
   bodyChange: () => { toggle('#share', true); return ['#cBodyChange', 'Tap for your tattoo on a slimmer, a heavier and a more muscular body, grown or shrunk with the skin under it.']; },
+  sheetNames: () => { toggle('#share', true); return ['#cSheet', 'The artist sheet now shows each tattoo\'s whole name, or as many words as fit and then …, never cut off part way through a word.']; },
   flatFiles: () => { toggle('#share', true); return ['#cSheet', 'The artist sheet and Print at real size now show each tattoo mirrored, flipped and bent the way it sits on you.']; },
   distance: () => { toggle('#share', true); return ['#cDistance', 'Tap for your tattoo close up, across a table, a room and a street, with the detail an eye can’t make out at each distance run together.']; },
   agingSheet: () => { toggle('#share', true); return ['#cAging', 'Tap for your tattoo fresh, healed, at 10 and 20 years, in one picture.']; },
@@ -7795,10 +7797,10 @@ async function artistSheet() {
     // the thumbnail reads as the tattoo does on the body: bent, mirrored and upside down as it is there
     if (t.flip || t.imageTopDown === false || warpOf(t)) markTried('flatFiles');
     const dr = asDrawn(t, 512), im = dr.im; if (im) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(114 / iw, 114 / ih), w = iw * k, h = ih * k; g.save(); g.translate(1145, y + 65); g.scale(dr.t.flip ? -1 : 1, dr.t.imageTopDown === false ? -1 : 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
-    g.fillStyle = '#17181d'; g.font = '600 28px Figtree, system-ui, sans-serif'; g.fillText(t.name.slice(0, 30), 1236, y + 50);
+    g.fillStyle = '#17181d'; g.font = '600 28px Figtree, system-ui, sans-serif'; g.fillText(fitText((x) => g.measureText(x).width, t.name || 'Tattoo', 500), 1236, y + 50);
     g.fillStyle = '#5b6070'; g.font = '23px Figtree, system-ui, sans-serif'; g.fillText(sizeText(t).replace(/\s+/g, ' '), 1236, y + 90);
     const extra = t.status === 'existing' ? madeText(t.made) : (t.note || '').replace(/\s+/g, ' ');
-    if (extra) { g.font = 'italic 21px Figtree, system-ui, sans-serif'; let e = extra; while (e.length > 4 && g.measureText(e).width > 500) e = e.slice(0, -2); if (e !== extra) e = e.replace(/\s*\S*$/, '') + '…'; g.fillText(e, 1236, y + 124); }
+    if (extra) { g.font = 'italic 21px Figtree, system-ui, sans-serif'; g.fillText(fitText((x) => g.measureText(x).width, extra, 500), 1236, y + 124); }
     y += 152;
   }
   g.fillStyle = '#8a8f9c'; g.font = '20px Figtree, system-ui, sans-serif'; g.fillText('Sizes are approximate. Confirm scale on skin with your artist.', 1080, 1250);
