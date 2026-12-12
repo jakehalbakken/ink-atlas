@@ -4,6 +4,7 @@
 // The caller owns history: live(fn) changes the tattoo for the screen (one undo step from the
 // first change), done() closes that step. Nothing here touches the artwork itself.
 import { BLEND_GROUPS, blendOf, blendName, blendLetter, adjustOf, cleanAdjust, ADJUST_DEFAULT, DEFAULT_BLEND } from './ink-look.js';
+import { fitInto } from './text-fit.js';
 
 export const MODE_TIPS = {
   multiply: 'Darkens the skin like real ink. White paper drops out.',
@@ -141,7 +142,7 @@ export function createInkLook(o) {
     const t = o.get(); if (!t) { close(); return; }
     const keep = host.scrollTop;
     const a = adjustOf(t), mode = blendOf(t), locked = !!t.locked;
-    $('#lkName').textContent = t.name || 'Tattoo';
+    fitInto($('#lkName'), t.name || 'Tattoo');
     $('#lkLocked').hidden = !locked; host.classList.toggle('locked', locked);
     for (const b of modes.querySelectorAll('.lk-mode')) { b.setAttribute('aria-pressed', String(b.dataset.blend === mode)); b.disabled = locked; }
     $('#lkTip').textContent = `${blendName(mode)}: ${MODE_TIPS[mode] || ''}`;

@@ -105,7 +105,7 @@ import { limbAxis, limbPlace, limbPoint, LimbDrag, rotFor, rotRound, shareRound,
 import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
-import { fitText, cutText, firstLetter } from './text-fit.js';
+import { fitText, cutText, firstLetter, fitInto } from './text-fit.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -4783,7 +4783,7 @@ function openRefs(filter, refId) {
   toggle('#planMenu', false);
   refsUi.filter = filter && filter !== 'all' && state.tattoos.some((t) => t.id === filter) ? filter : 'all';
   refsUi.open = refId && refList().some((r) => r.id === refId) ? refId : null;
-  renderRefs(); toggle('#refs', true);
+  toggle('#refs', true); renderRefs();
 }
 function renderRefs() {
   const all = refList(), t = refsUi.filter === 'all' ? null : state.tattoos.find((x) => x.id === refsUi.filter);
@@ -4807,7 +4807,7 @@ function renderRefs() {
   const pick = (f, label) => el('button', { class: 'btn', type: 'button', 'aria-pressed': String(refsUi.filter === f), text: label, onclick: () => { refsUi.filter = f; renderRefs(); } });
   const s = sel();
   seg.append(pick('all', `Everything (${all.length})`));
-  const forT = t || s; if (forT) seg.append(pick(forT.id, `${forT.name || 'Tattoo'} (${all.filter((r) => r.tattooId === forT.id).length})`));
+  const forT = t || s; if (forT) { const n = all.filter((r) => r.tattooId === forT.id).length, b = pick(forT.id, ''); b.setAttribute('aria-label', `${forT.name || 'Tattoo'} (${n})`); seg.append(b); fitInto(b, forT.name || 'Tattoo', ` (${n})`); }
   const list = t ? all.filter((r) => r.tattooId === t.id) : all;
   const grid = $('#refsGrid'); grid.replaceChildren();
   for (const r of list) {

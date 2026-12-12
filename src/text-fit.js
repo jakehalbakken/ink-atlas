@@ -63,3 +63,23 @@ export function fitEnd(fits, text) {
   if (best) return make(best);
   return fits('…' + tail) ? '…' + tail : letters.slice(0, 1).join('') + '…';
 }
+
+// Put text into an element that shows one line, keeping the end of the text when it is
+// cut (fitEnd), with an optional suffix such as " (3)" that is always kept whole. The full
+// text stays in data-fit-full, and the element is fitted again when the window changes size.
+let refitting = false;
+export function fitInto(elm, text, suffix = '') {
+  if (!elm) return;
+  const full = String(text == null ? '' : text);
+  elm.dataset.fitFull = full; elm.dataset.fitSuffix = suffix;
+  elm.textContent = full + suffix;
+  if (!elm.isConnected || !elm.clientWidth) return;
+  const fits = (s) => { elm.textContent = s + suffix; return elm.scrollWidth <= elm.clientWidth + 1; };
+  elm.textContent = fitEnd(fits, full) + suffix;
+  if (!refitting && typeof addEventListener === 'function') {
+    refitting = true;
+    let raf = 0;
+    const again = () => { raf = 0; for (const e of document.querySelectorAll('[data-fit-full]')) fitInto(e, e.dataset.fitFull, e.dataset.fitSuffix || ''); };
+    addEventListener('resize', () => { if (!raf) raf = requestAnimationFrame(again); });
+  }
+}
