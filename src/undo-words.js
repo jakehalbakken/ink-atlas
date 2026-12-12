@@ -1,7 +1,9 @@
 // What an undo or redo step changed, in a few plain words for a toast: "moving Rose",
 // "adding 2 tattoos", "the body shape". Pure: compares two saved states (before and after the
 // step). Returns '' when nothing it can name changed.
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// numbers to 9 decimal places: re-reading a tattoo's place can change its last decimal, which is no change
+const steady = (k, v) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e6 ? Math.round(v * 1e9) / 1e9 || 0 : v);
+const same = (a, b) => JSON.stringify(a, steady) === JSON.stringify(b, steady);
 // one tattoo's change, the most telling field first
 const FIELDS = [
   ['pos', 'moving'], ['width', 'resizing'], ['rot', 'turning'], ['img', 'the artwork of'], ['versions', 'the artwork of'],
@@ -63,6 +65,11 @@ export function changeWords(before, after) {
   if (diff('unplacedTattoos')) return 'the unplaced tattoos';
   if (diff('artworks')) return 'the artwork library';
   if (diff('projectName')) return 'renaming the project';
+  if (diff('regions')) return 'the measured wrap';
+  if (diff('layouts')) return 'the saved layouts';
+  if (diff('checkpoints')) return 'the checkpoints';
+  if (diff('artworkBoards')) return 'the artwork boards';
+  if (diff('views')) return 'the saved views';
   if (diff('groups')) {
     const was = [...folderBefore.values()], now = [...folderAfter.values()];
     const renamed = was.length === now.length && was.every((g, i) => now[i].id === g.id) ? was.filter((g, i) => g.name !== now[i].name) : [];

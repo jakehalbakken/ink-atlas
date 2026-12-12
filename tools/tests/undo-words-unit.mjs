@@ -57,6 +57,17 @@ assert.equal(changeWords(null, S()), '');
 assert.equal(undoToast('moving Rose'), 'Undid moving Rose.');
 assert.equal(undoToast('moving Rose', true), 'Redid moving Rose.');
 assert.equal(undoToast(''), 'Undone.');
+// the measured wrap, saved layouts, checkpoints and artwork boards are named too, never "the last change" (QA batch 124)
+assert.equal(changeWords(S(t()), { ...S(t()), regions: [{ id: 'r1', limb: 'leftCalf' }] }), 'the measured wrap');
+assert.equal(changeWords({ ...S(t()), regions: [{ id: 'r1', levels: [{ circ: 228 }] }] }, { ...S(t()), regions: [{ id: 'r1', levels: [{ circ: 230 }] }] }), 'the measured wrap');
+assert.equal(changeWords(S(t()), { ...S(t()), layouts: [{ id: 'l1', name: 'Rose at 3 in', state: S(t()) }] }), 'the saved layouts');
+assert.equal(changeWords(S(t()), { ...S(t()), checkpoints: [{ id: 'c1', name: 'Before the sleeve', state: S(t()) }] }), 'the checkpoints');
+assert.equal(changeWords(S(t()), { ...S(t()), artworkBoards: [{ id: 'b1', name: 'Flowers', entryIds: [] }] }), 'the artwork boards');
+assert.equal(changeWords(S(t()), { ...S(t()), views: [{ id: 'v1', name: 'Left arm' }] }), 'the saved views');
+// saving a layout re-reads every tattoo's place, which can change its last decimal; that is no change to the tattoo
+assert.equal(changeWords(S(t({ normal: [0.9632270012127045, 0.18344211595141396, -0.19632303540351234] })), { ...S(t({ normal: [0.9632270012127043, 0.18344211595141394, -0.19632303540351229] })), layouts: [{ id: 'l1', name: 'First layout', state: S(t()) }] }), 'the saved layouts');
+assert.equal(changeWords(S(t()), S(t({ pos: [0.0000000000000001, 1, 0.1] }))), '');
+assert.equal(w([t()], [t({ pos: [0.0005, 1, 0.1] })]), 'moving Rose');
 console.log('PASS undo-words-unit');
 // the history list: newest first, each with how many undos reach before it
 {
