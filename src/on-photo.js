@@ -7,6 +7,7 @@
 import { loadPoseFinder, releasePoseFinder } from './body-match.js';
 import { fitPhoto, mirrorPoints, turnPoints, exifFocal35 } from './photo-pose.js';
 import { still, moved, layerMatrix, corners, pick, groupCentre, moveOne, moveAll, twoFinger, MIN_S, MAX_S } from './photo-layers.js';
+import { fitInto } from './text-fit.js';
 
 const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/';
 const MAX = 2048; // the longest side a photo is worked at
@@ -195,7 +196,7 @@ export function createOnPhoto(api) {
     fitC.hidden = !S.showFit;
     $('#opPicked').hidden = !L;
     if (L) {
-      $('#opPickedName').textContent = L.name;
+      fitInto($('#opPickedName'), L.name);
       $('#opOne').hidden = !moved(L.nudge);
       const sz = $('#rOpSize'), tu = $('#rOpTurn');
       if (!S.g) { sz.value = Math.round(L.nudge.s * 100); tu.value = Math.round(((L.nudge.r * 180 / Math.PI) % 360 + 540) % 360 - 180); }
@@ -230,7 +231,8 @@ export function createOnPhoto(api) {
       const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'op-eye' + (p.off.has(L.id) ? ' off' : ''); eye.dataset.eye = L.id;
       eye.setAttribute('aria-label', (p.off.has(L.id) ? 'Show ' : 'Hide ') + L.name); eye.setAttribute('aria-pressed', String(!p.off.has(L.id)));
       eye.innerHTML = p.off.has(L.id) ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.6 6.6A17 17 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4.2-1"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/></svg>';
-      line.append(b, eye); box.append(line);
+      b.setAttribute('aria-label', `${L.name}, ${kd.textContent}`);
+      line.append(b, eye); box.append(line); fitInto(nm, L.name);
     }
   }
   // each layer as its own little canvas, made once per photo, and again from its own pixels
@@ -396,7 +398,7 @@ export function createOnPhoto(api) {
   $('#opPrev').addEventListener('click', () => { if (S.at > 0) { S.at--; S.sel = null; show(); } });
   $('#opNext').addEventListener('click', () => { if (S.at < S.photos.length - 1) { S.at++; S.sel = null; show(); } });
   $('#opSave').addEventListener('click', save);
-  $('#opLayersFold').addEventListener('click', () => { S.fold = !S.fold; layersList(); });
+  $('#opLayersFold').addEventListener('click', () => { S.fold = !S.fold; layersList(); for (const e of $('#opLayersList').querySelectorAll('[data-fit-full]')) fitInto(e, e.dataset.fitFull); });
   $('#opLayersList').addEventListener('click', (e) => {
     const p = cur(); if (!p) return;
     const eye = e.target.closest('[data-eye]');
