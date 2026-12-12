@@ -4048,6 +4048,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
+  plainSketch: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its steps, buttons and messages are in everyday words now.']; },
   plainPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Its tips and the measure line are in everyday words now.']; },
   plainLineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos. It asks which tattoo to move, what to do and what to line it up with.']; },
   plainCancel: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos. The button that leaves without saving reads Cancel, and the weight slider reads Weight.']; },

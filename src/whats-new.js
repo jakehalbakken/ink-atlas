@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'plainSketch', date: '2026-12-12', title: 'Sketch on a body patch in plain words', how: 'In Share, open Sketch on a body patch. Its steps, buttons and messages now use everyday words, like Save the guide, Bring in your drawing and Add to body.', show: 'plainSketch' },
   { id: 'plainPins', date: '2026-12-12', title: 'Pins and drawing in plain words', how: 'In Plan, open Pins and drawing on the body. Its tips and the measure line now use everyday words, like rough length along the skin, and tell you which button keeps your changes.', show: 'plainPins' },
   { id: 'plainLineUp', date: '2026-12-12', title: 'Line up tattoos in plain words', how: 'In Plan, open Line up tattoos. It now asks which tattoo to move, what to do and what to line it up with, and explains each choice in everyday words.', show: 'plainLineUp' },
   { id: 'plainCancel', date: '2026-12-12', title: 'Cancel reads Cancel', how: 'In Plan, open Line up with your photos or Pins and drawing on the body. The button that leaves without saving now reads Cancel, and the photo screen calls its weight slider Weight, as Body does.', show: 'plainCancel' },
