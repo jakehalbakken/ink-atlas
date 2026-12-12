@@ -291,7 +291,11 @@ export function createLayersDock(o) {
       state.tattoos.map((t) => [t.id, t.name, t.hidden, t.status, t.locked, t.group, t.img, !!images[t.img], t.blend || '', t.adjust || null, o.badges?.(t) || null])]);
     if (key === lastKey) return; lastKey = key;
     const all = state.tattoos, planned = all.filter((t) => kindOf(t) === 'planned').length, existing = all.length - planned;
-    $('#ldCount').textContent = all.length ? `${all.length} on the body` + (k.planned || k.existing ? ', some hidden' : '') : 'Nothing placed yet'; $('#ldCount').title = $('#ldCount').textContent;
+    // The line under Layers has room for about ten letters beside the add buttons on every iPad,
+    // so it stays short: the switch under it already gives the counts (QA batch 120).
+    const hid = all.filter((t) => t.hidden || k[kindOf(t)]).length;
+    $('#ldCount').textContent = !all.length ? 'None yet' : hid ? `${hid} hidden` : `${all.length} placed`;
+    $('#ldCount').title = all.length ? `${all.length} on the body` + (hid ? `, ${hid} hidden` : '') : 'Nothing placed yet';
     const tg = $('#ldToggle'); tg.innerHTML = open ? FOLD : STACK + (all.length ? `<span class="ld-badge">${all.length}</span>` : '');
     tg.setAttribute('aria-label', open ? 'Fold the layers away' : `Show layers, ${all.length} ${all.length === 1 ? 'tattoo' : 'tattoos'}`); tg.setAttribute('aria-expanded', String(open)); tg.title = open ? 'Fold away' : 'Layers';
     for (const [b, kind, n, word] of [[$('#ldPlanned'), 'planned', planned, 'planned'], [$('#ldExisting'), 'existing', existing, 'on my skin']]) {
