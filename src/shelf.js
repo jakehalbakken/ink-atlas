@@ -12,6 +12,12 @@ export function shelfCopyName(used, name) {
   for (let n = 2; n < 999; n++) if (!used.has(fit(` copy ${n}`))) return fit(` copy ${n}`);
   return fit(' copy');
 }
+// A project named for a step on it, like "Rose · fitted copy": an earlier step's ending comes off
+// first, so fitting twice never reads "· fitted copy · fitted copy", and the name stays within 80
+export function stepName(name, end) {
+  const base = nameOf(name).replace(/( · (fitted copy|before fitting))+$/, '') || 'Untitled project';
+  return cutText(base, 80 - end.length).trimEnd() + end;
+}
 const idOf = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 function snapshotOf(value) {
   if (!value || !value.state || !Array.isArray(value.state.tattoos) || !value.images || typeof value.images !== 'object') throw new Error('This project cannot be copied safely.');

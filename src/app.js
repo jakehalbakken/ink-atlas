@@ -26,7 +26,7 @@ import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage,
 import { fromClipboard, fromPasteData, fetchImage, pasteProblem } from './clip-paste.js';
 import * as SC from './sleeve-canvas.js';
 import * as SS from './sleeve-sheet.js';
-import { openShelf, openProjectShelf } from './shelf.js';
+import { openShelf, openProjectShelf, stepName } from './shelf.js';
 import { tatText } from './tattoo-count.js';
 import { createAccount } from './account.js';
 import { emailCodes } from './cloud.js';
@@ -4048,6 +4048,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
+  fittedName: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos, change the height and tap Save as a new project. Do it again on that copy: its name keeps one fitted copy ending.']; },
   bodyPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Tap Save notes and drawing without changing anything: Undo stays as it was.']; },
   artLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Every picture in the project shows on its card, and Show original sources shows what you first added.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
@@ -6695,9 +6696,9 @@ $('#openPhotoFit').addEventListener('click',oneAtATime(async()=>{
  try{const {openPhotoFit}=await import('./photo-fit.js');await openPhotoFit({THREE,state:JSON.parse(before),bodyMaterial:skinMat,onApplyCopy:async params=>{
   if(JSON.stringify(state)!==before)throw new Error('The project changed. Reopen the fitting preview.');
   const proposed=cleanState({...state,figure:params.figure,muscle:params.muscle,weight:params.weight,heightCm:params.heightCm,fit:params.fit},k=>!!images[k]).state;
-  const shelf=await openProjectShelf();try{await shelf.create((state.projectName||'My tattoos')+' · before fitting',{state,images:await usedData()});}finally{shelf.close();}
+  const shelf=await openProjectShelf();try{await shelf.create(stepName(state.projectName||'My tattoos',' · before fitting'),{state,images:await usedData()});}finally{shelf.close();}
   if(JSON.stringify(state)!==before)throw new Error('The project changed. Its earlier copy is safely kept, but fitting was not applied.');
-  snapshot();reshape(()=>{for(const k of ['figure','muscle','weight','heightCm','fit'])state[k]=proposed[k];});state.projectName=(state.projectName||'My tattoos')+' · fitted copy';if(account)account.unbind();commit();fullBody();toast('Fitted copy opened. The original is kept in Projects.');
+  snapshot();reshape(()=>{for(const k of ['figure','muscle','weight','heightCm','fit'])state[k]=proposed[k];});state.projectName=stepName(state.projectName||'My tattoos',' · fitted copy');if(account)account.unbind();commit();fullBody();toast('Fitted copy opened. The original is kept in Projects.');
  }});}catch(e){toast('Could not open photo fitting: '+e.message);}
 }));
 $('#openNotes').addEventListener('click',oneAtATime(async()=>{
