@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'plainLineUp', date: '2026-12-12', title: 'Line up tattoos in plain words', how: 'In Plan, open Line up tattoos. It now asks which tattoo to move, what to do and what to line it up with, and explains each choice in everyday words.', show: 'plainLineUp' },
   { id: 'plainCancel', date: '2026-12-12', title: 'Cancel reads Cancel', how: 'In Plan, open Line up with your photos or Pins and drawing on the body. The button that leaves without saving now reads Cancel, and the photo screen calls its weight slider Weight, as Body does.', show: 'plainCancel' },
   { id: 'fittedCopyName', date: '2026-12-12', title: 'Fitted copies are named once', how: 'In Plan, tap Line up with your photos and save a fitted copy, then fit that copy again. Its name keeps one fitted copy ending instead of adding another each time, the copy kept in Projects says before fitting once, and a long name is cut to fit with its ending kept.', show: 'fittedName' },
   { id: 'undoNamesWrapAndLayouts', date: '2026-12-12', title: 'Undo names the measured wrap and saved layouts', how: 'Save a layout, a checkpoint or a view in Plan > Layouts and views, or change a number in Measured wrap, then tap Undo. The note now says Undid the saved layouts, the checkpoints, the saved views or the measured wrap, where it used to name a tattoo you never touched or just say A change. Go back to lists them the same way.', show: 'undoWords' },
