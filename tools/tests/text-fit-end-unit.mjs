@@ -1,0 +1,23 @@
+// QA batch 121: fitEnd shortens a name in the middle so its ending shows.
+import assert from 'node:assert/strict';
+import { fitEnd } from '../../src/text-fit.js';
+const by = (n) => (x) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(x)].length <= n;
+assert.equal(fitEnd(by(40), 'Rose'), 'Rose', 'a short name is left alone');
+assert.equal(fitEnd(by(40), '  Rose   leaf '), 'Rose leaf', 'spaces tidied');
+const l = fitEnd(by(22), 'Sunflower stem with leaves (left)'), r = fitEnd(by(22), 'Sunflower stem with leaves (right)');
+assert.ok(l.endsWith('… (left)') && r.endsWith('… (right)'), `a side copy keeps its side: ${l} / ${r}`);
+assert.ok(by(22)(l) && by(22)(r), 'and fits');
+assert.ok(l.startsWith('Sunflower'), 'the start is kept');
+assert.notEqual(l, r, 'the two read apart');
+const w = fitEnd(by(14), 'Big traditional panther head');
+assert.ok(w.endsWith('…head') || w.endsWith('… head') || w.endsWith('head'), `a short last word is kept: ${w}`);
+assert.ok(by(14)(w));
+const long = 'W'.repeat(60), f = fitEnd(by(20), long);
+assert.ok(by(20)(f) && f.includes('…') && f.endsWith('WWWWWW'), `one long word keeps its last letters: ${f}`);
+const emo = fitEnd(by(10), '🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹 (left)');
+assert.ok(by(10)(emo) && !/�/.test(emo) && emo.endsWith('(left)'), `emoji stay whole: ${emo}`);
+for (const ch of emo) assert.ok(ch.codePointAt(0) < 0xd800 || ch.codePointAt(0) > 0xdfff, 'no half emoji');
+assert.equal(fitEnd(by(3), 'Sunflower (left)').length > 0, true, 'something always shows');
+assert.ok(by(3)(fitEnd(by(3), 'Sunflower (left)')) || fitEnd(by(3), 'Sunflower (left)') === 'S…', 'tiny room gives a letter and …');
+assert.equal(fitEnd(by(5), ''), '');
+console.log('PASS text-fit-end-unit');

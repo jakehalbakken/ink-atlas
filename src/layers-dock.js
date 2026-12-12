@@ -13,6 +13,7 @@
 // pinch lines together to merge them, press and hold to drag a line to a new place, and tap the
 // selected line for its options (name, Duplicate, Merge down, Lock, Blend and colour, Zoom to it...).
 import { thumbImg } from './thumbs.js';
+import { fitEnd } from './text-fit.js';
 import { reorderTattoo, changeSelected, assignGroup } from './layers.js';
 import { SWIPE, swipeKind, pinchMerges, rangeBetween, displayOrder, lineBelow, mergePlan } from './layer-ops.js';
 import { sortPlan, sortIntoAreas, soloFolder, unfolder, renameFolder } from './body-areas.js';
@@ -103,7 +104,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-row.on{background:var(--stencil-soft)}
 #layersDock .ld-pick{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:10px;min-height:56px;padding:0;border:0;background:none;text-align:left;cursor:pointer;min-width:0}
 #layersDock .ld-thumb{width:48px;height:48px;border-radius:10px;background:var(--fill);overflow:hidden;display:grid;place-items:center;color:var(--muted)}#layersDock .ld-thumb.art{background:#f4f1ec}#layersDock .ld-thumb img{width:100%;height:100%;object-fit:contain}
-#layersDock .ld-pick b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#layersDock .ld-pick small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#layersDock .ld-pick b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-weight:600;line-height:1.22;white-space:normal;overflow:hidden;overflow-wrap:anywhere}#layersDock .ld-pick small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #layersDock .ld-row.dim .ld-thumb,#layersDock .ld-row.dim .ld-pick b{opacity:.42}
 #layersDock .ld-mode{font:650 13px/1 var(--body);color:var(--text)}#layersDock .ld-mode span{min-width:28px;height:28px;padding:0 4px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center}#layersDock .ld-mode.set span{border-color:var(--stencil,var(--accent));color:var(--stencil,var(--accent))}
 #layersDock .ld-eye.off{color:var(--faint,var(--muted));opacity:.7}
@@ -203,7 +204,17 @@ export function createLayersDock(o) {
     document.documentElement.style.setProperty('--ld-open-w', COL_W + 'px');
     document.body.classList.toggle('ld-open', open && wide() && shown);
     if (w !== lastW) { lastW = w; o.onLayout?.(); }
-    requestAnimationFrame(fitNeed);
+    requestAnimationFrame(fitNeed); fitNames();
+  }
+  // A name takes up to two lines; one longer than that is shortened in the middle so its ending
+  // shows, and a left and a right copy ("... (left)", "... (right)") read apart (QA batch 121).
+  // The whole name stays in the line's label.
+  function fitNames() {
+    for (const b of host.querySelectorAll('#ldList .ld-nm')) {
+      const full = b.dataset.full || ''; if (b.textContent !== full) b.textContent = full;
+      if (!b.clientWidth || b.scrollHeight <= b.clientHeight + 1) continue;
+      b.textContent = fitEnd((x) => { b.textContent = x; return b.scrollHeight <= b.clientHeight + 1; }, full);
+    }
   }
   function setOpen(v, quiet) {
     open = !!v; try { localStorage.setItem(DOCK_KEY, open ? 'open' : 'rail'); } catch { /* private mode */ }
@@ -236,7 +247,8 @@ export function createLayersDock(o) {
     const text = el('span'), sm = el('small'), st = el('span', 'ld-st ' + (onSkin ? 'skin' : 'plan')); st.innerHTML = onSkin ? ST_SKIN : ST_PLAN; st.append(bits[0]);
     sm.append(st); if (bits.length > 1) sm.append(' · ' + bits.slice(1).join(' · '));
     if (mark.tag) sm.append(' · ', el('i', 'ld-tag ' + (mark.tag.cls || ''), mark.tag.text));
-    text.append(el('b', '', t.name || 'Tattoo'), sm);
+    const nm = el('b', 'ld-nm', t.name || 'Tattoo'); nm.dataset.full = t.name || 'Tattoo';
+    text.append(nm, sm);
     pick.append(thumb, text);
     pick.setAttribute('aria-label', `${t.name || 'Tattoo'}, ${picked.has(t.id) ? 'picked, ' : ''}${bits.join(', ')}${mark.tag ? ', ' + mark.tag.text : ''}${mark.peer ? `, ${mark.peer.names} looking at it` : ''}${mark.cmts ? `, ${mark.cmts.n} open comment${mark.cmts.n === 1 ? '' : 's'}${mark.cmts.fresh ? ', new' : ''}` : ''}`); if (t.id === selId) pick.setAttribute('aria-current', 'true');
     pick.classList.add('ld-tat'); pick.dataset.id = t.id;
@@ -358,7 +370,7 @@ export function createLayersDock(o) {
     const vNow = viewNow(), counts = { all: all.length, existing, planned }, vb = $('#ldView');
     vb.replaceChildren(...VIEWS.map(([v, word]) => { const b = el('button'); b.type = 'button'; b.dataset.view = v; b.setAttribute('aria-pressed', String(vNow === v)); b.append(word, el('span', 'ld-n', String(counts[v]))); b.setAttribute('aria-label', `Show ${v === 'all' ? 'all tattoos' : v === 'existing' ? 'only the tattoos on my skin' : 'only the planned tattoos'}, ${counts[v]}`); b.addEventListener('click', () => setView(v)); return b; }));
     vb.hidden = !all.length;
-    requestAnimationFrame(fitNeed);
+    requestAnimationFrame(fitNeed); fitNames();
   }
   // Layers keeps up to three lines above the edit panel; with fewer lines than that it asks only for
   // the room they take, so the edit panel under it has the rest (2026-11-30: with two tattoos a third
@@ -648,6 +660,8 @@ export function createLayersDock(o) {
     if (t && t.group && folded.has(t.group)) { folded.delete(t.group); keepFolded(); lastKey = ''; render(); }
   }
   addEventListener('resize', () => layout());
+  // names are fitted again whenever the list's width settles (the dock opening, the iPad turning)
+  if (typeof ResizeObserver !== 'undefined') { let fitW = -1; new ResizeObserver(() => { const w = $('#ldList').clientWidth; if (w !== fitW) { fitW = w; fitNames(); } }).observe($('#ldList')); }
   render(); layout();
   return { render, layout, setOpen, reveal, unfoldFor, sortAreas, folded: () => [...folded], isOpen: () => open, el: host, wide, picked: () => [...picked], openOptions: (id) => { openMore = id; lastKey = ''; render(); }, optionsOpen: () => optsShown, closeOptions: () => { if (!openMore) return; openMore = null; lastKey = ''; render(); } };
 }
