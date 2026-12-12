@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'plainPacket', date: '2026-12-12', title: 'Artist packet in plain words', how: 'In Share, tap Full artist packet. The page it makes now say plainly what it is, how close the sizes are and that everything is in one file, and the pins and drawings read From the front and From the side.', show: 'plainPacket' },
   { id: 'plainSketch', date: '2026-12-12', title: 'Sketch on a body patch in plain words', how: 'In Share, open Sketch on a body patch. Its steps, buttons and messages now use everyday words, like Save the guide, Bring in your drawing and Add to body.', show: 'plainSketch' },
   { id: 'plainPins', date: '2026-12-12', title: 'Pins and drawing in plain words', how: 'In Plan, open Pins and drawing on the body. Its tips and the measure line now use everyday words, like rough length along the skin, and tell you which button keeps your changes.', show: 'plainPins' },
   { id: 'plainLineUp', date: '2026-12-12', title: 'Line up tattoos in plain words', how: 'In Plan, open Line up tattoos. It now asks which tattoo to move, what to do and what to line it up with, and explains each choice in everyday words.', show: 'plainLineUp' },
