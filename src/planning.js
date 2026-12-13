@@ -10,9 +10,18 @@ export function validPlanningPreview(value) {
   return typeof value === 'string' && value.length <= MAX_PLANNING_PREVIEW_LENGTH && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(value) ? value : null;
 }
 export const PLANNING_LIMITS = { layouts: 20, checkpoints: 12, views: 24 };
+// What a full list says (QA batch 142: it used to read 'This project can keep 24 views, including archived
+// items. There is not room for another saved item. No items were changed.'). Archived ones still count.
+const PLANNING_NOUN = { layouts: 'layouts', checkpoints: 'checkpoints', views: 'saved views' };
+export function planningFullLine(kind, adding = 1) {
+  const n = PLANNING_LIMITS[kind], noun = PLANNING_NOUN[kind] || 'saved ones';
+  return adding === 1
+    ? `This project already has ${n} ${noun}, the most it can keep. Archived ones count too, so nothing was saved.`
+    : `There isn\u2019t room for ${adding} more ${noun}. A project keeps up to ${n}, archived ones too, so nothing was saved.`;
+}
 export function assertPlanningRoom(state, kind, adding = 1) {
   const count = Array.isArray(state[kind]) ? state[kind].length : 0;
-  if (count + adding > PLANNING_LIMITS[kind]) throw new Error(`This project can keep ${PLANNING_LIMITS[kind]} ${kind}, including archived items. There is not room for ${adding === 1 ? 'another saved item' : 'three size studies'}. No items were changed.`);
+  if (count + adding > PLANNING_LIMITS[kind]) throw new Error(planningFullLine(kind, adding));
 }
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -27,7 +36,7 @@ export function planningName(used, name) {
   return base;
 }
 export function capturePlanningState(state) {
-  if (!state || !Array.isArray(state.tattoos)) throw new Error('The current project cannot be captured.');
+  if (!state || !Array.isArray(state.tattoos)) throw new Error('This project could not be read, so nothing was saved.');
   const result = clone(state);
   for (const key of KEYS) delete result[key];
   validateArtworkReferences(result);
@@ -38,7 +47,7 @@ function validateArtworkReferences(state) {
     if (tattoo.artworkId == null) continue; // Legacy placements only have img.
     const art = state.artworks?.[tattoo.artworkId];
     if (!art || typeof art !== 'object' || typeof art.source !== 'string' || !art.source || typeof art.output !== 'string' || !art.output) {
-      throw new Error('Artwork source information is missing. Keep the current project and its backup before switching plans.');
+      throw new Error('A tattoo\u2019s picture is missing from this project, so it can\u2019t be saved here. Nothing was changed.');
     }
   }
 }
@@ -204,7 +213,7 @@ export async function openPlanning({getState, applyState, getView, setView, getP
         const n=row.state?.tattoos?.length;detail.textContent=when(row.at)+(row.state?' · '+n+(n===1?' tattoo':' tattoos'):'');text.append(heading,detail);
         const primary=archived?action('Put back',()=>mutate(s=>{s[tab].find(x=>x.id===row.id).archived=false;})):action(c.open,async()=>{
           const latest=getState(),record=latest[tab]?.find(x=>x.id===row.id);if(!record)throw new Error('That saved item is no longer available.');
-          if(tab==='views'){if(typeof setView!=='function')throw new Error('Camera views are unavailable.');await setView(clone(record.view));}
+          if(tab==='views'){if(typeof setView!=='function')throw new Error('Saved views can\u2019t be opened here.');await setView(clone(record.view));}
           else if(!await apply(restorePlanningState(latest,record.state,tab==='layouts'?'layout':'checkpoint'))){await render();say(c.same);return;}
           await render();if(c.done)say(c.done);
         });
@@ -227,7 +236,7 @@ export async function openPlanning({getState, applyState, getView, setView, getP
     $('[data-name]').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('[data-save]').click();}});
     $('[data-save]').onclick=()=>run(async()=>{
       const base=getState();assertPlanningRoom(base,tab);const used=new Set((Array.isArray(base[tab])?base[tab]:[]).map(x=>x.name)),record={id:uid(),name:planningName(used,$('[data-name]').value.trim()||new Date().toLocaleString()),at:Date.now(),archived:false};
-      if(tab==='views'){if(typeof getView!=='function')throw new Error('Camera views are unavailable.');record.view=clone(await getView());if(!record.view||typeof record.view!=='object')throw new Error('Camera view could not be captured.');}
+      if(tab==='views'){if(typeof getView!=='function')throw new Error('Views can\u2019t be saved here.');record.view=clone(await getView());if(!record.view||typeof record.view!=='object')throw new Error('This view could not be saved. Try again.');}
       else {record.state=capturePlanningState(base);if(typeof getPreview==='function'){try{const preview=validPlanningPreview(await getPreview());if(preview)record.preview=preview;}catch(_){/* A snapshot failure must not discard the saved plan. */}}}
       await mutate(s=>{assertPlanningRoom(s,tab);s[tab]=[...(Array.isArray(s[tab])?s[tab]:[]),record];});$('[data-name]').value='';say('Saved “'+record.name+'”.'+(tab!=='views'&&!record.preview?' No picture was saved with it.':''));
     });
@@ -235,7 +244,7 @@ export async function openPlanning({getState, applyState, getView, setView, getP
     $('[data-compare-3d]').onclick=()=>run(async()=>{
       const rows=getState()[tab]||[],a=rows.find(r=>r.id===$('[data-compare-a]').value),b=rows.find(r=>r.id===$('[data-compare-b]').value);
       if(!a?.state||!b?.state||a.id===b.id)throw new Error('Pick two different ones to compare.');
-      if(typeof onCompare3D!=='function')throw new Error('Live comparison is unavailable.');
+      if(typeof onCompare3D!=='function')throw new Error('The wipe can\u2019t open here. Try Pictures side by side.');
       await onCompare3D({a:clone(a),b:clone(b)});
     });
     $('[data-compare]').onclick=()=>run(async()=>{

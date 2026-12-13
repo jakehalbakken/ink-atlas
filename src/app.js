@@ -4143,6 +4143,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  planFullWords: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. A full list says how many a project keeps, and the wipe between two layouts says when they were made on different bodies.']; },
   saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this iPad. Leaving the app or reloading waits for it, so nothing is cut off.'],
   oldBackupWords: () => { toggle('#share', true); return ['#cRestore', 'Tap Open a backup file and pick one from the old Ink Atlas. It says how many tattoos landed on the body, and if it cannot open, why in plain words.']; },
   oldAppCopyWords: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. The panel now says in plain words what the file is, what stays only in the full backup, and why a copy could not be made.']; },
@@ -6875,18 +6876,18 @@ async function compareSavedLayouts({a,b}){
   const bundles=[];
   for(const record of [a,b]){
    const checked=cleanState(record.state,k=>typeof images[k]==='string');
-   if(checked.dropped||checked.replace.length)throw new Error('This saved layout is missing a picture or a tattoo spot. Open its backup before comparing.');
+   if(checked.dropped||checked.replace.length)throw new Error('One of them is missing a tattoo picture or spot, so the wipe can\u2019t show it. Try Pictures side by side.');
    const saved=checked.state;
-   if(compareBodyIdentity(saved)!==identity)throw new Error('Live comparison currently needs both saved plans and the open project to use the same body, fit and skin. Saved-picture comparison remains available.');
+   if(compareBodyIdentity(saved)!==identity)throw new Error('The wipe works only when both and the body on screen have the same body shape, skin and height. Try Pictures side by side.');
    const entries=[];
    for(const t of saved.tattoos.filter(t=>!t.hidden)){
-    if(!await loadImg(t.img))throw new Error('A saved artwork image could not be loaded.');
+    if(!await loadImg(t.img))throw new Error('A tattoo picture in one of them could not be opened. Try again.');
     const texture=inkTexture(t);owned.push(texture);const geometry=decalGeometry(t);owned.push(geometry);
     const material=inkMaterial(texture);owned.push(material);entries.push({geometry,material});
    }
    bundles.push({name:record.name||'Saved plan',state:saved,bodyGeometry:bodyGeo,bodyMaterial:skinMat,decals:entries});
   }
-  if(JSON.stringify(state)!==baseline)throw new Error('Project changed while preparing comparison. Open it again.');
+  if(JSON.stringify(state)!==baseline)throw new Error('The project changed while the wipe was getting ready. Try again.');
   await openLayoutCompare({THREE,a:bundles[0],b:bundles[1]});
  }finally{owned.forEach(x=>x.dispose());}
 }

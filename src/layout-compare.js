@@ -1,11 +1,14 @@
 // Read-only, synchronized neutral-body wipe. Caller retains ownership of inputs.
 import {createSkin,updateSkin} from './skin.js';
 const stable=x=>JSON.stringify(x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,JSON.parse(stable(x[k]))])):x??null);
+// QA batch 142: the wipe's own words (it used to say 'Live comparison' and send people to a Compare pictures button that is
+// called Pictures side by side).
+export const WIPE_SAME_BODY='The wipe works only when both have the same body shape, skin and height. Try Pictures side by side.';
 export function compareBodyIdentity(s={}){
  return stable({v:s.v??2,modelVersion:s.modelVersion??null,figure:s.figure??'male',muscle:s.muscle??.6,weight:s.weight??.5,heightCm:s.heightCm??175,fit:s.fit??{},genitals:s.genitals??true,skin:s.skin??1,skinHex:s.skinHex??null});
 }
 export function assertComparableBodies(a,b){
- if(compareBodyIdentity(a)!==compareBodyIdentity(b))throw new Error('Live comparison currently requires the same body shape, fit, skin and height. Use Compare pictures for different bodies.');
+ if(compareBodyIdentity(a)!==compareBodyIdentity(b))throw new Error(WIPE_SAME_BODY);
  return true;
 }
 export function openLayoutCompare({THREE,a,b}){
@@ -16,7 +19,7 @@ export function openLayoutCompare({THREE,a,b}){
  const close=error=>{if(closed)return;closed=true;cancelAnimationFrame(frame);observer?.disconnect();listeners.forEach(f=>f());geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());renderer?.dispose();renderer?.forceContextLoss();host?.remove();prior?.focus?.();error?reject(error):resolve();};
  try{
   const pa=a.bodyGeometry.attributes.position.array,pb=b.bodyGeometry.attributes.position.array;
-  if(pa.length!==pb.length||pa.some((v,i)=>!Number.isFinite(v)||!Number.isFinite(pb[i])||Math.abs(v-pb[i])>1e-6))throw new Error('Live comparison requires identical neutral body geometry.');
+  if(pa.length!==pb.length||pa.some((v,i)=>!Number.isFinite(v)||!Number.isFinite(pb[i])||Math.abs(v-pb[i])>1e-6))throw new Error(WIPE_SAME_BODY);
   const material=m=>{if(Array.isArray(m))return m.map(material);const c=m.clone();mats.push(c);return c;};
   const scenes=[a,b].map(bundle=>{
    const scene=new THREE.Scene();scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#20232c');const geometry=bundle.bodyGeometry.clone();geos.push(geometry);
