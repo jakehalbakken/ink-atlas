@@ -289,7 +289,7 @@ export function focalPixels(w, h, focal35 = 26) {
 // Returns { rotations, camera: { position, quaternion, fov, aspect, near, far }, error (pixels,
 // how far the posed joints land from the photo's points on average), used (points fitted), view }.
 export function fitPhoto({ lm2, lmW, w, h, rest, head = null, focal35 = null, rounds = 4 }) {
-  if (!lm2 || !lmW || lm2.length < 33 || lmW.length < 33) throw new Error('Not enough points.');
+  if (!lm2 || !lmW || lm2.length < 33 || lmW.length < 33) throw new Error('Too little of you shows in this photo.');
   const cam = { f: focalPixels(w, h, focal35), cx: w / 2, cy: h / 2, w, h };
   const R = restPoints(rest, head);
   const hasTorso = [11, 12, 23, 24].every((i) => lmW[i]) && (seen(lm2[11], 0.3) || seen(lm2[12], 0.3)) && (seen(lm2[23], 0.2) || seen(lm2[24], 0.2) || seen(lm2[11], 0.5));

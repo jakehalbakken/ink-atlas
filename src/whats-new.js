@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'plainPhotoWhy', date: '2026-12-13', title: 'A photo or scan that can\'t be used says why in plain words', how: 'Open Preview and tap On a photo of me, or Body and Match photos of me or Bring in a 3D scan. If the file is damaged or not a photo, the message says so and what to do, never a code error. Find my saves and Open skin say why in plain words too.', show: 'plainPhotoWhy' },
   { id: 'plainWrapWhy', date: '2026-12-13', title: 'A file that can\'t be used says why in plain words', how: 'Open Plan, tap Measured wrap and Bring back from Procreate. If the file is damaged or the wrong kind, the message says so and what to do, never a code error. The same goes for the Artwork library, Pins and drawing, Clean up and the other panels.', show: 'plainWrapWhy' },
   { id: 'plainWhy', date: '2026-12-13', title: 'When a tool can\'t open, it says why in plain words', how: 'Open Plan and tap a tool like Artist notes. If it can\'t open, for example because the internet dropped right after an update, the message says what happened and what to do, not a code error.', show: 'plainWhy' },
   { id: 'plainModel', date: '2026-12-13', title: 'Looking at a 3D file says why in plain words', how: 'Open Share and tap Look at a 3D file. If the file can\'t be opened, the message now says what is wrong, like a file that is cut short or too detailed, and what to do.', show: 'plainModel' },

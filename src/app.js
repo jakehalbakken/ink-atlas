@@ -3713,7 +3713,7 @@ async function bmRun(file) {
       }
     }
   } catch (e) {
-    if (token === bm.token) bmText(e && e.message && !/^[A-Z][a-z]+Error/.test(e.message) && e.message.length < 140 ? e.message : 'That photo could not be read. Try another one.');
+    if (token === bm.token) bmText(plainWhy(e, 'That photo could not be read. Try another one.'));
   } finally { if (url) URL.revokeObjectURL(url); if (token === bm.token) { bm.busy = false; bmInkRender(); bmButtons(!!bm.result); } }
 }
 // What a photo matched, in plain words: "Matched your shoulders, chest and waist from your back."
@@ -4137,6 +4137,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  plainPhotoWhy: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a file that is not a photo. The message now says in plain words that the file looks damaged or is not the right kind, and what to do.']; },
   plainWrapWhy: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap, then Bring back from Procreate. If the file can\'t be used, the message now says why in plain words and what to do.']; },
   plainWhy: () => { toggle('#planMenu', true); return ['#openNotes', 'Tap any tool here. If it can\'t open, for example after the internet drops, the message now says what happened and what to do, never a code error.']; },
   plainModel: () => { toggle('#share', true); return ['#cModelOpen', 'Tap Look at a 3D file. If a file can\'t open, it now says why in everyday words.']; },
@@ -5707,7 +5708,7 @@ function roomTap(x, y) {
     snapshot(); Object.assign(fit, placed); commit();
     room.text = `Moved ${fit.name || 'it'} to the ${place.toLowerCase()}.`; roomRender(); markTried('roomFit');
     toast(`Moved ${fit.name || 'it'}.`, 'Undo', undo);
-  } catch (e) { room.text = e.message; roomRender(); }
+  } catch (e) { room.text = plainWhy(e, 'That spot could not take it. Try another spot.'); roomRender(); }
 }
 const ROOM_ASK = ' Tap a planned tattoo to see where it fits.';
 let roomTimer = 0;
@@ -6475,7 +6476,7 @@ async function bringScan(file, { turn = null, scan = null } = {}) {
   } catch (err) {
     const stopped = err && err.message === 'stopped'; scanJob = null; scanButtons();
     if (stopped) { toggle('#scanSheet', false); return; }
-    scanSheet(err && err.message && !/^[A-Z][a-z]+Error|undefined|null/.test(err.message) && err.message.length < 160 ? err.message : 'That scan could not be fitted. Try exporting it again as GLB.', null, true);
+    scanSheet(plainWhy(err, 'That scan could not be fitted. Try exporting it again as GLB.'), null, true);
   }
 }
 function useScan(res, st, name, turned) {
@@ -8648,7 +8649,7 @@ async function fillImages(st, imgs) {
   for (const t of Array.isArray(state2.tattoos) ? state2.tattoos : []) if (t && typeof t.img === 'string' && !goodImg(out[t.img])) { const k = 'gone_' + t.img; out[k] = standIn(t.name); t.img = k; standIns++; }
   return { state: state2, images: out, standIns };
 }
-function whyNot(e) { const m = String((e && e.message) || e || ''); return /usable artwork/.test(m) ? 'its pictures are missing' : m ? m.slice(0, 90) : 'unknown problem'; }
+function whyNot(e) { const m = String((e && e.message) || e || ''); return /usable artwork/.test(m) ? 'Its pictures are missing.' : plainWhy(e, 'It may be damaged.'); }
 // Open any kept copy. What was on screen is kept first (unless it is blank), and Undo brings it back.
 async function restoreCopy(load, what) {
   toggle('#recover', false);
@@ -8660,7 +8661,7 @@ async function restoreCopy(load, what) {
   snapshot(); const before = JSON.stringify(state);
   await keepRecovery('Before going back');
   try { await openProject(filled.state, filled.images); }
-  catch (e) { undoStack.pop(); refreshUndo(); state = JSON.parse(before); skinMat.color.set(skinColor()); applyShape(); syncDecals(); renderUI(); toast(`That copy could not be opened (${whyNot(e)}), so nothing was changed. Save it as a file to keep it.`, null, null, 12000); return; }
+  catch (e) { undoStack.pop(); refreshUndo(); state = JSON.parse(before); skinMat.color.set(skinColor()); applyShape(); syncDecals(); renderUI(); toast(`That copy could not be opened, so nothing was changed. ${whyNot(e)} Save it as a file to keep it.`, null, null, 12000); return; }
   cameUpEmpty = false;
   try { commit(); } catch (e) { try { save(); } catch (_) { /* saved below */ } }
   try { fullBody(); } catch (e) { /* the view stays where it is */ }

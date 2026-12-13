@@ -16,7 +16,7 @@ export function twoPointerDelta(previous,current,{minimumSpan=12}={}){
 export function planTapPlacement(tattoo,hit){
  if(!tattoo||tattoo.locked||tattoo.hidden||tattoo.status==='existing'||tattoo.status&&tattoo.status!=='planned')throw new Error('Choose an unlocked planned tattoo to place');
  if(!hit||!Array.isArray(hit.pos)||hit.pos.length!==3||!hit.pos.every(Number.isFinite)||!Array.isArray(hit.normal)||hit.normal.length!==3||!hit.normal.every(Number.isFinite))throw new Error('Tap directly on the body');
- const length=Math.hypot(...hit.normal);if(length<1e-9)throw new Error('Body hit has no valid normal');
+ const length=Math.hypot(...hit.normal);if(length<1e-9)throw new Error('Tap directly on the body');
  return {...structuredClone(tattoo),pos:[...hit.pos],normal:hit.normal.map(v=>v/length)};
 }
 // Two fingers on the view do three things at once: pan (the fingers move together), zoom

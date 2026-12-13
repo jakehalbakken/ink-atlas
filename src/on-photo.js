@@ -4,6 +4,7 @@
 // the photo are bare skin, and the ink the 3D body shows from that camera is multiplied onto the
 // photo there, so it takes the photo's own light. The photos are never stored or sent anywhere;
 // they go when the panel closes. Nothing in the project changes.
+import { plainWhy } from './plain-why.js';
 import { loadPoseFinder, releasePoseFinder } from './body-match.js';
 import { fitPhoto, mirrorPoints, turnPoints, exifFocal35 } from './photo-pose.js';
 import { still, moved, layerMatrix, corners, pick, groupCentre, moveOne, moveAll, twoFinger, MIN_S, MAX_S } from './photo-layers.js';
@@ -324,7 +325,7 @@ export function createOnPhoto(api) {
   function refit() {
     const p = cur(); if (!p || !p.read) return;
     try { p.fit = fitRead(p.read, api.rest(), api.head(), { mirror: p.mirror, turn: p.turn }); p.error = null; }
-    catch (e) { p.fit = null; p.error = e.message || 'I could not read how you stand in this photo.'; }
+    catch (e) { p.fit = null; p.error = plainWhy(e, 'I could not read how you stand in this photo.'); }
     dropLayerCanvases(p); p.layers = null; p.bodyPx = null; S.sel = null;
     show();
   }
@@ -346,7 +347,7 @@ export function createOnPhoto(api) {
           p.read = await readPhoto(img, focal); if (img.close) img.close();
           if (run !== S.run) { p.read.canvas.width = p.read.canvas.height = 0; p.read = null; return; } // closed while it was read
           p.fit = fitRead(p.read, api.rest(), api.head());
-        } catch (e) { p.error = e.message || 'That photo could not be read.'; }
+        } catch (e) { p.error = plainWhy(e, 'That photo could not be read. Try another one.'); }
         p.file = null;
         if (i === S.at) show();
       }
