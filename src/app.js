@@ -106,6 +106,7 @@ import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
 import { fitText, cutText, firstLetter, fitInto } from './text-fit.js';
+import { plainWhy, couldNot as couldNotText, WHY } from './plain-why.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -1768,7 +1769,7 @@ function tap(x, y) {
   if (pain.on) { painTap(x, y); return; }
   if (room.on) { roomTap(x, y); return; }
   if (pins.on) { pinTap(x, y); return; }
-  if(tapPlaceId){const t=sel(),h=hitBody(x,y);if(!t||t.id!==tapPlaceId||t.locked||t.hidden||t.status==='existing'){tapPlaceId=null;renderSheet();return;}if(!h){toast('Tap directly on the body, or cancel tap-to-place.');return;}try{const placed=planTapPlacement(t,{pos:h.point.toArray(),normal:h.normal.toArray()});snapshot();Object.assign(t,placed);tapPlaceId=null;commit();toast('Tattoo placed.', 'Undo', undo);}catch(e){toast(e.message);}return;}
+  if(tapPlaceId){const t=sel(),h=hitBody(x,y);if(!t||t.id!==tapPlaceId||t.locked||t.hidden||t.status==='existing'){tapPlaceId=null;renderSheet();return;}if(!h){toast('Tap directly on the body, or cancel tap-to-place.');return;}try{const placed=planTapPlacement(t,{pos:h.point.toArray(),normal:h.normal.toArray()});snapshot();Object.assign(t,placed);tapPlaceId=null;commit();toast('Tattoo placed.', 'Undo', undo);}catch(e){toast(plainWhy(e,'That spot could not take it. Try another spot.'));}return;}
   const h = hitBody(x, y),ids=inkIdsAt(x,y,h),now=performance.now();const id=cycleInkHit(ids,lastInkTap,{x,y,time:now});
   if(id){lastInkTap={ids,id,x,y,time:now};select(id,false);lastInkTap.time=performance.now(); // a repeat tap counts from when the selection has shown, so a slow panel never eats it
     const tapNow=lastInkTap,fresh=()=>{if(lastInkTap===tapNow)tapNow.time=Math.max(tapNow.time,performance.now());};requestAnimationFrame(()=>{fresh();const t=sel();if(t&&t.id===id&&!gest&&!viewLocked)keepClearOfPanels(t);requestAnimationFrame(fresh);});setTimeout(fresh,0);lastTap={t:0,x,y,empty:false};return;}
@@ -2058,8 +2059,14 @@ function toastTime(msg, action, ms = 5200) {
   const read = 1500 + 60 * String(msg || '').length + (action ? 1500 : 0);
   return Math.max(ms, Math.min(16000, read));
 }
+// What could not be done and why, in everyday words. A part of the app that would not load just
+// now after an update says so, and its message offers Reload (QA batch 136: it used to read
+// "Cannot destructure property ... as it is undefined").
+let preloadFailAt = 0;
+function couldNot(what, e) { return couldNotText(what, Date.now() - preloadFailAt < 4000 ? Object.assign(new Error(WHY.update), { plain: true }) : e); }
 function toast(msg, action, fn, ms = 5200) {
   if (typeof workDone === 'function') workDone();
+  if (!action && typeof msg === 'string' && (msg.endsWith(WHY.update) || msg.endsWith(WHY.load))) { action = 'Reload'; fn = () => { updateReady = true; reloadForUpdate(); }; ms = Math.max(ms, 12000); }
   ms = toastTime(msg, action, ms);
   const t = $('#toast'); t.replaceChildren(el('span', { text: msg })); if (action) t.append(el('button', { type: 'button', text: action, onclick: () => { fn(); t.hidden = true; } }));
   // below a bar that is showing at the top, never behind it
@@ -2699,7 +2706,7 @@ async function trimSelectedToInk() {
   const s = inchesOf(state.tattoos.find((x) => x.id === id) || t);
   toast(`Trimmed to the ink: ${s.w.toFixed(1)} × ${s.h.toFixed(1)} in. Original kept.${revision.skippedIds.length ? ' Locked copies unchanged.' : ''}`, 'Undo', undo);
 }
-$('#bTrimInk').addEventListener('click', () => trimSelectedToInk().catch((e) => toast('Could not trim the picture: ' + e.message)));
+$('#bTrimInk').addEventListener('click', () => trimSelectedToInk().catch((e) => toast(couldNot('trim the picture', e))));
 /* ---------- Layers like Procreate's: duplicate, delete and merge from the Layers panel (src/layer-ops.js) ---------- */
 // Duplicate one tattoo or several picked ones: exact copies in the same places, one undo step
 function duplicateLayer(id) {
@@ -2743,7 +2750,7 @@ async function mergeLayers(ids) {
     keepVersion(t0, r); applyMerge(state, plan.ids, plan.target, r); decalWasSleeve.delete(r.id);
     selectedId = r.id; commit(); markTried('layerMerge');
     toast(`Merged ${list.length} tattoos into ${r.name || 'one'}.`, 'Undo', undo); return true;
-  } catch (e) { toast('Could not merge them: ' + e.message); return false; } finally { merging = false; }
+  } catch (e) { toast(couldNot('merge them', e)); return false; } finally { merging = false; }
 }
 // The picked tattoos drawn onto one new picture on the skin, through each body triangle they cover:
 // a first small pass finds where the ink is, a second lays a picture just round it at the sources' detail.
@@ -2844,7 +2851,7 @@ function editInProcreate() {
     if (how === 'busy') return; // a second tap while the share sheet is up: the first one carries on
     if (how === 'cancelled') { writePending(null); renderProcreateBar(); return; }
     toast(how === 'shared' ? 'Choose Procreate. When you finish, use Copy All in Procreate and tap Paste here.' : 'Picture saved. Open it in Procreate, then Copy All and tap Paste here.');
-  }).catch((e) => toast('Could not send the picture: ' + e.message));
+  }).catch((e) => toast(couldNot('send the picture', e)));
 }
 function procreatePending() { const p = readPending(); if (p?.kind === 'new') return { p, t: null }; const t = p && state.tattoos.find((x) => x.id === p.tattooId); return t ? { p, t } : null; }
 function renderProcreateBar() {
@@ -2949,7 +2956,7 @@ function sendDrawGuide() {
   shareOrDownload('New tattoo guide.png', dataUrlBlob(drawGuideUrl)).then((how) => {
     if (how === 'shared') toast('Choose Procreate. Draw on a new layer, hide the guide, Copy All, then tap Paste here.');
     else if (how === 'downloaded') toast('Guide saved. Open it in Procreate, draw on a new layer, hide the guide, Copy All, then tap Paste here.');
-  }).catch((e) => toast('Could not send the guide: ' + e.message));
+  }).catch((e) => toast(couldNot('send the guide', e)));
 }
 $('#drawNew').addEventListener('click', () => { renderPcMenu(); toggle('#pcMenu', true); });
 function renderPcMenu() {
@@ -2969,7 +2976,7 @@ $('#pmSleeveSend').addEventListener('click', () => {
 function fillLimbs() {
   const box = $('#pmLimbs'), limbs = sleeveLimbs(), t = sel(), mine = t ? limbs.find((x) => sleeveShare(t, x.m) > 0.5) : null;
   const order = mine ? [mine, ...limbs.filter((x) => x !== mine)] : limbs, row = box.querySelector('.row'); row.textContent = '';
-  for (const x of order) row.append(el('button', { class: 'btn' + (x === mine ? ' primary' : ''), type: 'button', 'data-limb': x.L.key, text: x.n ? `${x.L.label} (${x.n})` : x.L.label, onclick: () => { box.hidden = true; $('#pmSleeveSend').setAttribute('aria-expanded', 'false'); sendSleeve(x.L.key).catch((e) => toast('Could not make the sleeve: ' + e.message)); } }));
+  for (const x of order) row.append(el('button', { class: 'btn' + (x === mine ? ' primary' : ''), type: 'button', 'data-limb': x.L.key, text: x.n ? `${x.L.label} (${x.n})` : x.L.label, onclick: () => { box.hidden = true; $('#pmSleeveSend').setAttribute('aria-expanded', 'false'); sendSleeve(x.L.key).catch((e) => toast(couldNot('make the sleeve', e))); } }));
 }
 $('#pmSleeveBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
 $('#pm3dBack').addEventListener('click', () => { toggle('#pcMenu', false); $('#paintedFile').click(); });
@@ -2993,11 +3000,11 @@ $('#paintCancel').addEventListener('click', endPaint);
 $('#paintMode').addEventListener('click', (e) => { const b = e.target.closest('[data-pmode]'); if (!b) return; paintTake = b.dataset.pmode === 'take'; renderPaint(); });
 $('#paintSize').addEventListener('click', (e) => { const b = e.target.closest('[data-psize]'); if (!b) return; paintK = +b.dataset.psize || 1; renderPaint(); });
 $('#paintSoft').addEventListener('click', () => { paintSoft = !paintSoft; renderPaint(); });
-$('#paintHere').addEventListener('click', () => drawOnPainted().catch((e) => { toast('Could not start drawing: ' + e.message); }));
+$('#paintHere').addEventListener('click', () => drawOnPainted().catch((e) => { toast(couldNot('start drawing', e)); }));
 $('#paintClear').addEventListener('click', () => { if (!paint) return; paint.tris.clear(); showPaint(); });
 $('#paintGo').addEventListener('click', () => {
   if (!paint || !paint.tris.size) return;
-  let made; try { made = makeDrawGuide(); } catch (e) { toast('Could not make the guide: ' + e.message); return; }
+  let made; try { made = makeDrawGuide(); } catch (e) { toast(couldNot('make the guide', e)); return; }
   drawGuideUrl = made.url;
   writePending({ kind: 'new', tattooId: '', name: 'New tattoo', at: Date.now(), patch: { pos: made.patch.pos, normal: made.patch.normal, width: made.patch.width, sx: made.patch.sx, sy: made.patch.sy } });
   endPaint(); sendDrawGuide(); // straight from the tap, so the share sheet may open
@@ -3234,13 +3241,13 @@ $('#dbWhere').addEventListener('click', async (e) => {
   const from = state.tattoos.find((q) => q.id === D.from); cancelSkinDraw();
   if (from) await drawOnTattoo(state.tattoos.find((q) => q.id === from.id), want);
 });
-$('#dbDone').addEventListener('click', () => finishSkinDraw().catch((e) => { if (skinDraw) skinDraw.busy = false; toast('Could not keep the drawing: ' + e.message); }));
+$('#dbDone').addEventListener('click', () => finishSkinDraw().catch((e) => { if (skinDraw) skinDraw.busy = false; toast(couldNot('keep the drawing', e)); }));
 $('#dbCancel').addEventListener('click', () => { const D = skinDraw; if (!D) return; if (D.s.history.count || D.autoKey) { D.ask = true; renderDrawBar(); } else cancelSkinDraw(); });
 $('#dbKeep').addEventListener('click', () => { if (skinDraw) { skinDraw.ask = false; renderDrawBar(); } });
 $('#dbDiscard').addEventListener('click', () => { cancelSkinDraw(); toast('Drawing thrown away.'); });
 $('#drawSkin').addEventListener('click', () => { if (skinDraw) return; startPaint(); });
 $('#pmHere').addEventListener('click', () => { toggle('#pcMenu', false); startPaint(); });
-$('#bDrawOn').addEventListener('click', () => drawOnTattoo(sel(), 'new').catch((e) => toast('Could not start drawing: ' + e.message)));
+$('#bDrawOn').addEventListener('click', () => drawOnTattoo(sel(), 'new').catch((e) => toast(couldNot('start drawing', e))));
 // keys while drawing: P B E A pick the tool, [ and ] change the size, Enter keeps it
 document.addEventListener('keydown', (e) => {
   if (!skinDraw || e.altKey || e.metaKey || e.ctrlKey || modalUp()) return;
@@ -3301,17 +3308,17 @@ $('#pcPaste').addEventListener('click', oneAtATime(async () => {
   let blob = null;
   try { blob = await clipboardImage(); } catch (_) { /* refused or nothing there */ }
   if (!blob) { toast('No picture copied yet. In Procreate, swipe down with three fingers, tap Copy All, then come back and tap Paste.'); return; }
-  await bringBackFromProcreate(blob).catch((e) => toast(e.message));
+  await bringBackFromProcreate(blob).catch((e) => toast(couldNot('bring it back', e)));
 }));
 $('#pcFile').addEventListener('click', () => $('#procreateFile').click());
-$('#procreateFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bringBackFromProcreate(f).catch((err) => toast(err.message)); });
+$('#procreateFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bringBackFromProcreate(f).catch((err) => toast(couldNot('bring it back', err))); });
 $('#pcCancel').addEventListener('click', () => { writePending(null); renderProcreateBar(); });
 // a keyboard paste works too while a tattoo is out in Procreate
 document.addEventListener('paste', (e) => {
   if (e.defaultPrevented || e.target.closest?.('input,textarea,[contenteditable]')) return;
   if (procreatePending()) {
     const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
-    if (f) { e.preventDefault(); bringBackFromProcreate(f).catch((err) => toast(err.message)); }
+    if (f) { e.preventDefault(); bringBackFromProcreate(f).catch((err) => toast(couldNot('bring it back', err))); }
     return;
   }
   // a keyboard paste on the body view: a copied picture comes in as a new tattoo (a full-screen
@@ -3321,8 +3328,8 @@ document.addEventListener('paste', (e) => {
   if (!got.blob && !got.url) return; // text on the clipboard: nothing to do here
   e.preventDefault(); pasteArt(got, 'keys');
 });
-$('#bCleanup').addEventListener('click',()=>cleanupSelected(false).catch(e=>toast('Could not clean up artwork: '+e.message)));
-$('#bCleanupLinked').addEventListener('click',()=>cleanupSelected(true).catch(e=>toast('Could not clean up artwork: '+e.message)));
+$('#bCleanup').addEventListener('click',()=>cleanupSelected(false).catch(e=>toast(couldNot('open Clean up',e))));
+$('#bCleanupLinked').addEventListener('click',()=>cleanupSelected(true).catch(e=>toast(couldNot('open Clean up',e))));
 $('#liveGuides').addEventListener('change',()=>{$('#snapGuides').disabled=!$('#liveGuides').checked;if(!$('#liveGuides').checked)$('#snapGuides').checked=false;clearLiveGuides();});
 $('#snapGuides').addEventListener('change',clearLiveGuides);
 $('#bTapPlace').addEventListener('click',()=>{if(tapPlaceId){tapPlaceId=null;renderSheet();return;}cancelGesture();const t=sel();if(!t||t.locked||t.hidden||t.status==='existing')return;tapPlaceId=t.id;renderSheet();toast('Tap the body to place it. Drag to adjust the view first.');});
@@ -3849,7 +3856,7 @@ async function faceFromFile(file) {
     if (r.tone && !skinCheck(r.tone) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 40) {
       toast(msg + ' Use the skin tone from this photo too?', 'Use tone', () => { snapshot(); state.skinHex = r.tone; skinOwnOpen = true; skinMat.color.set(state.skinHex); needsRender = true; renderBody(); save(); refreshUndo(); });
     } else toast(msg);
-  } catch (e) { toast((e && e.message) || 'That photo could not be read.'); }
+  } catch (e) { toast(plainWhy(e, 'That photo could not be read.')); }
   finally { if (url) URL.revokeObjectURL(url); face.busy = false; faceButtons(); $('#faceFile').value = ''; import('./face.js').then((m) => m.releaseFaceFinder()).catch(() => {}); } // the face model goes a little later (2026-12-03 audit)
 }
 $('#faceBtn').addEventListener('click', () => { const f = $('#faceFile'); f.value = ''; f.click(); });
@@ -3934,7 +3941,7 @@ async function hairFromFile(file) {
     const img = new Image(); img.src = url; await img.decode();
     const { readHairPhoto } = await import('./face.js');
     applyHairReading(await readHairPhoto(img));
-  } catch (e) { toast((e && e.message) || 'That photo could not be read.'); }
+  } catch (e) { toast(plainWhy(e, 'That photo could not be read.')); }
   finally { if (url) URL.revokeObjectURL(url); btn.disabled = false; btn.textContent = 'Match my hair from a photo'; $('#hairPhotoFile').value = ''; import('./face.js').then((m) => { m.releaseHairFinder(); m.releaseFaceFinder(); }).catch(() => {}); }
 }
 $('#hairPhotoBtn').addEventListener('click', () => { const f = $('#hairPhotoFile'); f.value = ''; f.click(); });
@@ -4130,6 +4137,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  plainWhy: () => { toggle('#planMenu', true); return ['#openNotes', 'Tap any tool here. If it can\'t open, for example after the internet drops, the message now says what happened and what to do, never a code error.']; },
   plainModel: () => { toggle('#share', true); return ['#cModelOpen', 'Tap Look at a 3D file. If a file can\'t open, it now says why in everyday words.']; },
   exactTheme: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#bDraft', 'Tap Try exact numbers. Its screen matches the app now, light or dark.']; },
   exactNumbers: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#bDraft', 'Type a size, angle, bend or taper here and Save it when it looks right. Save with nothing changed leaves Undo alone.']; },
@@ -4850,7 +4858,7 @@ async function addRefPictures(blobs) {
   const room = 60 - refList().length;
   if (room <= 0) { toast('This project already has 60 reference pictures. Remove some first.'); return 0; }
   const made = [];
-  for (const b of pics.slice(0, room)) { try { made.push(await refPicture(b)); } catch (e) { toast(e.message); } }
+  for (const b of pics.slice(0, room)) { try { made.push(await refPicture(b)); } catch (e) { toast(plainWhy(e, 'That picture could not be opened.')); } }
   if (!made.length) return 0;
   snapshot();
   const forId = refsUi.filter !== 'all' ? refsUi.filter : null;
@@ -6117,7 +6125,7 @@ function offerAfterAdd(last) {
   return flashOf(last).then((f) => {
     if (sel() !== last) return;
     if (f) { toast(`This picture has ${f.boxes.length} separate designs.`, 'Split them', () => splitFlash(last.id)); return; }
-    const edge = backgroundOf(last); if (edge === 'paper' || edge === 'opaque') toast(edge === 'paper' ? 'This picture is on paper, which shows on the skin.' : 'This picture has a background, which shows on the skin.', 'Clean it up', () => { if (sel() === last) cleanupSelected(false).catch((e) => toast('Could not clean up artwork: ' + e.message)); });
+    const edge = backgroundOf(last); if (edge === 'paper' || edge === 'opaque') toast(edge === 'paper' ? 'This picture is on paper, which shows on the skin.' : 'This picture has a background, which shows on the skin.', 'Clean it up', () => { if (sel() === last) cleanupSelected(false).catch((e) => toast(couldNot('open Clean up', e))); });
   });
 }
 /* ---------- paste a picture (2026-11-29, Jake: pictures made in ChatGPT, often a flash sheet) ----------
@@ -6130,7 +6138,7 @@ async function pasteArt(got, how = 'button') {
   if (!blob) { toast(pasteProblem(got && got.reason)); return null; }
   if (blob.size > 40 * 1024 * 1024) { toast('That picture is too big to paste. Save it to Photos, then use Add tattoo.'); return null; }
   let url;
-  try { url = (await normalisePicture(blob)).dataUrl; } catch (e) { toast(e.message || 'That picture could not be opened.'); return null; }
+  try { url = (await normalisePicture(blob)).dataUrl; } catch (e) { toast(plainWhy(e, 'That picture could not be opened.')); return null; }
   if (commentOnly) return addImage(url); // says why, adds nothing
   snapshot();
   const t = await addImage(url, 'Pasted picture', viewCenterSpot());
@@ -6199,7 +6207,7 @@ $('#skinPhotoFile').addEventListener('change', async (e) => {
     skinPhoto = { url, w: c.width, h: c.height, px: g.getImageData(0, 0, c.width, c.height).data, hex: null };
     $('#spImg').src = url; $('#spRing').hidden = true; $('#spSwatch').style.background = 'transparent';
     $('#spMsg').textContent = 'No spot picked yet.'; $('#spUse').disabled = true; $('#skinPick').hidden = false;
-  } catch (err) { URL.revokeObjectURL(url); toast(err.message); }
+  } catch (err) { URL.revokeObjectURL(url); toast(plainWhy(err, 'That picture could not be opened.')); }
 });
 function closeSkinPick() { $('#skinPick').hidden = true; if (skinPhoto) URL.revokeObjectURL(skinPhoto.url); skinPhoto = null; $('#spImg').removeAttribute('src'); }
 $('#skinPick').addEventListener('pointerdown', (e) => {
@@ -6657,7 +6665,7 @@ canvas.addEventListener('webglcontextrestored', () => { needsRender = true; toas
 // After a new version is in place, a part of the app that loads only when first used may be
 // gone from the server. Say so plainly instead of failing quietly, and reload only on a tap.
 addEventListener('vite:preloadError', (e) => {
-  e.preventDefault();
+  e.preventDefault(); preloadFailAt = Date.now();
   toast('Ink Atlas was updated while it was open. Reload to use this.', 'Reload', () => { updateReady = true; reloadForUpdate(); }, 12000);
 });
 if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) onUpdateReady(); }); }
@@ -6699,7 +6707,7 @@ $('#openBodyTools').addEventListener('click',oneAtATime(async()=>{
     const same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
     if(same(notes,state.notes)&&same(drawings,state.drawings))return;
     snapshot();state.notes=notes;state.drawings=drawings;commit();originalNotes=JSON.stringify({notes:state.notes,drawings:state.drawings});
-  }});}catch(e){toast('Could not open body tools: '+e.message);}
+  }});}catch(e){toast(couldNot('open Pins and drawing',e));}
 }));
 $('#openPhotoFit').addEventListener('click',oneAtATime(async()=>{
  cancelGesture();toggle('#planMenu',false);const before=JSON.stringify(state);
@@ -6709,12 +6717,12 @@ $('#openPhotoFit').addEventListener('click',oneAtATime(async()=>{
   const shelf=await openProjectShelf();try{await shelf.create(stepName(state.projectName||'My tattoos',' · before fitting'),{state,images:await usedData()});}finally{shelf.close();}
   if(JSON.stringify(state)!==before)throw new Error('The project changed. Its earlier copy is safely kept, but fitting was not applied.');
   snapshot();reshape(()=>{for(const k of ['figure','muscle','weight','heightCm','fit'])state[k]=proposed[k];});state.projectName=stepName(state.projectName||'My tattoos',' · fitted copy');if(account)account.unbind();commit();fullBody();toast('Fitted copy opened. The original is kept in Projects.');
- }});}catch(e){toast('Could not open photo fitting: '+e.message);}
+ }});}catch(e){toast(couldNot('open Line up with your photos',e));}
 }));
 $('#openNotes').addEventListener('click',oneAtATime(async()=>{
   toggle('#planMenu',false);
   try {const {openBodyNotes}=await import('./body-notes.js');await openBodyNotes({getState:()=>state,change:changeStep});}
-  catch(e){toast('Could not open notes: '+e.message);}
+  catch(e){toast(couldNot('open Artist notes',e));}
 }));
 function projectGroupSurface(position,normal,tattoo) {
   const hit=skinHit(position,normal,.24,.12);if(!hit || hit.faceIndex==null)return null;
@@ -6770,10 +6778,10 @@ $('#openArtworkLibrary').addEventListener('click',oneAtATime(async()=>{
   await store.save(next,assets);snapshot();state=next;commit();
  },onPlace:async plan=>{
   if(!await loadImg(plan.outputKey))throw new Error('The picture could not be found. Nothing was placed.');
-  if(state.tattoos.some(t=>t.id===plan.tattoo.id))throw new Error('Placement identity already exists.');
+  if(state.tattoos.some(t=>t.id===plan.tattoo.id))throw new Error('That picture is already placed. Nothing was added.');
   const place=viewCenterSpot()||nextSlot();snapshot();state.artworks||={};if(plan.artwork)state.artworks[plan.artworkId]=plan.artwork;
   const tattoo={...plan.tattoo,pos:place.pos,normal:place.normal};state.tattoos.push(tattoo);selectedId=tattoo.id;commit();userFocus(tattoo);toast('Artwork placed as a new planned tattoo.','Undo',undo);
- }});}catch(e){toast('Artwork library: '+e.message);}
+ }});}catch(e){toast(couldNot('open the Artwork library',e));}
 }));
 async function openDraftEditor(){
  toggle('#planMenu',false);cancelGesture();
@@ -6781,7 +6789,7 @@ async function openDraftEditor(){
   if(!store?.ok)throw new Error('Could not save on this device. Your changes are still here, and nothing was placed.');
   if(JSON.stringify(next)===JSON.stringify(state)){toast('Nothing changed. The tattoo is already like that.');return false;}// Save with nothing changed: no save, no undo step, Redo kept (QA batch 92)
   await flushSave();while(saving)await new Promise(r=>setTimeout(r,20));await store.save(next,usedImages());snapshot();state=next;commit();
- }});}catch(e){toast('Placement draft: '+e.message);}
+ }});}catch(e){toast(couldNot('open Try exact numbers',e));}
 }
 $('#bDraft').addEventListener('click',oneAtATime(openDraftEditor));
 // the same tattoo, give or take what the eye can't see: under 0.2 mm in place and 0.1 degree in facing, every other field equal
@@ -6791,10 +6799,10 @@ $('#openPlacement').addEventListener('click',oneAtATime(async()=>{
  try{const {openPlacementTools}=await import('./placement-tools.js');await openPlacementTools({getState:()=>state,selectedId,projectToSurface:placementProjection,onPreview:previewPlacement,onApply:plan=>{
   if(JSON.stringify(state)!==baseline)throw new Error('Project changed while tools were open. Reopen tools.');
   for(const t of plan.updates){const old=state.tattoos.find(x=>x.id===t.id);if(!old||old.locked||old.status==='existing')throw new Error('Selected piece is no longer editable.');}
-  if(plan.additions.some(t=>state.tattoos.some(x=>x.id===t.id)))throw new Error('Duplicate placement identity.');
+  if(plan.additions.some(t=>state.tattoos.some(x=>x.id===t.id)))throw new Error('That copy is already on the body. Nothing was added.');
   if(!plan.additions.length&&plan.updates.every(u=>sameSpot(u,state.tattoos.find(x=>x.id===u.id)))){toast('Already lined up. Nothing changed.');return;}// a line-up that moves it under 0.2 mm: no undo step, Redo kept (QA batch 93)
   snapshot();for(const t of plan.updates)Object.assign(state.tattoos.find(x=>x.id===t.id),t);state.tattoos.push(...plan.additions);commit();toast('Placement applied.','Undo',undo);
- }});}catch(e){toast('Placement tools: '+e.message);}
+ }});}catch(e){toast(couldNot('open Line up tattoos',e));}
 }));
 function openLayersSheet(ticked){toggle('#planMenu',false);markTried('layersSheet');openLayers({ticked:Array.isArray(ticked)?ticked:[],getState:()=>state,onTransform:transformSelection,getImages:()=>images,onSolo:ids=>{soloIds=ids?new Set(ids):null;syncDecals();},select:id=>select(id,true),change:changeStep});}
 $('#openLayers').addEventListener('click',openLayersSheet);
@@ -6874,7 +6882,7 @@ async function compareSavedLayouts({a,b}){
 $('#openPlanning').addEventListener('click',oneAtATime(async()=>{
  toggle('#planMenu',false);
  try { await openPlanning({getState:()=>state,getPreview:()=>planningPreview(),onCompare3D:compareSavedLayouts,applyState:async next=>{if(JSON.stringify(next)===JSON.stringify(state))return false;snapshot();await openProject(next,images);commit();return true;},getView:()=>({...goal}),setView:v=>{goal.roll=Number.isFinite(v.roll)?v.roll:0;for(const k of Object.keys(goal))if(Number.isFinite(v[k]))goal[k]=v[k];needsRender=true;}}); }
- catch(e){toast('Could not open planning: '+e.message);}
+ catch(e){toast(couldNot('open Layouts and saved views',e));}
 }));
 $('#openProjects').addEventListener('click', oneAtATime(async () => {
  cancelGesture();toggle('#planMenu',false);
@@ -6886,7 +6894,7 @@ $('#openProjects').addEventListener('click', oneAtATime(async () => {
   else { await openProject(result.project.state,result.project.images); state.projectName=result.project.name; }
   if (account) account.unbind();
   commit();fullBody();toast('Project opened. Your previous work is saved in Projects.','Undo',undo);
- } catch(e) { toast('Could not open Projects: '+e.message); }
+ } catch(e) { toast(couldNot('open Projects',e)); }
 }));
 $('#shareBtn').addEventListener('click', () => { toggle('#share', true); paletteReady = buildPalette(); });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { toggle('#' + b.dataset.close, false); }));
@@ -7870,7 +7878,7 @@ async function saveFile(filename, data) {
     if (r === 'shared') toast('Shared ' + name);
     else if (r === 'downloaded') toast('Saved ' + name + ' to your downloads');
     if (r === 'shared' || r === 'downloaded') markTried('fileNames');
-  } catch (err) { toast('Could not save: ' + ((err && err.message) || 'something went wrong')); }
+  } catch (err) { toast(couldNot('save', err)); }
 }
 $('#pvSave').addEventListener('click', async () => { if (!previewFile) return; const f = previewFile; await saveFile(f.filename, dataUrlBlob(f.url)); if (previewFile === f) $('#pvName').textContent = 'Saves as ' + peekFileName(f.filename); });
 $('#cView').addEventListener('click', () => showPreview(shot(false), 'ink-atlas-view.png', 'Picture of this view'));
@@ -8064,14 +8072,14 @@ async function sketchPatch() {
       if(bodySignature()!==pending.shape)throw new Error('The body changed. Restore its earlier shape, or discard this guide and create a fresh patch.');
       snapshot();const t=await addImage(result.dataUrl,'Procreate patch',pending.patch);if(!t)throw new Error('The returned artwork could not be added.');t.status='planned';selectedId=t.id;delete state.sketchPatch;commit();userFocus(t);toast('Returned artwork added as a new planned tattoo.');
     }});
-  }catch(e){toast('Could not open sketch patch: '+e.message);}finally{geometry?.dispose();}
+  }catch(e){toast(couldNot('open Sketch on a body patch',e));}finally{geometry?.dispose();}
 }
 $('#cSketch').addEventListener('click',sketchPatch);
 $('#cBlank').addEventListener('click', () => showPreview(shot(true), 'ink-atlas-blank-body.png', 'Blank body to sketch on'));
 $('#cGlb').addEventListener('click',async()=>{
- toggle('#share',false);try{const {exportSceneGlb}=await import('./three-export.js');let result;try{result=await exportSceneGlb(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-model.glb',result.blob);}catch(e){toast('Could not export 3D model: '+e.message);}
+ toggle('#share',false);try{const {exportSceneGlb}=await import('./three-export.js');let result;try{result=await exportSceneGlb(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-model.glb',result.blob);}catch(e){toast(couldNot('make the 3D file',e));}
 });
-$('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {exportSceneObjPackage}=await import('./obj-export.js');let result;try{result=await exportSceneObjPackage(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-obj.zip',result.blob);}catch(e){toast('Could not export OBJ package: '+e.message);}});
+$('#cObj').addEventListener('click',async()=>{toggle('#share',false);try{const {exportSceneObjPackage}=await import('./obj-export.js');let result;try{result=await exportSceneObjPackage(previewInput());}finally{freeExportMaterials();}await saveFile('ink-atlas-neutral-obj.zip',result.blob);}catch(e){toast(couldNot('make the OBJ file',e));}});
 // Tattoos painted into one skin texture on the body's own UVs (src/uv-bake.js).
 // One big file at a time (2026-12-03 QA): the 3D body and the sleeve canvas take several seconds, and
 // Share or Procreate can be opened again meanwhile. A second tap then made a second file, and the two
@@ -8095,7 +8103,7 @@ async function exportPaintedNow(kind) {
     freeExportMaterials();
     window.__lastPainted = { kind, bytes: result.blob.size, size: result.size, inked: result.inked, paint: !!(state.paint && !state.paint.hidden) };
     await saveFile(result.name, result.blob);
-  } catch (e) { toast('Could not make the 3D model: ' + ((e && e.message) || 'something went wrong')); }
+  } catch (e) { toast(couldNot('make the 3D model', e)); }
   finally { freeExportMaterials(); needsRender = true; }
 }
 // The 3D body with each tattoo as its own part and material (src/layered-model.js), so
@@ -8113,7 +8121,7 @@ async function exportLayeredNow() {
     window.__lastLayered = { bytes: result.blob.size, size: result.size, parts: result.parts };
     await saveFile(result.name, result.blob);
     markTried('layers3d');
-  } catch (e) { toast('Could not make the 3D model: ' + ((e && e.message) || 'something went wrong')); }
+  } catch (e) { toast(couldNot('make the 3D model', e)); }
   finally { freeExportMaterials(); needsRender = true; }
 }
 // Back from Procreate: a painted model (USDZ, OBJ in a ZIP, or its skin picture) made
@@ -8184,7 +8192,7 @@ async function importPaintedNow(file, undoStep = true) {
     selectedId = added[0].id; commit(); userFocus(added[0]);
     toast(added.length === 1 ? 'Added 1 new tattoo from the model.' : `Added ${added.length} new tattoos from the model.`);
     return added.map((t) => t.id);
-  } catch (e) { toast('Could not read that model: ' + ((e && e.message) || 'something went wrong')); return []; }
+  } catch (e) { toast(couldNot('read that model', e)); return []; }
   finally { needsRender = true; }
 }
 // Back from Procreate as paint: the whole of the paint on the model replaces the paint here,
@@ -8212,7 +8220,7 @@ async function bringBackPaintedNow(file) {
     markTried('paint3d');
     toast('Your paint is on the body. It follows every pose and goes back out with the next 3D body.');
     return { painted, body: bodyPx, img: k };
-  } catch (e) { toast('Could not read that model: ' + ((e && e.message) || 'something went wrong')); return null; }
+  } catch (e) { toast(couldNot('read that model', e)); return null; }
   finally { needsRender = true; }
 }
 // Back from Procreate as new tattoos (one undo step). Procreate's own file (.procreate) keeps
@@ -8377,7 +8385,7 @@ async function bringBackNow(file) {
     return added.map((t) => t.id);
   } catch (e) {
     if (undoStack.length > before) undo();
-    toast('Could not read that file: ' + ((e && e.message) || 'something went wrong')); return [];
+    toast(couldNot('read that file', e)); return [];
   } finally { needsRender = true; }
 }
 // The base layer laid over the skin picture (it is opaque, so it is the picture).
@@ -8401,7 +8409,7 @@ async function paintToTattoosNow() {
     delete state.paint; selectedId = added[0].id; commit(); userFocus(added[0]);
     toast(added.length === 1 ? 'The paint is now 1 movable tattoo.' : `The paint is now ${added.length} movable tattoos.`);
     return added.map((t) => t.id);
-  } catch (e) { toast('Could not make tattoos from the paint: ' + ((e && e.message) || 'something went wrong')); return []; }
+  } catch (e) { toast(couldNot('make tattoos from the paint', e)); return []; }
   finally { needsRender = true; }
 }
 // Layered PSD for Procreate: this view with the body on one layer and each visible
@@ -8455,7 +8463,7 @@ async function exportLayers() {
       if (box.bottom <= box.top) continue; // not seen from this side
       layers.push({ name: t.name || 'Tattoo', box, rgba, blend: psdBlendKey(mode), opacity: 255 });
     }
-  } catch (e) { toast('Could not make the layered file: ' + ((e && e.message) || 'something went wrong')); return null; }
+  } catch (e) { toast(couldNot('make the layered file', e)); return null; }
   finally {
     scene.background = bg; for (const m of off) m.visible = true; decalGroup.visible = true; freeExportMaterials();
     exporting = false; curInset = inset; applyInset(); syncDecals(); needsRender = true;
@@ -8492,7 +8500,7 @@ async function printRealSize() {
     const pdf = buildPrintPdf(layoutPrint(pieces), art, { title: (state.projectName || 'My tattoos') + ': real size' });
     window.__lastPrint = { bytes: pdf.length, pieces: pieces.map((p) => ({ id: p.id, w: p.w, h: p.h })) };
     await saveFile('ink-atlas-real-size.pdf', new Blob([pdf], { type: 'application/pdf' }));
-  } catch (e) { toast('Could not make the print file: ' + ((e && e.message) || 'something went wrong')); }
+  } catch (e) { toast(couldNot('make the print file', e)); }
 }
 $('#cPrint').addEventListener('click', printRealSize);
 // Spin video: the whole body turning once, in the current pose, with visible ink.
@@ -8523,7 +8531,7 @@ async function spinVideo() {
       g.drawImage(canvas, (cw - w) / 2, (ch - h) / 2, w, h, 0, 0, 720, 960);
     } });
     window.__lastSpin = { bytes: result.blob.size, codec: result.codec, name: result.name };
-  } catch (e) { toast('Could not make the video: ' + ((e && e.message) || 'something went wrong')); }
+  } catch (e) { toast(couldNot('make the video', e)); }
   finally {
     exporting = false; Object.assign(cur, oldCur); Object.assign(goal, oldGoal); glide = oldGlide; curInset = inset; applyInset(); applyCam(); syncDecals(); needsRender = true; spinning = false;
   }
@@ -8545,7 +8553,7 @@ $('#cV47').addEventListener('click',async()=>{
  const panel=el('div',{class:'modal glass'},el('h2',{text:'Original v47 compatibility export'}),el('p',{text:'Not a lossless or visually identical round trip. Keep the full rebuild backup. The original app has not been runtime-tested with this export.'}));
  const details=el('details',{},el('summary',{text:'What carries across and what stays in the backup'}));const list=el('ul');for(const text of bundle.report.limitations||[])list.append(el('li',{text}));details.append(list);panel.append(details);
  panel.append(el('button',{class:'btn',text:'Save full rebuild backup',onclick:()=>saveFile('ink-atlas-full-rebuild-backup.json',JSON.stringify(bundle.rebuildBackup))}),el('button',{class:'btn',text:'Save v47 compatibility copy',onclick:()=>saveFile('ink-atlas-v47-compatibility.ink.json',JSON.stringify(bundle.portable))}),el('button',{class:'btn',text:'Done',onclick:()=>host.remove()}));host.append(panel);$('#viewport').append(host);host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')host.remove();});
- }catch(e){toast('v47 export stopped safely: '+e.message);}
+ }catch(e){toast(couldNot('make the copy for the older app',e)+' Nothing was changed.');}
 });
 // The backup is built in pieces, one per picture, so a big project never needs the whole file as one
 // string in memory first (with 87 layers that was a few hundred megabytes at once). Same file as before.
@@ -8712,8 +8720,8 @@ async function replaceLostPicture(file) {
   toast(`Picture put back${n > 1 ? ` on ${n} tattoos` : ''}, same place and width.`, 'Undo', undo);
 }
 $('#bReplacePic').addEventListener('click', () => $('#replacePicFile').click());
-$('#replacePicFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) replaceLostPicture(f).catch((err) => toast('Could not put the picture back: ' + err.message)); });
-$('#bLookAgain').addEventListener('click', () => findLostPictures().catch((e) => toast('Could not look for the pictures: ' + e.message)));
+$('#replacePicFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) replaceLostPicture(f).catch((err) => toast(couldNot('put the picture back', err))); });
+$('#bLookAgain').addEventListener('click', () => findLostPictures().catch((e) => toast(couldNot('look for the pictures', e))));
 $('#cRecover').addEventListener('click', openFindSaves);
 $('#cRestore').addEventListener('click', () => { toggle('#share', false); $('#file').click(); });
 
@@ -8764,7 +8772,7 @@ async function importInkJson(proj, assets) {
   const before = JSON.stringify(state);
   await keepRecovery('Before opening a backup');
   try { await readInkJson(proj, assets); }
-  catch (e) { state = JSON.parse(before); selectedId = null; skinMat.color.set(skinColor()); applyShape(); commit(); toast('Could not open v47 backup: '+e.message+'. Current project unchanged.'); }
+  catch (e) { state = JSON.parse(before); selectedId = null; skinMat.color.set(skinColor()); applyShape(); commit(); toast(couldNot('open that backup',e)+' Your project is unchanged.'); }
 }
 async function readInkJson(proj, assets) {
  const {importV47Project}=await import('./v47-import.js');const result=importV47Project({project:proj,assets});
