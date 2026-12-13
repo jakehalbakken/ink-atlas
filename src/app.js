@@ -4048,6 +4048,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
+  plainLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Its buttons and messages are in everyday words now.']; },
   plainPhotos: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos and add a photo. Its messages are in everyday words now.']; },
   plainPacket: () => { toggle('#share', true); return ['#cPacket', 'Tap Full artist packet. The page it makes is in everyday words now.']; },
   plainSketch: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its steps, buttons and messages are in everyday words now.']; },
@@ -6761,11 +6762,11 @@ $('#openArtworkLibrary').addEventListener('click',oneAtATime(async()=>{
   if(JSON.stringify(boards)===JSON.stringify(state.artworkBoards||[]))return false;// the same boards (a rename to its own name, artwork already on it): no save, no undo step, Redo kept (QA batch 91)
   await flushSave();while(saving)await new Promise(r=>setTimeout(r,20));
   if(JSON.stringify(state)!==baseline)throw new Error('Project changed while saving the board. Try again.');
-  if(!store?.ok)throw new Error('Project storage unavailable. Boards were not changed.');
+  if(!store?.ok)throw new Error('Could not save on this device. Boards were not changed.');
   const next=structuredClone(state);next.artworkBoards=boards;const assets={};for(const k of imageKeysFor(next))if(images[k])assets[k]=images[k];
   await store.save(next,assets);snapshot();state=next;commit();
  },onPlace:async plan=>{
-  if(!await loadImg(plan.outputKey))throw new Error('Artwork image unavailable. Nothing placed.');
+  if(!await loadImg(plan.outputKey))throw new Error('The picture could not be found. Nothing was placed.');
   if(state.tattoos.some(t=>t.id===plan.tattoo.id))throw new Error('Placement identity already exists.');
   const place=viewCenterSpot()||nextSlot();snapshot();state.artworks||={};if(plan.artwork)state.artworks[plan.artworkId]=plan.artwork;
   const tattoo={...plan.tattoo,pos:place.pos,normal:place.normal};state.tattoos.push(tattoo);selectedId=tattoo.id;commit();userFocus(tattoo);toast('Artwork placed as a new planned tattoo.','Undo',undo);
@@ -6774,7 +6775,7 @@ $('#openArtworkLibrary').addEventListener('click',oneAtATime(async()=>{
 async function openDraftEditor(){
  toggle('#planMenu',false);cancelGesture();
  try{await flushSave();while(saving)await new Promise(r=>setTimeout(r,20));const {openPlacementDraft}=await import('./placement-draft.js');await openPlacementDraft({getState:()=>state,selectedId,preview:previewPlacement,onApply:async next=>{
-  if(!store?.ok)throw new Error('Project storage is unavailable. Draft retained; placement was not committed.');
+  if(!store?.ok)throw new Error('Could not save on this device. Your changes are still here, and nothing was placed.');
   if(JSON.stringify(next)===JSON.stringify(state)){toast('Nothing changed. The tattoo is already like that.');return false;}// Save with nothing changed: no save, no undo step, Redo kept (QA batch 92)
   await flushSave();while(saving)await new Promise(r=>setTimeout(r,20));await store.save(next,usedImages());snapshot();state=next;commit();
  }});}catch(e){toast('Placement draft: '+e.message);}
@@ -6852,7 +6853,7 @@ async function compareSavedLayouts({a,b}){
   const bundles=[];
   for(const record of [a,b]){
    const checked=cleanState(record.state,k=>typeof images[k]==='string');
-   if(checked.dropped||checked.replace.length)throw new Error('This saved plan has missing artwork or invalid placements. Restore its backup before comparing.');
+   if(checked.dropped||checked.replace.length)throw new Error('This saved layout is missing a picture or a tattoo spot. Open its backup before comparing.');
    const saved=checked.state;
    if(compareBodyIdentity(saved)!==identity)throw new Error('Live comparison currently needs both saved plans and the open project to use the same body, fit and skin. Saved-picture comparison remains available.');
    const entries=[];
