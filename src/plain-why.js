@@ -40,3 +40,21 @@ export function plainWhy(e, fallback = WHY.other) {
 export function couldNot(what, e, fallback) {
   return 'Could not ' + what.replace(/[.\s]+$/, '') + '. ' + plainWhy(e, fallback);
 }
+
+// Opening a backup from the old Ink Atlas (QA batch 140). Its reader checks every part of the file and
+// says what failed in code words ('Invalid v47 mark'); turn those into what they mean. A message the
+// app wrote for the person, or a device problem plainWhy knows (memory, storage), is left to plainWhy.
+export const OLD_BACKUP_BAD = 'Part of the file is damaged or was not saved by the old Ink Atlas.';
+export function oldBackupWhy(e) {
+  const msg = String((e && e.message) || '').trim();
+  if (e && e.plain && msg) return msg;
+  const w = plainWhy(e, '');
+  if (w && w !== WHY.other && Object.values(WHY).includes(w)) return null;
+  if (/^Not a v47 project$/.test(msg)) return 'The file is from a version of the old Ink Atlas that this app cannot read.';
+  if (/exceeds 256 MiB/.test(msg)) return 'The backup is over 256 MB, which is too big to open here.';
+  const map = /^Cannot safely map v47 tattoo (.+)$/.exec(msg);
+  if (map) return map[1] + ' sits where this body is shaped differently, so it could not be placed.';
+  if (/^(Missing or invalid tattoo image|Missing v47 image asset|Unsupported v47 image|Invalid v47 image (assets|reference))$/.test(msg)) return 'A tattoo\u2019s picture is missing or is not a PNG, JPEG or WebP.';
+  if (/v47|^(Invalid|Duplicate|Missing|Conflicting|Unsupported)\b|references a missing|^Layout duplicates|^Non-planned/.test(msg)) return OLD_BACKUP_BAD;
+  return null;
+}

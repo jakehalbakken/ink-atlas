@@ -106,7 +106,7 @@ import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
 import { fitText, cutText, firstLetter, fitInto } from './text-fit.js';
-import { plainWhy, couldNot as couldNotText, WHY } from './plain-why.js';
+import { plainWhy, couldNot as couldNotText, WHY, oldBackupWhy } from './plain-why.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -1278,7 +1278,7 @@ function renderFollow() {
   const o = followId && peersHere.find((x) => x.id === followId);
   bar.hidden = !o; if (o) $('#followText').textContent = `Following ${o.name || 'their'}${o.name ? '\u2019s' : ''} view`;
 }
-let account = null, store = null, saveTimer = 0, saving = false, saveAgain = false, dirty = false, warnedSave = false, saveFails = 0, saveRetry = 0, askedPersist = false, lastAuto = Date.now();
+let account = null, store = null, saveTimer = 0, saving = false, saveAgain = false, saveWaiters = [], dirty = false, warnedSave = false, saveFails = 0, saveRetry = 0, askedPersist = false, lastAuto = Date.now();
 function usedImages() { const o = {}; for (const k of imageKeysFor(state)) if (images[k]) o[k] = images[k]; return o; }
 // the same, every picture as its data URL, for anything that keeps a copy or sends a file
 const usedData = () => asDataMap(usedImages());
@@ -1319,12 +1319,15 @@ function save() {
 async function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!store || !store.ok || !dirty) return;
-  if (saving) { saveAgain = true; return; }
+  // a save asked for while one is being written waits for the one after it, so a flush (the app leaving
+  // the screen, a reload) is not over until the newest change is on the device (QA batch 140: opening an
+  // old backup right after another save could be lost on a reload)
+  if (saving) { saveAgain = true; return new Promise((r) => saveWaiters.push(r)); }
   if ((guardSave || holdBlank) && looksBlank(state)) { dirty = false; setSaved('Not saved yet, so the save already on this device is kept'); return; }
   holdBlank = false;
   if (guardSave) {
     saving = true; const ok = await store.setAsideCurrent(); saving = false;
-    if (!ok) { setSaved('Not saved: the save already on this device is kept. Back up to keep this work', true); if (!warnedSave) { warnedSave = true; toast('Your earlier save on this device could not be read, so nothing is written over it.', 'Back up now', backupNow); } return; }
+    if (!ok) { setSaved('Not saved: the save already on this device is kept. Back up to keep this work', true); if (!warnedSave) { warnedSave = true; toast('Your earlier save on this device could not be read, so nothing is written over it.', 'Back up now', backupNow); } settleWaiters(); return; }
     guardSave = false;
   }
   saving = true; dirty = false;
@@ -1346,8 +1349,9 @@ async function flushSave() {
     // notifications").
     clearTimeout(saveRetry); saveRetry = setTimeout(() => { if (dirty) flushSave(); }, [3000, 10000, 30000][Math.min(saveFails - 1, 2)] || 60000);
     if ((full || saveFails >= 3) && !warnedSave) { warnedSave = true; toast(full ? 'This device is out of space, so your changes are not being saved here.' : 'Your changes are not being saved on this device right now.', 'Back up now', backupNow); }
-  } finally { saving = false; if (saveAgain) { saveAgain = false; flushSave(); } }
+  } finally { saving = false; if (saveAgain) { saveAgain = false; const w = saveWaiters; saveWaiters = []; flushSave().finally(() => w.forEach((r) => r())); } else settleWaiters(); }
 }
+function settleWaiters() { const w = saveWaiters; saveWaiters = []; w.forEach((r) => r()); }
 // A move, turn or resize is written while the finger is still on it, about once a second, so a page the
 // iPad closes part way through a drag loses a second of it at most, never the whole placement
 // (2026-11-27, Jake: placing a new tattoo the page "keeps refreshing" and is "not saving progress").
@@ -4137,6 +4141,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  oldBackupWords: () => { toggle('#share', true); return ['#cRestore', 'Tap Open a backup file and pick one from the old Ink Atlas. It says how many tattoos landed on the body, and if it cannot open, why in plain words.']; },
   oldAppCopyWords: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. The panel now says in plain words what the file is, what stays only in the full backup, and why a copy could not be made.']; },
   plainPhotoWhy: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a file that is not a photo. The message now says in plain words that the file looks damaged or is not the right kind, and what to do.']; },
   plainWrapWhy: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap, then Bring back from Procreate. If the file can\'t be used, the message now says why in plain words and what to do.']; },
@@ -6855,9 +6860,9 @@ function openWarp(mode){const t=sel();if(!t||cannotMove(t)||t.hidden)return fals
 function renderSheetWarp(){const b=$('#bWarp'),t=sel();if(!b||!t)return;const w=warpOf(t);b.setAttribute('aria-pressed',String(!!(warpPanel&&warpPanel.isOpen())));b.classList.toggle('has-warp',!!w);b.disabled=!!t.hidden;b.title=w?describeWarp(w):'Bend and warp';}
 $('#bWarp').addEventListener('click',()=>{if(warpPanel.isOpen())warpPanel.close();else openWarp();});
 $('#openUnplaced').addEventListener('click',()=>{
- toggle('#planMenu',false);const host=el('section',{class:'scrim',role:'dialog','aria-modal':'true','aria-label':'Saved artwork to place'});host.style.zIndex=10000;const panel=el('div',{class:'modal glass'},el('h2',{text:'Saved artwork to place'}),el('p',{text:'These pieces had no body position in the imported project. Place one deliberately, then adjust it on the body.'}));
+ toggle('#planMenu',false);const host=el('section',{class:'scrim',role:'dialog','aria-modal':'true','aria-label':'Saved artwork to place'});host.style.zIndex=10000;const panel=el('div',{class:'modal glass'},el('h2',{text:'Saved artwork to place'}),el('p',{text:'These pieces had no spot on the body in the old Ink Atlas. Tap one to put it in the middle of the view, then move it where you want it.'}));
  for(const record of state.unplacedTattoos||[])panel.append(el('button',{class:'card',text:'Place '+record.name+' on body',onclick:async()=>{
-  const image=await loadImg(record.img);if(!image){toast('That saved image could not be opened.');return;}const spot=viewCenterSpot()||nextSlot();snapshot();state.unplacedTattoos=state.unplacedTattoos.filter(t=>t.id!==record.id);const t={...record,pos:spot.pos,normal:spot.normal,locked:false};state.tattoos.push(t);selectedId=t.id;commit();userFocus(t);host.remove();toast('Adjust the placement, then lock it when ready.');
+  const image=await loadImg(record.img);if(!image){toast('That saved image could not be opened.');return;}const spot=viewCenterSpot()||nextSlot();snapshot();state.unplacedTattoos=state.unplacedTattoos.filter(t=>t.id!==record.id);const t={...record,pos:spot.pos,normal:spot.normal,locked:false};state.tattoos.push(t);selectedId=t.id;commit();userFocus(t);host.remove();toast('Placed in the middle of the view. Move and size it where you want it.');
  }}));panel.append(el('button',{class:'btn',text:'Done',onclick:()=>host.remove()}));host.append(panel);$('#viewport').append(host);host.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')host.remove();};
 });
 async function compareSavedLayouts({a,b}){
@@ -8775,12 +8780,13 @@ async function importInkJson(proj, assets) {
   const before = JSON.stringify(state);
   await keepRecovery('Before opening a backup');
   try { await readInkJson(proj, assets); }
-  catch (e) { state = JSON.parse(before); selectedId = null; skinMat.color.set(skinColor()); applyShape(); commit(); toast(couldNot('open that backup',e)+' Your project is unchanged.'); }
+  catch (e) { state = JSON.parse(before); selectedId = null; skinMat.color.set(skinColor()); applyShape(); commit(); const why=oldBackupWhy(e); toast((why?'Could not open that backup. '+why:couldNot('open that backup',e))+' Your project is unchanged.'); }
 }
 async function readInkJson(proj, assets) {
  const {importV47Project}=await import('./v47-import.js');const result=importV47Project({project:proj,assets});
  await openProject(result.state,result.images);if(account)account.unbind();commit();fullBody();
- toast(`Opened ${state.projectName||'v47 project'}: ${state.tattoos.length} placed, ${result.report.unplaced||0} saved to place. Original source kept; some metadata is archive-only.`, 'Undo',undo);
+ const n=state.tattoos.length,u=result.report.unplaced||0;
+ toast(`Opened ${state.projectName||result.state.name||'your old Ink Atlas project'}: ${n} tattoo${n===1?'':'s'} on the body${u?`, and ${u} waiting in Plan under Saved artwork to place`:''}. The old file is kept as it was, so Share can save it again.`, 'Undo',undo);
 }
 // Bring a loaded project up to the current body model without moving any ink:
 // rebuild the exact shape it was saved on, pin every tattoo to its triangle, then
