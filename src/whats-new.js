@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'plainModel', date: '2026-12-13', title: 'Looking at a 3D file says why in plain words', how: 'Open Share and tap Look at a 3D file. If the file can\'t be opened, the message now says what is wrong, like a file that is cut short or too detailed, and what to do.', show: 'plainModel' },
   { id: 'exactTheme', date: '2026-12-13', title: 'Try exact numbers matches the app', how: 'Select a planned tattoo, open More controls, then Precise placement, then Try exact numbers. Its screen now uses the app\'s own colours, light or dark, and leaves out Wrap, which changed nothing. Looking at a 3D file from Share matches too.', show: 'exactTheme' },
   { id: 'sketchTheme', date: '2026-12-13', title: 'Sketch on a body patch matches the app', how: 'In Share, open Sketch on a body patch. Its screens now use the same colours as the rest of the app, light or dark, instead of always dark.', show: 'sketchTheme' },
   { id: 'plainLibrary', date: '2026-12-13', title: 'Artwork library in plain words', how: 'In Plan, open Artwork library. Its buttons and messages now use everyday words, like Show first pictures, and say plainly when something could not be saved or placed.', show: 'plainLibrary' },
