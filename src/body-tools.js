@@ -2,6 +2,7 @@
 import {createSkin,updateSkin} from './skin.js';
 import {createSurfaceRuler} from './surface-measure.js';
 import {buildAdjacency} from './decal.js';
+import { plainWhy } from './plain-why.js';
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),sub=(a,b)=>a.map((x,i)=>x-b[i]);
 function tri(positions,index,t){if(!Number.isInteger(t)||t<0||t*3+2>=index.length)throw new Error('Invalid anchor triangle');return [0,1,2].map(k=>{const v=index[t*3+k];if(!Number.isInteger(v)||v<0||v*3+2>=positions.length)throw new Error('Invalid triangle vertex');return Array.from(positions.slice(v*3,v*3+3));});}
 export function makeBodyAnchor(positions,index,triangle,point){
@@ -86,7 +87,7 @@ export function openBodyTools({THREE,state,bodyGeometry,bodyMaterial,decals=[],o
   if(notes.some(n=>n?.anchor&&String(n.text||'').length>240&&!originalNotes.some(old=>old?.id===n.id&&String(old.text||'').length>=String(n.text||'').length))){status.textContent='New pin notes can be up to 240 characters. Longer notes saved before are kept.';return;}
   if(typeof onSaveState!=='function'&&(typeof onSaveNotes!=='function'||JSON.stringify(drawings)!==JSON.stringify(originalDrawings))){status.textContent='Drawings cannot be saved here. Your project is unchanged.';return;}
   busy=true;host.querySelectorAll('button,textarea').forEach(b=>b.disabled=true);status.textContent='Saving notes…';
-  try{if(typeof onSaveState==='function')await onSaveState({notes:structuredClone(notes),drawings:structuredClone(drawings)});else await onSaveNotes(structuredClone(notes));busy=false;close(true);}catch(e){busy=false;host.querySelectorAll('button').forEach(b=>b.disabled=false);text.disabled=selected<0;$('[data-delete]').disabled=selected<0;status.textContent='Could not save notes: '+e.message;}
+  try{if(typeof onSaveState==='function')await onSaveState({notes:structuredClone(notes),drawings:structuredClone(drawings)});else await onSaveNotes(structuredClone(notes));busy=false;close(true);}catch(e){busy=false;host.querySelectorAll('button').forEach(b=>b.disabled=false);text.disabled=selected<0;$('[data-delete]').disabled=selected<0;status.textContent='Could not save the notes. '+plainWhy(e);}
  });
  const ray=new THREE.Raycaster();
  const hitAnchor=(x,y)=>{draw();const rect=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1),camera);const hit=ray.intersectObject(body,false)[0];return hit?makeBodyAnchor(positions,index,hit.faceIndex,hit.point.toArray()):null;};
@@ -98,13 +99,13 @@ export function openBodyTools({THREE,state,bodyGeometry,bodyMaterial,decals=[],o
  if(!drawingSegmentSafe(positions,index,adjacency,previous,a)){finishStroke();status.textContent='Stroke stopped at a gap in the skin. Lift and start again.';return;}
  if(activeStroke.anchors.length>=220){finishStroke();status.textContent='Stroke reached 220 points. Lift to begin another mark.';return;}
  activeStroke.anchors.push(a);if(activeStroke.anchors.length===2)drawings.push(activeStroke);renderDrawings();
- }catch(e){finishStroke();status.textContent=e.message;}};
+ }catch(e){finishStroke();status.textContent=plainWhy(e);}};
  const tap=(x,y)=>{if(mode==='drawing')return;if(mode==='orbit'||busy)return;draw();const rect=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1),camera);const hit=ray.intersectObject(body,false)[0];if(!hit){status.textContent='Tap directly on the body.';return;}
   try{const anchor=makeBodyAnchor(positions,index,hit.faceIndex,hit.point.toArray());if(mode==='pin'){
    if(notes.filter(n=>n?.anchor).length>=180){status.textContent='This project already has 180 body pins. Remove a pin before adding another.';return;}
    notes.push({id:'pin-'+crypto.randomUUID(),text:'',anchor});selected=notes.length-1;text.value='';text.maxLength=240;text.disabled=false;$('[data-delete]').disabled=false;renderPins();status.textContent='Pin placed. Write its note, then tap Save notes and drawing.';text.focus();
   }else{if(measure.length===2){measure=[];measureAnchors=[];}measureAnchors.push(anchor);measure.push(bodyAnchorPoint(positions,index,anchor));measureMarks.clear();for(const point of measure){const mark=new THREE.Mesh(markerGeo,measureMat);mark.position.fromArray(point);mark.renderOrder=1001;measureMarks.add(mark);}lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(measure.flat(),3));lineGeo.computeBoundingSphere();line.visible=measure.length===2;if(measure.length===2){const d=bodyChord(measure[0],measure[1],heightCm);$('.bt-measure').textContent=`Straight-line distance: ${d.cm.toFixed(1)} cm / ${d.inches.toFixed(2)} in (body height ${heightCm} cm).`;try{surfaceRuler ||= createSurfaceRuler(positions,index);const surface=surfaceRuler(measureAnchors[0],measureAnchors[1],heightCm);lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(surface.points.flat(),3));lineGeo.computeBoundingSphere();$('.bt-measure').textContent+=` Rough length along the skin: ${surface.cm.toFixed(1)} cm / ${surface.inches.toFixed(2)} in.`;status.textContent='The line follows the skin roughly and can run a little long. Check it with a real tape.';}catch(e){status.textContent='Could not follow the skin between these points, so only the straight line shows.';}}else $('.bt-measure').textContent='First point set. Tap the second point.';redraw();}
-  }catch(e){status.textContent=e.message;}
+  }catch(e){status.textContent=plainWhy(e);}
  };
  const pointers=new Map();let last=null,start=null,moved=false,multi=false;
  const metric=()=>{const p=[...pointers.values()];return p.length>1?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,gap:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}:p[0];};

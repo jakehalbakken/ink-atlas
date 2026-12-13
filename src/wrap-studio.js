@@ -15,6 +15,8 @@ import * as PP from './print-profiles.js';
 import * as P from './procreate-package.js';
 import { cutText } from './text-fit.js';
 import { peekFileName as peekName } from './share.js';
+import { plainWhy } from './plain-why.js';
+const why = (lead, err) => lead + '. ' + plainWhy(err);
 
 let C = null; // what the app gives the studio (see initWrapStudio)
 const ui = { printKind: 'stencil', printOut: null, cutDrag: null, ppi: 300, pkgFormat: 'psd', pkg: null, review: null, busy: '', step: 'quick', view: 'all', sub: 'photos', sel: null, mode: null, brush: 4, holdBefore: false, open: false, fitted: false, lmKey: null };
@@ -672,13 +674,13 @@ function makeRow(r, makeId, sendId) {
     return [h('div', { class: 'okbox', id: sendId + 'Ready', text: `Ready: ${peekName(ui.pkg.name)}, ${sizeText(ui.pkg.blob.size)}.` }),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: sendId, text: 'Send to Procreate', onclick: sendPackage }))];
   }
-  return [h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: makeId, disabled: !!ui.busy, text: ui.busy === 'make' ? 'Making it…' : 'Make the Procreate file', onclick: () => makePackage().catch((err) => { ui.busy = ''; C.toast('That file could not be made: ' + (err && err.message || err)); renderSide(reg()); }) }))];
+  return [h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: makeId, disabled: !!ui.busy, text: ui.busy === 'make' ? 'Making it…' : 'Make the Procreate file', onclick: () => makePackage().catch((err) => { ui.busy = ''; C.toast(why('That file could not be made', err)); renderSide(reg()); }) }))];
 }
 // what goes into the file besides the measurements: a file made before a change is made again
 const pkgSig = (r) => JSON.stringify([r.seam, r.existing?.ink, r.existing?.gap, (r.existing?.photos || []).map((p) => [p.img, p.fit]), (r.art?.pieces || []).map((p) => [p.img, p.x, p.y, p.w, p.rot, p.flip, p.hidden])]);
 function bringBackRow(r, id) {
   const inp = h('input', { type: 'file', accept: '.psd,.procreate,image/png,image/vnd.adobe.photoshop,application/octet-stream', hidden: true, id: id + 'File' });
-  inp.addEventListener('change', () => { const f = inp.files[0]; inp.value = ''; if (f) bringBack(f).catch((err) => { ui.busy = ''; C.toast('That file could not be read: ' + (err && err.message || err)); renderSide(reg()); }); });
+  inp.addEventListener('change', () => { const f = inp.files[0]; inp.value = ''; if (f) bringBack(f).catch((err) => { ui.busy = ''; C.toast(why('That file could not be read', err)); renderSide(reg()); }); });
   return [h('div', { class: 'row' }, inp, h('button', { class: 'btn' + (ui.pkg || (r.sessions || []).length ? ' primary' : ''), type: 'button', id, disabled: !!ui.busy, text: ui.busy === 'read' ? 'Reading it…' : 'Bring back from Procreate', onclick: () => inp.click() }))];
 }
 function reviewBox(r) {
@@ -713,18 +715,18 @@ function quickPanel(r) {
 
   out.push(h('h3', { class: 'shHead', text: '2. The tattoo already there' }));
   if (!p) {
-    out.push(fileButton('wqPhoto', 'Add a picture of it', false, false, (f) => quickPicture(f[0]).catch((err) => C.toast('That picture could not be used: ' + (err && err.message || err)))));
+    out.push(fileButton('wqPhoto', 'Add a picture of it', false, false, (f) => quickPicture(f[0]).catch((err) => C.toast(why('That picture could not be used', err)))));
     out.push(h('p', { text: 'A see-through PNG of the design works best; a photo taken straight on works too. It goes in the middle of the file, standing on the bottom ring.' }));
   } else if (!quickOwns(r)) {
     out.push(h('div', { class: 'okbox', id: 'wqOwn', text: e.locked ? 'Set up and locked under Existing tattoo. It goes in the file where it sits there.' : 'Set up under Existing tattoo. It goes in the file where it sits there.' }));
-    out.push(fileButton('wqPhoto', 'Use a different picture', false, false, (f) => quickPicture(f[0]).catch((err) => C.toast('That picture could not be used: ' + (err && err.message || err)))));
+    out.push(fileButton('wqPhoto', 'Use a different picture', false, false, (f) => quickPicture(f[0]).catch((err) => C.toast(why('That picture could not be used', err)))));
   } else {
     const f = K.fAt(e.side, r.seam, r.limb), mid = Math.abs(f) < 0.01;
     out.push(h('div', { class: 'row' }, h('div', { class: 'qthumb' }, thumb(p.img)),
       h('p', { id: 'wqPlaced', style: 'flex:1', text: `${SIDES.find(([d]) => d === e.side)[1]} of the leg, ${fmtT(e.knownMm || totalLen(r))} tall, standing on the bottom ring` + (mid ? ', in the middle of the file.' : '.') + (e.ink ? ' Its ink and the gaps between its pieces are kept clear.' : '') })));
     out.push(lenInput('wqTall', e.knownMm || totalLen(r), (v) => quickPlace({ tall: v }), 'How tall it is'),
       h('label', { class: 'f' }, 'Which side of the leg', seg(SIDES, e.side, (v) => quickPlace({ side: v }))));
-    out.push(fileButton('wqPhoto', 'Use a different picture', false, false, (fl) => quickPicture(fl[0]).catch((err) => C.toast('That picture could not be used: ' + (err && err.message || err)))));
+    out.push(fileButton('wqPhoto', 'Use a different picture', false, false, (fl) => quickPicture(fl[0]).catch((err) => C.toast(why('That picture could not be used', err)))));
     out.push(h('p', { text: 'Its top and bottom were found in the picture. If it sits wrong, fix the top and bottom under Existing tattoo > Mark the landmarks.' }));
   }
 
@@ -895,7 +897,7 @@ function printPanel(r) {
   const want = printKey(r);
   if (ui.printOut && ui.printOut.key === want) out.push(h('div', { class: 'okbox', id: 'wsPrintReady', text: `Ready: ${peekName(ui.printOut.name)}, ${ui.printOut.pages} page${ui.printOut.pages > 1 ? 's' : ''}, ${sizeText(ui.printOut.blob.size)}. In the print options choose 100% or Actual size.` }),
     h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'wsSendPrint', text: 'Print or share', onclick: sendPrint })));
-  else out.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'wsMakePrint', disabled: !L.ok || !!ui.busy, text: ui.busy === 'print' ? 'Making it…' : stencil ? 'Make the stencil PDF' : 'Make the placement guide PDF', onclick: () => makePrint().catch((err) => { ui.busy = ''; C.toast('That PDF could not be made: ' + (err && err.message || err)); renderSide(reg()); }) })));
+  else out.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'wsMakePrint', disabled: !L.ok || !!ui.busy, text: ui.busy === 'print' ? 'Making it…' : stencil ? 'Make the stencil PDF' : 'Make the placement guide PDF', onclick: () => makePrint().catch((err) => { ui.busy = ''; C.toast(why('That PDF could not be made', err)); renderSide(reg()); }) })));
   // the fitting check on the real leg
   out.push(h('h3', { class: 'shHead', text: 'Fitting check' }));
   const f = r.fitted;

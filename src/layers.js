@@ -1,5 +1,6 @@
 import { cutText } from './text-fit.js';
 import { thumbImg } from './thumbs.js';
+import { plainWhy } from './plain-why.js';
 // Layer/group controls. The caller owns history, persistence and decal regeneration.
 export function reorderTattoo(state, id, direction) {
   const index = state.tattoos.findIndex(t => t.id === id), target = index + Math.sign(direction);
@@ -141,7 +142,7 @@ export function openLayers({getState,change,select,getImages=()=>({}),onTransfor
   document.addEventListener('keydown',key,true);
   if(onTransform){const box=el('details'),summary=el('summary','','Move or resize them together');box.append(summary);const row=el('div','il-grid');
     for(const [label,values,aria] of [['Smaller',{scale:.9}],['Larger',{scale:1.1}],['Turn left',{rotation:-Math.PI/36}],['Turn right',{rotation:Math.PI/36}],['←',{dx:-.002},'Move left'],['→',{dx:.002},'Move right'],['↑',{dy:.002},'Move up'],['↓',{dy:-.002},'Move down']]){
-      const b=btn(label,async()=>{if(!selected.size)return note('Tick some tattoos first.');try{endSolo();const r=await onTransform({ids:[...selected],...values});note(r?.message||'Moved. Locked tattoos and ink already on you stay put.');render();}catch(err){note(err.message);}});b.dataset.transform=label;if(aria)b.setAttribute('aria-label',aria);row.append(b);}
+      const b=btn(label,async()=>{if(!selected.size)return note('Tick some tattoos first.');try{endSolo();const r=await onTransform({ids:[...selected],...values});note(r?.message||'Moved. Locked tattoos and ink already on you stay put.');render();}catch(err){note(plainWhy(err));}});b.dataset.transform=label;if(aria)b.setAttribute('aria-label',aria);row.append(b);}
     box.append(row);$('#il-transform').append(box);$('#il-transform').hidden=false;}
   $('#il-group-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('[data-act=group]').click();}});
   host.addEventListener('click',e=>{if(e.target===host)return close();const action=e.target.closest('[data-act]')?.dataset.act;if(!action)return;if(action==='close')return close();const ids=[...selected];

@@ -6,7 +6,7 @@ const LOAD = /dynamically imported module|importing a module script failed|error
 const NET = /failed to fetch|networkerror|network error|load failed|network request failed|the internet connection/i;
 const FULL = /quota|exceeded the quota|no space|disk full/i;
 const MEMORY = /out of memory|allocation failed|invalid array length|invalid typed array length|array buffer allocation|maximum call stack/i;
-const BADFILE = /damaged (tile|property list)|not a (property list|keyed archive|psd)\b/i;
+const BADFILE = /damaged (tile|property list)|not a (property list|keyed archive|psd)\b|cannot be decoded|could not be decoded|unable to decode|not a picture\b|outside the bounds of the DataView|unexpected end of (data|file)/i;
 const CODE = /\b(undefined|null|NaN|is not a function|is not defined|is not iterable|cannot read propert|cannot set propert|unexpected token|of undefined|of null|\[object |TypeError|ReferenceError|SyntaxError|RangeError|DOMException|identity)\b|=>|\(\)|[{}<>]|\w+\.\w+\(|https?:\/\//i;
 
 export const WHY = {
@@ -27,7 +27,7 @@ export function plainWhy(e, fallback = WHY.other) {
   if (name === 'QuotaExceededError' || FULL.test(msg)) return WHY.full;
   if (MEMORY.test(msg)) return WHY.memory;
   if (NET.test(msg) || name === 'NetworkError') return WHY.net;
-  if (BADFILE.test(msg)) return WHY.file;
+  if (name === 'EncodingError' || BADFILE.test(msg)) return WHY.file;
   if (!msg || name === 'TypeError' || name === 'ReferenceError' || name === 'SyntaxError' || name === 'RangeError') return fallback;
   if (CODE.test(msg)) return fallback;
   // a few words the app wrote in lower case read as a sentence once capitalised ('there is nothing drawn')

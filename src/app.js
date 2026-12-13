@@ -4137,6 +4137,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  plainWrapWhy: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap, then Bring back from Procreate. If the file can\'t be used, the message now says why in plain words and what to do.']; },
   plainWhy: () => { toggle('#planMenu', true); return ['#openNotes', 'Tap any tool here. If it can\'t open, for example after the internet drops, the message now says what happened and what to do, never a code error.']; },
   plainModel: () => { toggle('#share', true); return ['#cModelOpen', 'Tap Look at a 3D file. If a file can\'t open, it now says why in everyday words.']; },
   exactTheme: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#bDraft', 'Tap Try exact numbers. Its screen matches the app now, light or dark.']; },

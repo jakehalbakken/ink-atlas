@@ -1,5 +1,6 @@
 import { sessionKeys } from './cleanup-store.js';
 import { cutText } from './text-fit.js';
+import { plainWhy } from './plain-why.js';
 // Planning metadata lives inside the parent project. This module never persists,
 // publishes, or replaces active state itself: the caller's applyState owns undo,
 // validation and saving. Image keys referenced by snapshots must remain in backups.
@@ -171,7 +172,7 @@ export async function openPlanning({getState, applyState, getView, setView, getP
     const say=(text,bad=false)=>{status.textContent=text;status.classList.toggle('bad',!!bad);};
     $('[data-compare-3d]').hidden=typeof onCompare3D!=='function';
     const close=()=>{if(busy||closed)return;closed=true;document.removeEventListener('keydown',onKey,true);root.remove();focusBefore?.focus?.();resolve();};
-    const run=async fn=>{if(busy||closed)return;busy=true;say('');root.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'That change could not be saved.',true);}finally{busy=false;if(!closed){root.querySelectorAll('button').forEach(b=>b.disabled=false);if(tab==='views'&&(typeof getView!=='function'||typeof setView!=='function'))$('[data-save]').disabled=true;}}};
+    const run=async fn=>{if(busy||closed)return;busy=true;say('');root.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(plainWhy(e,'That change could not be saved.'),true);}finally{busy=false;if(!closed){root.querySelectorAll('button').forEach(b=>b.disabled=false);if(tab==='views'&&(typeof getView!=='function'||typeof setView!=='function'))$('[data-save]').disabled=true;}}};
     // a change that leaves the project as it was (a rename to the same name, opening the layout that
     // is already on the body) takes no undo step: applyState answers false then (QA batch 89)
     const apply=async next=>(await applyState(next))!==false;

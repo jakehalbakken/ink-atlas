@@ -5,6 +5,7 @@ import { createMultiTap } from './multi-tap.js';
 import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, inkBounds, identityFor, pieceToLocal, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from './cleanup-select.js';
 import { trimStack, reuseRead } from './cleanup-memory.js';
 import { writeDraft, clearDraft } from './cleanup-draft.js';
+import { plainWhy } from './plain-why.js';
 // No image leaves the device. All edits remain a draft until Apply.
 export function removeLightPixels(data, threshold = 235) {
   const out = new Uint8ClampedArray(data);
@@ -652,7 +653,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const takeImageFile = async file => {
       if (!file) return;
       if (file.type && !file.type.startsWith('image/')) { say('That is not a picture. Pick a photo or an image file.'); return; }
-      try { const img = await readImageFile(file); if (!settled) placeImage(img, file.name); } catch (error) { if (!settled) say(error.message, true); }
+      try { const img = await readImageFile(file); if (!settled) placeImage(img, file.name); } catch (error) { if (!settled) say(plainWhy(error), true); }
     };
     const imageIn = list => [...(list || [])].find(f => f && f.type?.startsWith('image/'));
     const pasteImage = async () => {
@@ -752,7 +753,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     };
     $('#ic-cutout-keep').addEventListener('change', async e => {
       if (!cut || !cut.masks.length || cutting) return;
-      try { const { applyCutout } = await import('./auto-cutout.js'); const r = applyCutout(cut.base.data, cut.w, cut.h, cut.masks, e.target.value); endLive(); snapshot('Cut out'); cut.steps.push('keep'); wctx.putImageData(new ImageData(r.data, cut.w, cut.h), 0, 0); say(cutMessage(e.target.value, cut.masks.length)); } catch (error) { say(error.message); }
+      try { const { applyCutout } = await import('./auto-cutout.js'); const r = applyCutout(cut.base.data, cut.w, cut.h, cut.masks, e.target.value); endLive(); snapshot('Cut out'); cut.steps.push('keep'); wctx.putImageData(new ImageData(r.data, cut.w, cut.h), 0, 0); say(cutMessage(e.target.value, cut.masks.length)); } catch (error) { say(plainWhy(error)); }
       draw();
     });
     const removeColourAt = p => {
@@ -1132,14 +1133,14 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (action === 'apply') {
         host.querySelectorAll('button,input').forEach(b => b.disabled = true);
         try { merge(); trimToInk(); const dataUrl = work.toDataURL('image/png'), saved = validateCleanupSession({ version: 1, sourceHash, outputHash: await fingerprint(dataUrl), workingDataUrl: full.toDataURL('image/png'), restoreDataUrl: baseline.toDataURL('image/png'), crop: { ...rect } }); return finish({ dataUrl, aspect: work.width / work.height, session: saved, linked: linkedCount >= 2 ? !!$('#ic-linked')?.checked : undefined, ...placement(), used: [...used], settings: { paperThreshold: boundedValue('#ic-threshold', 100, 255), contrast: boundedValue('#ic-contrast', -80, 150), brush: boundedValue('#ic-brush', 2, 150), opacity: boundedValue('#ic-opacity', 1, 100), edge: $('#ic-edge').value, wandTolerance: boundedValue('#ic-wand-tol', 0, 255) } }); }
-        catch (error) { host.querySelectorAll('button,input').forEach(b => b.disabled = false); say(error.message, true); draw(); return; }
+        catch (error) { host.querySelectorAll('button,input').forEach(b => b.disabled = false); say(plainWhy(error), true); draw(); return; }
       }
       if (action === 'backdrop') { const s = $('#ic-backdrop'); s.value = backdrops[(backdrops.indexOf(s.value) + 1) % backdrops.length]; s.dispatchEvent(new Event('change')); say(`Backdrop: ${s.selectedOptions[0].textContent}.`); return; }
       if (action === 'fit' || action === 'zoomin' || action === 'zoomout') { if (action === 'fit') fit(); else zoom = Math.max(1, Math.min(8, zoom * (action === 'zoomin' ? 1.5 : 1 / 1.5))); layout(); return; }
       if (action === 'compare') { comparing = !comparing; fit(); if (comparing) say('This is your original picture. Tap again to go back.'); draw(); return; }
       comparing = false;
       if (action === 'trim' || action === 'exactcrop') {
-        let c; try { c = action === 'trim' ? transparencyBounds(wctx.getImageData(0, 0, work.width, work.height).data, work.width, work.height) : exactCrop({ x: Number($('#ic-x').value), y: Number($('#ic-y').value), w: Number($('#ic-w').value), h: Number($('#ic-h').value) }, work.width, work.height); } catch (error) { say(error.message); return; }
+        let c; try { c = action === 'trim' ? transparencyBounds(wctx.getImageData(0, 0, work.width, work.height).data, work.width, work.height) : exactCrop({ x: Number($('#ic-x').value), y: Number($('#ic-y').value), w: Number($('#ic-w').value), h: Number($('#ic-h').value) }, work.width, work.height); } catch (error) { say(plainWhy(error)); return; }
         if (!c) { say('Nothing to trim: the picture is empty.'); return; }
         if (c.x === 0 && c.y === 0 && c.w === work.width && c.h === work.height) { say('Already trimmed.'); return; }
         crop = c; applyCrop(c); say(action === 'trim' ? 'Empty edges trimmed. Undo puts them back.' : 'Cropped. Undo puts it back.'); draw(); return;

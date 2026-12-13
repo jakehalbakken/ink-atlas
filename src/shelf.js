@@ -1,6 +1,7 @@
 // Independent, recoverable project shelf. Never writes the active-project database.
 import { tatText } from './tattoo-count.js';
 import { cutText } from './text-fit.js';
+import { plainWhy } from './plain-why.js';
 const DB = 'ink-atlas-project-shelf', STORE = 'projects';
 // tattoos waiting to be placed that are not samples (QA batch 98)
 const waitingOf = (state) => (state && Array.isArray(state.unplacedTattoos) ? state.unplacedTattoos.filter((t) => t && !/\(sample\)$/.test(String(t.name || ''))).length : 0);
@@ -119,7 +120,7 @@ export async function openShelf({current, currentName = 'Current project'} = {})
     let busy = false, archived = false, ended = false;
     const say = (t, bad = false) => { message.textContent = t; message.classList.toggle('bad', !!bad); };
     const finish = (result) => { if (ended || busy) return; ended = true; document.removeEventListener('keydown', key); root.remove(); shelf.close(); previousFocus?.focus?.(); resolve(result); };
-    const run = async (fn) => { if (busy || ended) return; busy = true; root.querySelectorAll('button').forEach(b=>b.disabled=true); say(''); try { await fn(); } catch(e) { say(e.message || 'Could not save. Your current project is unchanged.', true); } finally { busy=false;root.querySelectorAll('button').forEach(b=>b.disabled=false); } };
+    const run = async (fn) => { if (busy || ended) return; busy = true; root.querySelectorAll('button').forEach(b=>b.disabled=true); say(''); try { await fn(); } catch(e) { say(plainWhy(e, 'Could not save. Your current project is unchanged.'), true); } finally { busy=false;root.querySelectorAll('button').forEach(b=>b.disabled=false); } };
     const keepCurrent = async () => shelf.create('Before switching · '+new Date().toLocaleString(), await current());
     const FOLDER='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
     const DOTS='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';

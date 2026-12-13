@@ -28,5 +28,12 @@ assert.equal(plainWhy(Object.assign(te('Pick a .glb 3D file under 25 MB.'), { pl
 assert.equal(couldNot('open notes', te('Failed to fetch dynamically imported module: a.js')), 'Could not open notes. ' + WHY.load);
 assert.equal(couldNot('open notes.', te('The project changed.')), 'Could not open notes. The project changed.');
 assert.equal(couldNot('open Projects', Object.assign(te(WHY.update), { plain: true })), 'Could not open Projects. ' + WHY.update);
+// a picture the device cannot open reads as a damaged file, not browser words
+assert.equal(plainWhy(Object.assign(te('The source image cannot be decoded.'), { name: 'EncodingError' })), WHY.file);
+assert.equal(plainWhy(te('The source image could not be decoded.')), WHY.file);
+assert.equal(plainWhy(te('not a picture')), WHY.file);
+// a file cut short reads past its end: damaged file, not "Offset is outside the bounds of the DataView"
+assert.equal(plainWhy(Object.assign(te('Offset is outside the bounds of the DataView'), { name: 'RangeError' })), WHY.file);
+assert.equal(plainWhy(te('Unexpected end of data')), WHY.file);
 for (const v of Object.values(WHY)) assert.ok(!/—/.test(v) && /[.]$/.test(v));
 console.log('plain-why-unit: all good');
