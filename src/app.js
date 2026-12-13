@@ -1318,11 +1318,13 @@ function save() {
 }
 async function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
-  if (!store || !store.ok || !dirty) return;
-  // a save asked for while one is being written waits for the one after it, so a flush (the app leaving
-  // the screen, a reload) is not over until the newest change is on the device (QA batch 140: opening an
-  // old backup right after another save could be lost on a reload)
-  if (saving) { saveAgain = true; return new Promise((r) => saveWaiters.push(r)); }
+  if (!store || !store.ok) return;
+  // a flush while a save is being written waits for it (and for one more after it when there is a newer
+  // change), so a flush (the app leaving the screen, a reload) is not over until the newest change is on
+  // the device (QA batch 140: opening an old backup could be lost on a reload while its save was still
+  // being written, with or without a change after it)
+  if (saving) { if (dirty) saveAgain = true; return new Promise((r) => saveWaiters.push(r)); }
+  if (!dirty) return;
   if ((guardSave || holdBlank) && looksBlank(state)) { dirty = false; setSaved('Not saved yet, so the save already on this device is kept'); return; }
   holdBlank = false;
   if (guardSave) {
@@ -4141,6 +4143,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this iPad. Leaving the app or reloading waits for it, so nothing is cut off.'],
   oldBackupWords: () => { toggle('#share', true); return ['#cRestore', 'Tap Open a backup file and pick one from the old Ink Atlas. It says how many tattoos landed on the body, and if it cannot open, why in plain words.']; },
   oldAppCopyWords: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. The panel now says in plain words what the file is, what stays only in the full backup, and why a copy could not be made.']; },
   plainPhotoWhy: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a file that is not a photo. The message now says in plain words that the file looks damaged or is not the right kind, and what to do.']; },

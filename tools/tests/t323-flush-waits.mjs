@@ -2,7 +2,7 @@
 // on the device. flushSave used to return at once when a save was already running (it only noted that
 // another was needed), so the app leaving the screen or a reload right then could lose the last change.
 // t21 showed it: an old Ink Atlas backup opened just after another save was sometimes gone after a
-// reload. Here the first write is held open on purpose, a second change is made and flushed, and the
+// reload. A flush while the only change is still being written waits for it too. Here the first write is held open on purpose, a second change is made and flushed, and the
 // flush must not finish before that second change has been written.
 import assert from 'node:assert/strict';
 
@@ -43,10 +43,38 @@ export default async function (p) {
   assert.equal(r.beforeRelease, null, 'the second flush waits while the first write is still going');
   assert.equal(r.atDone.at(-1), 0.31, 'when the second flush is over, the newest change has been written');
 
+  // the same with nothing newer: a flush while the only change is still being written waits for that write
+  const r2 = await p.evaluate(async () => {
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+    window.__puts = []; window.__hold = true;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'project' && value && value.state) {
+        window.__puts.push(value.state.weight);
+        if (window.__hold) { const st = this; const spin = () => { if (!window.__hold) return; const g = st.get('__keep-open'); g.onsuccess = spin; }; spin(); }
+      }
+      return put.call(this, value, key);
+    };
+    window.__ink.setShape({ weight: 0.47 });
+    window.__ink.flush();
+    for (let i = 0; i < 200 && !window.__puts.length; i++) await sleep(10);
+    let done = false;
+    const again = window.__ink.flush().then(() => { done = true; });
+    await sleep(400);
+    const beforeRelease = done;
+    window.__hold = false;
+    await again;
+    IDBObjectStore.prototype.put = put;
+    return { puts: window.__puts.slice(), beforeRelease, savingAfter: window.__ink.saved().saving };
+  });
+  console.log('nothing newer:', JSON.stringify(r2));
+  assert.equal(r2.beforeRelease, false, 'a flush with nothing newer still waits for the write in progress');
+  assert.equal(r2.savingAfter, false, 'when it is over, the write is done');
+
   await p.reload({ waitUntil: 'load' });
   await p.waitForFunction(() => window.__ink && window.__ink.ready && window.__ink.ready(), { timeout: 60000 }); await wait(300);
   const weight = await p.evaluate(() => window.__ink.state().weight);
-  assert.equal(weight, 0.31, 'the newest change is there after a reload');
+  assert.equal(weight, 0.47, 'the newest change is there after a reload');
   assert.deepEqual(errors, [], 'no page errors');
   console.log('PASS t323 a save asked for during another waits until the newest change is on the device');
 }
