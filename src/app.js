@@ -4039,8 +4039,12 @@ function closePanels() { cancelGesture(); showLook(false); if (inkLook) inkLook.
 // when every tattoo (or every planned one) is only hidden, say so rather than asking for a new one
 function hiddenWhy(planned = false) {
   const pool = planned ? state.tattoos.filter((t) => t.status !== 'existing') : state.tattoos;
-  if (!pool.length || pool.some((t) => !t.hidden)) return null;
-  return planned ? 'Your planned tattoos are hidden. Show one, then try this.' : 'No tattoos are showing. Show one, then try this.';
+  if (!pool.length) return null;
+  const out = pool.filter((t) => !t.hidden);
+  if (!out.length) return planned ? 'Your planned tattoos are hidden. Show one, then try this.' : 'No tattoos are showing. Show one, then try this.';
+  // only this screen hides them (2026-12-14 QA): On my skin or Planned at the top of Layers, or a Hide button on its rail
+  if (!out.some((t) => viewShows(t))) return `${planned ? 'Your planned tattoos are' : 'Your tattoos are'} hidden on this screen. Tap All at the top of Layers, then try this.`;
+  return null;
 }
 function needTattoo() {
   const t = sel() || state.tattoos.find((x) => !x.hidden) || state.tattoos[0];
@@ -4143,6 +4147,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  viewHiddenWhy: () => { layersDock.setOpen(true, true); return ['#ldView', 'With only On my skin or only Planned showing, a picture or file that has nothing to show now says the tattoos are hidden on this screen and to tap All here.']; },
   noInk3d: () => { toggle('#share', true); return ['#cUsdz', 'Tap 3D body for Procreate with every tattoo hidden and it says the file is the plain body, or the body with your paint.']; },
   objReadme: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cObj', 'Tap OBJ with separate ink. The read-me inside the zip says how to open it and what looks different in other 3D apps.']; },
   oldCopyFits: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. If part of the project does not fit the old app\u2019s file, it says to save the full backup instead, in plain words.']; },
