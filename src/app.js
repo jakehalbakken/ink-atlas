@@ -4143,6 +4143,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  objReadme: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cObj', 'Tap OBJ with separate ink. The read-me inside the zip says how to open it and what looks different in other 3D apps.']; },
   oldCopyFits: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. If part of the project does not fit the old app\u2019s file, it says to save the full backup instead, in plain words.']; },
   planFullWords: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. A full list says how many a project keeps, and the wipe between two layouts says when they were made on different bodies.']; },
   saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this iPad. Leaving the app or reloading waits for it, so nothing is cut off.'],

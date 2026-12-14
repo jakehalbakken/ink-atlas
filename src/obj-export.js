@@ -38,8 +38,21 @@ export async function exportSceneObj({THREE,bodyGeometry,bodyMaterial,decals=[],
  };
  await mesh(bodyGeometry,{color:skin.color,opacity:1},'body');let tattooMeshes=0;for(const d of decals){if(d.visible===false)continue;await mesh(d.geometry,d.material,`tattoo_${++tattooMeshes}`);}
  const manifest={format:'obj-mtl-zip',units:'meters',heightCm:height,bodyMeshes:1,tattooMeshes,textureCount:files.length,triangles,uvBaked:false,includesNotes:false,includesSourceArtwork:false,limitations:['Static separate body and decal surfaces, not a rig or UV-baked skin.','Procedural skin landmarks are approximated by a plain material.','PNG alpha is included in map_Kd; some OBJ viewers ignore it. Configure alpha blending manually if needed.','Multiply ink is converted to normal alpha; color and surface depth sorting may differ by viewer.','Mesh coordinates assume the current neutral preview geometry, with no scene transforms.']};
- for(const [name,value]of [['model.obj',obj.join('\n')+'\n'],['materials.mtl',mtl.join('\n')],['README.txt','Ink Atlas static OBJ package\nExtract all files together. Coordinates are meters.\n'+manifest.limitations.join('\n')],['manifest.json',JSON.stringify(manifest,null,2)]]){const data=encoder.encode(value);textBytes+=data.length;if(textBytes>LIMIT)throw new Error('Model text exceeds archive budget');files.push({name,data});}
+ for(const [name,value]of [['model.obj',obj.join('\n')+'\n'],['materials.mtl',mtl.join('\n')],['README.txt',OBJ_README],['manifest.json',JSON.stringify(manifest,null,2)]]){const data=encoder.encode(value);textBytes+=data.length;if(textBytes>LIMIT)throw new Error('Model text exceeds archive budget');files.push({name,data});}
  return{blob:zipStored(files),manifest};
 }
+// What a person reads in the zip, in plain words (QA batch 144). The manifest keeps the technical list for apps.
+export const OBJ_README = [
+  'Ink Atlas body with each tattoo as its own piece',
+  '',
+  'Unzip and keep all the files together, then open model.obj in your 3D app. Sizes are in meters.',
+  '',
+  'Good to know:',
+  '- The body is your shape, standing, even if a pose was showing. It has no bones, so it cannot be posed in the other app.',
+  '- The skin is one plain colour, without the shading for muscles, nipples and other detail you see in Ink Atlas.',
+  '- Each tattoo picture is see-through around the ink. Some 3D apps ignore that and show the whole square; turn on transparency for the tattoo pieces if they do.',
+  '- The ink sits over the skin instead of darkening it, so colours, and which piece shows in front where two overlap, can look a little different from app to app.',
+  '',
+].join('\n');
 // Public integration name; accepts the same current neutral preview input as GLB.
 export const exportSceneObjPackage=exportSceneObj;
