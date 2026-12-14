@@ -15,7 +15,7 @@ export function createV47AnchorMapper(state){
  const current=geometry(positionsFor(state)),canonical=geometry(legacyPositions()),mat=new THREE.MeshBasicMaterial({side:THREE.FrontSide}),mesh=new THREE.Mesh(current,mat),ray=new THREE.Raycaster();mesh.updateMatrixWorld(true);
  return {map(t){
   if(t.pos==null&&t.normal==null)return {position:null,normal:null};
-  if(!valid3(t.pos)||!valid3(t.normal)||Math.hypot(...t.normal)<.5)throw new Error(`Invalid anchor for ${t.name||t.id}`);
+  if(!valid3(t.pos)||!valid3(t.normal)||Math.hypot(...t.normal)<.5)throw plain(`${t.name||'A tattoo'} has no clear spot on the body, so the copy was not made. Save the full backup instead.`);
   const p=new THREE.Vector3(...t.pos),n=new THREE.Vector3(...t.normal).normalize();ray.set(p.clone().addScaledVector(n,.06),n.clone().negate());ray.far=.12;
   const hit=ray.intersectObject(mesh,false).find(h=>h.point.distanceTo(p)<.012);
   if(!hit?.face||!hit.barycoord)throw plain(`${t.name||'A tattoo'} sits where the old app\u2019s body is shaped differently, so it could not be placed there. Save the full backup instead.`);

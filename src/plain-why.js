@@ -58,3 +58,16 @@ export function oldBackupWhy(e) {
   if (/v47|^(Invalid|Duplicate|Missing|Conflicting|Unsupported)\b|references a missing|^Layout duplicates|^Non-planned/.test(msg)) return OLD_BACKUP_BAD;
   return null;
 }
+
+// Making the copy for the old Ink Atlas (QA batch 143). Its own checks that a placement, size or saved
+// list fits the old file say what failed in code words ('Invalid v47 tattoo transform: a1b2'); the
+// person can only act on what to do instead. A message written for the person, or a device problem
+// plainWhy knows (memory, storage, a part that did not load), is kept.
+export const OLD_COPY_BAD = 'Part of this project doesn\u2019t fit the old app\u2019s file. Save the full backup instead.';
+export function oldCopyWhy(e) {
+  const msg = String((e && e.message) || '').trim();
+  if (e && e.plain && msg) return msg;
+  const w = plainWhy(e, '');
+  if (w && w !== WHY.other && Object.values(WHY).includes(w)) return w;
+  return OLD_COPY_BAD;
+}

@@ -106,7 +106,7 @@ import { scanDevice } from './device-scan.js';
 import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
 import { fitText, cutText, firstLetter, fitInto } from './text-fit.js';
-import { plainWhy, couldNot as couldNotText, WHY, oldBackupWhy } from './plain-why.js';
+import { plainWhy, couldNot as couldNotText, WHY, oldBackupWhy, oldCopyWhy } from './plain-why.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -4143,6 +4143,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  oldCopyFits: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. If part of the project does not fit the old app\u2019s file, it says to save the full backup instead, in plain words.']; },
   planFullWords: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. A full list says how many a project keeps, and the wipe between two layouts says when they were made on different bodies.']; },
   saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this iPad. Leaving the app or reloading waits for it, so nothing is cut off.'],
   oldBackupWords: () => { toggle('#share', true); return ['#cRestore', 'Tap Open a backup file and pick one from the old Ink Atlas. It says how many tattoos landed on the body, and if it cannot open, why in plain words.']; },
@@ -8565,7 +8566,7 @@ $('#cV47').addEventListener('click',async()=>{
  const panel=el('div',{class:'modal glass'},el('h2',{text:'Copy for the old Ink Atlas'}),el('p',{text:'This makes a file the old ChatGPT version of Ink Atlas can open. It will not look exactly the same there, and it has not been tried in the old app yet, so save the full backup as well.'}));
  const details=el('details',{},el('summary',{text:'What carries across and what stays only in the full backup'}));const list=el('ul');for(const text of bundle.report.limitations||[])list.append(el('li',{text}));details.append(list);panel.append(details);
  panel.append(el('button',{class:'btn',text:'Save the full backup',onclick:()=>saveFile('ink-atlas-full-rebuild-backup.json',JSON.stringify(bundle.rebuildBackup))}),el('button',{class:'btn',text:'Save the copy for the old app',onclick:()=>saveFile('ink-atlas-v47-compatibility.ink.json',JSON.stringify(bundle.portable))}),el('button',{class:'btn',text:'Done',onclick:()=>host.remove()}));host.append(panel);$('#viewport').append(host);host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')host.remove();});
- }catch(e){toast(couldNot('make the copy for the older app',e)+' Nothing was changed.');}
+ }catch(e){toast(couldNot('make the copy for the older app',Object.assign(new Error(oldCopyWhy(e)),{plain:true}))+' Nothing was changed.');}
 });
 // The backup is built in pieces, one per picture, so a big project never needs the whole file as one
 // string in memory first (with 87 layers that was a few hundred megabytes at once). Same file as before.

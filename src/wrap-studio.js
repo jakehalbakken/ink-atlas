@@ -1065,7 +1065,7 @@ async function makePackage() {
   const layers = P.psdLayers(s); // bottom first
   let blob, name;
   if (ui.pkgFormat === 'png') {
-    if (s.w * s.h > P.MAX_PIXELS) throw new Error('too big for PNG layers at this resolution; use 300 PPI or the layered PSD');
+    if (s.w * s.h > P.MAX_PIXELS) throw new Error('At this detail the PNG layers are too big for this device. Pick 300 PPI or Layered PSD');
     const { zipStored } = await import('./obj-export.js');
     const cnv = document.createElement('canvas'); cnv.width = s.w; cnv.height = s.h; const g = cnv.getContext('2d'), files = [];
     try {
