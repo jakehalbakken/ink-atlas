@@ -2370,7 +2370,9 @@ async function runInkCheck() {
   }
   const list = $('#icList');
   for (const [col, text] of items) { const li = document.createElement('li'), key = document.createElement('span'); key.className = 'key'; if (col) key.style.background = col; else key.style.visibility = 'hidden'; const tx = document.createElement('span'); tx.textContent = text; li.append(key, tx); list.append(li); }
-  $('#icResize').hidden = !ic.wantIn; if (ic.wantIn) $('#icResize').textContent = `Make it ${inTxt(ic.wantIn)} in wide`;
+  // ink already on the skin can't be resized, so no button that only says no (2026-12-14 QA)
+  const onSkin = state.tattoos.find((x) => x.id === ic.id)?.status === 'existing';
+  $('#icResize').hidden = !ic.wantIn || onSkin; if (ic.wantIn) $('#icResize').textContent = `Make it ${inTxt(ic.wantIn)} in wide`;
   $('#icText').textContent = `${name} at ${inTxt(wIn)} in wide, on your skin.`;
   ic.last = { id: t.id, w, h, pxMm, thinShare: r.thinShare, tightMm2: r.tightMm2, lineP10Mm: r.lineP10Mm, gapP10Mm: r.gapP10Mm, colours: r.colours, wantIn: ic.wantIn, items: items.map((i) => i[1]) };
 }
@@ -2384,7 +2386,7 @@ $('#bInkCheck').addEventListener('click', () => showInkCheck(true));
 $('#icClose').addEventListener('click', () => showInkCheck(false));
 $('#icResize').addEventListener('click', () => {
   const t = state.tattoos.find((x) => x.id === ic.id); if (!t || !ic.wantIn) return;
-  if (t.status === 'existing') { toast('Ink already on you keeps its size.'); return; }
+  if (t.status === 'existing') { toast('This one is on your skin, so it keeps its size.'); return; }
   snapshot(); t.width = Math.max(0.012, Math.min(0.9, ic.wantIn * 2.54 / 100 * 175 / state.heightCm)); commit();
   toast('Made bigger.', 'Undo', () => { undo(); if (!$('#inkCheck').hidden) runInkCheck(); });
   runInkCheck();
@@ -3682,7 +3684,7 @@ async function bmInkAdd() {
     bm.result = null; bm.before = null; bm.ink = null;
     closeBodyMatch(true);
     Object.assign(goal, { theta: back ? Math.PI : 0 }); glide = true; needsRender = true;
-    toast(added.length === 1 ? 'Added the tattoo from your photo, as already on you. Undo takes it off.' : `Added ${added.length} tattoos from your photo, as already on you. Undo takes them off.`, 'Undo', undo);
+    toast(added.length === 1 ? 'Added the tattoo from your photo, marked On my skin. Undo takes it off.' : `Added ${added.length} tattoos from your photo, marked On my skin. Undo takes them off.`, 'Undo', undo);
   } catch (e) { console.error('photo ink', e); bmText('Those tattoos could not be added. Try another photo.'); } finally { bm.busy = false; if (bm.ink) bmInkRender(); }
 }
 async function bmRun(file) {
@@ -4149,6 +4151,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  onSkinWords: () => { const t = state.tattoos.find((x) => x.status === 'existing') || sel(); if (!t && !needTattoo()) return null; if (t && selectedId !== t.id) select(t.id); $('#editorAdvanced').open = true; return ['#bInkCheck', 'Open Ink check on a tattoo on your skin. It no longer offers to make it wider, since ink already there keeps its size, and the notes say On my skin like the switch.']; },
   railWords: () => { if (selectedId) select(null); layersDock.setOpen(false, true); return ['#ldExisting', 'On the slim Layers rail, tap Hide on my skin or Hide planned. The note that comes up now uses the same words as the buttons, and says how to bring them back.']; },
   viewHiddenWhy: () => { layersDock.setOpen(true, true); return ['#ldView', 'With only On my skin or only Planned showing, a picture or file that has nothing to show now says the tattoos are hidden on this screen and to tap All here.']; },
   noInk3d: () => { toggle('#share', true); return ['#cUsdz', 'Tap 3D body for Procreate with every tattoo hidden and it says the file is the plain body, or the body with your paint.']; },
@@ -5751,7 +5754,7 @@ function roomDone() { room.on = false; room.fitId = null; roomRender(); }
 $('#roomBtn').addEventListener('click', () => { showLook(false); if (room.on) roomDone(); else { roomOn(); if (room.coverWords) markTried('covered'); } });
 $('#roomDone').addEventListener('click', roomDone);
 $('#roomAll').addEventListener('click', () => { room.fitId = null; roomData(); room.text = roomSummaryText() + ROOM_ASK; roomRender(); });
-$('#bRoom').addEventListener('click', () => { const t = sel(); if (!t) return; if (t.status === 'existing') { toast('Already on you, so it stays where it is.'); return; } if (t.locked) { toast('Unlock this tattoo first.'); return; } roomOn(t.id); });
+$('#bRoom').addEventListener('click', () => { const t = sel(); if (!t) return; if (t.status === 'existing') { toast('This one is on your skin, so it stays where it is.'); return; } if (t.locked) { toast('Unlock this tattoo first.'); return; } roomOn(t.id); });
 /* ---------- where it sits and time to tattoo, in More controls ---------- */
 function whereOf(t) {
   const d = painData(), P = bodyGeo.attributes.position.array, J = poseView.restRig().joints;

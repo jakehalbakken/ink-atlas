@@ -52,7 +52,7 @@ export default async function (p) {
   assert.ok(a, 'the chest tattoo lands where it was');
   assert.equal(a.status, 'existing'); assert.equal(a.locked, true); assert.match(a.name, /^From photo \d+$/);
   assert.ok(a.width > setup.sun.width * 0.7 && a.width < setup.sun.width * 1.4, `about the same size (${a.width.toFixed(3)} vs ${setup.sun.width})`);
-  assert.match(await p.evaluate(() => document.querySelector('#toast')?.textContent || ''), /from your photo, as already on you/);
+  assert.match(await p.evaluate(() => document.querySelector('#toast')?.textContent || ''), /from your photo, marked On my skin/);
   await p.waitForFunction(() => window.__ink.settled(), { timeout: 30000 }); await wait(300);
   await p.screenshot({ path: 'shots/t68-added.png' });
   const count = ts.length;

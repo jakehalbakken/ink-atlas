@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'onSkinWords', date: '2026-12-14', title: 'No dead-end resize on ink already on you', how: 'Open Ink check on a tattoo on your skin: it no longer shows a Make it wider button that could only say no. Notes about ink on your skin now use the same words as the On my skin switch.', show: 'onSkinWords' },
   { id: 'railWords', date: '2026-12-14', title: 'Quick hide speaks the same words as its buttons', how: 'Fold Layers to its slim rail and tap Hide on my skin. The note now says the tattoos on your skin are hidden on this screen, instead of calling them existing, and tapping again says they are showing again.', show: 'railWords' },
   { id: 'viewHiddenWhy', date: '2026-12-14', title: 'Pictures and files say when this screen hides your tattoos', how: 'Tap On my skin or Planned at the top of Layers so nothing shows, then open Share and tap Layered file. Instead of asking you to add a tattoo, it says your tattoos are hidden on this screen and to tap All.', show: 'viewHiddenWhy' },
   { id: 'noInk3d', date: '2026-12-14', title: 'The 3D body says when no tattoos are showing', how: 'Hide every tattoo, open Share and tap 3D body for Procreate. It now says the file is the plain body, or the body with your paint, instead of saying it is painting your tattoos on.', show: 'noInk3d' },
