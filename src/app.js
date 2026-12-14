@@ -4069,6 +4069,7 @@ const SHOW = {
   sheetColumn: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#sheet', 'The panel for a selected tattoo now sits under Layers in the same column at the right, so the body keeps the rest of the screen. The arrow next to the bin folds it down to its name line.']; },
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
+  unlockRoom: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for a locked tattoo now offers Unlock in its note: one tap unlocks it and shows where it fits.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
   sketchTheme: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its screens match the app now, light or dark.']; },
@@ -5757,7 +5758,8 @@ function roomDone() { room.on = false; room.fitId = null; roomRender(); }
 $('#roomBtn').addEventListener('click', () => { showLook(false); if (room.on) roomDone(); else { roomOn(); if (room.coverWords) markTried('covered'); } });
 $('#roomDone').addEventListener('click', roomDone);
 $('#roomAll').addEventListener('click', () => { room.fitId = null; roomData(); room.text = roomSummaryText() + ROOM_ASK; roomRender(); });
-$('#bRoom').addEventListener('click', () => { const t = sel(); if (!t) return; if (t.status === 'existing') { toast('This one is on your skin, so it stays where it is.'); return; } if (t.locked) { toast('Unlock this tattoo first.'); return; } roomOn(t.id); });
+$('#bRoom').addEventListener('click', () => { const t = sel(); if (!t) return; if (t.status === 'existing') { toast('This one is on your skin, so it stays where it is.'); return; } if (t.locked) { toast('This one is locked in place, so it won\'t move.', 'Unlock', () => { const u = state.tattoos.find((q) => q.id === t.id); if (!u || !u.locked) return; snapshot(); u.locked = false; commit(); roomOn(u.id); }, 7000); return; } roomOn(t.id); });
+// a locked tattoo's Find room offers to unlock it and carry on, not only says no (2026-12-14 QA)
 /* ---------- where it sits and time to tattoo, in More controls ---------- */
 function whereOf(t) {
   const d = painData(), P = bodyGeo.attributes.position.array, J = poseView.restRig().joints;

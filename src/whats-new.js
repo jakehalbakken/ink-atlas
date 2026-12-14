@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'unlockRoom', date: '2026-12-14', title: 'Unlock, right from the note', how: 'Lock a planned tattoo in place, open More controls and tap Find room for it. The note now has an Unlock button: one tap unlocks it and shows where it fits, and Undo locks it again.', show: 'unlockRoom' },
   { id: 'standUp', date: '2026-12-14', title: 'Stand up, right from the note', how: 'With the body in a pose, try Try other spots, Paint an area, Line it up or If your body changes. The note that says to turn off the pose now has a Stand up button, so you never have to go find the Pose list.', show: 'standUp' },
   { id: 'onSkinWords', date: '2026-12-14', title: 'No dead-end resize on ink already on you', how: 'Open Ink check on a tattoo on your skin: it no longer shows a Make it wider button that could only say no. Notes about ink on your skin now use the same words as the On my skin switch.', show: 'onSkinWords' },
   { id: 'railWords', date: '2026-12-14', title: 'Quick hide speaks the same words as its buttons', how: 'Fold Layers to its slim rail and tap Hide on my skin. The note now says the tattoos on your skin are hidden on this screen, instead of calling them existing, and tapping again says they are showing again.', show: 'railWords' },
