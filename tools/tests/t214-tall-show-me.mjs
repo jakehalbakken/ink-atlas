@@ -22,7 +22,8 @@ export default async function (p) {
     console.log(`${w}x${h}`, JSON.stringify(m));
     assert.equal(m.hidden, false, `${w}x${h}: the ring shows`);
     assert.ok(m.ring[0] >= 0 && m.ring[1] <= h + 0.5, `${w}x${h}: the ring stays on screen`);
-    assert.ok(m.box[0] >= m.panel[0] - 0.5 && m.box[0] <= m.panel[0] + 40, `${w}x${h}: the box shows from its top`);
+    // A one-sitting piece has no Weeks between box (batch 152), so the box can now fit whole: then it only has to be in view.
+    assert.ok(m.box[0] >= m.panel[0] - 0.5 && (m.box[0] <= m.panel[0] + 40 || m.box[1] <= m.panel[1] + 0.5), `${w}x${h}: the box shows from its top`);
     assert.ok(m.ring[0] <= m.box[0] + 0.5 && m.ring[2] <= m.boxLR[0] + 0.5 && m.ring[3] >= m.boxLR[1] - 0.5, `${w}x${h}: the ring is round the box's top and sides`);
     assert.ok(m.ring[1] - m.ring[0] >= Math.min(m.box[2], m.panel[1] - m.panel[0]) - 50, `${w}x${h}: the ring covers what shows of the box`);
   }

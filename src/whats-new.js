@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'oneSitting', date: '2026-12-14', title: 'No empty Weeks between for one sitting', how: 'Select a small planned tattoo and open More controls. Its sittings list now leaves out the greyed Weeks between box, which only shows once a piece needs two or more sittings.', show: 'oneSitting' },
   { id: 'addFirst', date: '2026-12-14', title: 'Add tattoo, right from the note', how: 'In a project with no tattoos, open Share and tap a picture such as Picture with sizes. The note that says to add a tattoo first now has an Add tattoo button that opens the picture chooser.', show: 'addFirst' },
   { id: 'unlockRoom', date: '2026-12-14', title: 'Unlock, right from the note', how: 'Lock a planned tattoo in place, open More controls and tap Find room for it. The note now has an Unlock button: one tap unlocks it and shows where it fits, and Undo locks it again.', show: 'unlockRoom' },
   { id: 'standUp', date: '2026-12-14', title: 'Stand up, right from the note', how: 'With the body in a pose, try Try other spots, Paint an area, Line it up or If your body changes. The note that says to turn off the pose now has a Stand up button, so you never have to go find the Pose list.', show: 'standUp' },

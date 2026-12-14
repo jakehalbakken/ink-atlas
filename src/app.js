@@ -4071,6 +4071,7 @@ const SHOW = {
   sheetColumn: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#sheet', 'The panel for a selected tattoo now sits under Layers in the same column at the right, so the body keeps the rest of the screen. The arrow next to the bin folds it down to its name line.']; },
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
+  oneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting no longer shows a greyed Weeks between box. It appears once the piece needs two or more sittings.']; },
   addFirst: () => { toggle('#share', true); return ['#cLabels', 'With no tattoos yet, a picture or tool that needs one now says so with an Add tattoo button right in the note, so you can bring one in from there.']; },
   unlockRoom: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for a locked tattoo now offers Unlock in its note: one tap unlocks it and shows where it fits.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
@@ -5936,6 +5937,7 @@ function sitRender(t) {
   const s = t.sittings || {};
   if (document.activeElement !== $('#sitStart')) $('#sitStart').value = s.start || '';
   $('#sitGap').value = String(s.gap || 3); $('#sitGap').disabled = plan.sittings.length < 2;
+  $('#sitGap').closest('label').hidden = plan.sittings.length < 2; // one sitting has no weeks between, so the greyed box goes (2026-12-14 QA)
   $('#sitHealed').textContent = plan.healed ? `Healed by about ${dayWords(plan.healed)}.` : 'Pick the first date to see when each sitting falls and when it is healed.';
   $('#sitHealed').hidden = false; $('#sitCal').hidden = !plan.healed;
   if (document.activeElement !== $('#sitAway')) $('#sitAway').value = s.away || '';
