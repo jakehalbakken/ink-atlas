@@ -4143,6 +4143,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  noInk3d: () => { toggle('#share', true); return ['#cUsdz', 'Tap 3D body for Procreate with every tattoo hidden and it says the file is the plain body, or the body with your paint.']; },
   objReadme: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cObj', 'Tap OBJ with separate ink. The read-me inside the zip says how to open it and what looks different in other 3D apps.']; },
   oldCopyFits: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. If part of the project does not fit the old app\u2019s file, it says to save the full backup instead, in plain words.']; },
   planFullWords: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. A full list says how many a project keeps, and the wipe between two layouts says when they were made on different bodies.']; },
@@ -8105,11 +8106,13 @@ function oneModelAtATime(what, fn) {
   modelBusy = what; fileWork++;
   return Promise.resolve().then(fn).finally(() => { modelBusy = ''; fileWork--; if (!fileWork) decodeHoldUntil = Math.max(decodeHoldUntil, Date.now() + 2000); });
 }
+// With every tattoo hidden the file is the body alone (2026-12-14 QA): say so, and say the paint is still on it when it is.
+const noInkWords = () => `No tattoos showing, so this is the ${state.paint && !state.paint.hidden ? 'body with your paint' : 'plain body'}. Making it now.`;
 function exportPainted(kind) { return oneModelAtATime(kind === 'usdz' ? 'the 3D body' : 'the painted model', () => withFreshInk(() => exportPaintedNow(kind))); }
 async function exportPaintedNow(kind) {
   toggle('#share', false);
   const visible = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex);
-  toast(kind === 'usdz' ? 'Making the 3D body for Procreate. This takes a few seconds.' : 'Painting your tattoos onto the skin. This takes a few seconds.');
+  toast(!visible.length ? noInkWords() : kind === 'usdz' ? 'Making the 3D body for Procreate. This takes a few seconds.' : 'Painting your tattoos onto the skin. This takes a few seconds.');
   try {
     syncDecals();
     const { exportPaintedModel } = await import('./uv-bake.js');
@@ -8126,7 +8129,7 @@ function exportLayered() { return oneModelAtATime('the 3D body', () => withFresh
 async function exportLayeredNow() {
   toggle('#share', false); toggle('#pcMenu', false);
   const visible = state.tattoos.filter((t) => !t.hidden && decals[t.id] && decals[t.id].tex);
-  toast(visible.length ? 'Making the 3D body with each tattoo separate. This takes a few seconds.' : 'No tattoos showing, so this is the plain body. Making it now.');
+  toast(visible.length ? 'Making the 3D body with each tattoo separate. This takes a few seconds.' : noInkWords());
   try {
     syncDecals();
     const { exportLayeredModel } = await import('./layered-model.js');
