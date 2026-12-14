@@ -43,6 +43,9 @@ const realFolds = script ? /shot: real folds/.test(await readFile(resolve(script
 if (!realFolds) await p.evaluateOnNewDocument(() => { try { if (localStorage.getItem('ia-more-open') == null) localStorage.setItem('ia-more-open', JSON.stringify(['size', 'spot', 'check', 'plan', 'copy'])); } catch (e) { /* no storage */ } });
 await p.goto(url, { waitUntil: 'load' });
 await new Promise((r) => setTimeout(r, 2500));
+// the start tip is put up when the app finishes starting, so wait for that before closing it: under
+// load a fixed wait closed nothing and the tip then sat over the body for the whole check (2026-12-14)
+await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }).catch(() => 0);
 await p.evaluate(() => { const c = document.querySelector('#coachOk'); c && c.click(); });
 if (script) { const mod = await import(pathToFileURL(resolve(script)).href); await mod.default(p); }
 await new Promise((r) => setTimeout(r, 1500));
