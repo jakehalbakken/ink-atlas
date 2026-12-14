@@ -2880,7 +2880,7 @@ let paint = null, drawGuideUrl = null, paintTake = false, paintK = 1, paintSoft 
 const paintMat = new THREE.MeshBasicMaterial({ color: 0x8474ff, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 function startPaint() {
   markTried('draw-new'); openFind(false);
-  if (poseView.active) { toast('Turn off the pose first, then paint the area.'); return; }
+  if (poseView.active) { poseFirst('Turn off the pose first, then paint the area.'); return; }
   cancelGesture(); select(null); showLook(false); tapPlaceId = null;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', bodyGeo.attributes.position); geo.setIndex([]);
   const mesh = new THREE.Mesh(geo, paintMat); mesh.renderOrder = 3; mesh.frustumCulled = false; scene.add(mesh);
@@ -3398,6 +3398,8 @@ function renderPose() {
   if (!scrubbing) $('#motionScrub').value = k === 'motion' ? Math.round(m.phase * 100) : 0;
 }
 let scrubbing = false;
+// a step that needs the standing body offers to stand it up right there, not only says so (2026-12-14 QA)
+function poseFirst(msg) { toast(msg, 'Stand up', () => { cancelGesture(); poseView.choose('neutral'); renderPose(); setTimeout(afterPoseChange, 320); }, 7000); }
 function afterPoseChange() { spotCache.clear(); const t = sel(); if (t && !gest) requestAnimationFrame(() => { if (sel() === t && poseView.settled()) revealTattoo(t); }); }
 $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); toggle('#lightPop', false); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#posePop'); renderPose(); });
 // poses that bend an elbow or a knee well past straight, for New to try
@@ -3554,7 +3556,7 @@ function spotNotes(t0) {
 }
 function spotPlace(id) {
   const t = sel(), spot = SPOTS.find((s) => s.id === id); if (!t || !spot) return false;
-  if (poseView.active) { toast('Turn off the pose first, then try spots.'); return false; }
+  if (poseView.active) { poseFirst('Turn off the pose first, then try spots.'); return false; }
   const hit = spotHit(spot, spotSide); if (!hit) { toast('That spot could not be found on this body.'); return false; }
   const h = hit, aim = hit.aim, n = hit.normal;
   const next = { ...t, pos: h.point.toArray(), normal: n.toArray(), rot: 0 };
@@ -4151,6 +4153,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  standUp: () => { if (!needTattoo()) return null; if (!poseView.active) { poseView.choose('armsLifted'); renderPose(); } $('#editorAdvanced').open = true; return ['#bSpots', 'The body is posed now. Open Try other spots and tap a spot: the note that says to turn off the pose has a Stand up button that does it for you.']; },
   onSkinWords: () => { const t = state.tattoos.find((x) => x.status === 'existing') || sel(); if (!t && !needTattoo()) return null; if (t && selectedId !== t.id) select(t.id); $('#editorAdvanced').open = true; return ['#bInkCheck', 'Open Ink check on a tattoo on your skin. It no longer offers to make it wider, since ink already there keeps its size, and the notes say On my skin like the switch.']; },
   railWords: () => { if (selectedId) select(null); layersDock.setOpen(false, true); return ['#ldExisting', 'On the slim Layers rail, tap Hide on my skin or Hide planned. The note that comes up now uses the same words as the buttons, and says how to bring them back.']; },
   viewHiddenWhy: () => { layersDock.setOpen(true, true); return ['#ldView', 'With only On my skin or only Planned showing, a picture or file that has nothing to show now says the tattoos are hidden on this screen and to tap All here.']; },
@@ -5860,7 +5863,7 @@ function evenRender(t) {
 }
 function evenFix() {
   const t = sel(), e = t && evenOf(t); if (!e || e.even) return;
-  if (poseView.active) { toast('Turn off the pose first, then line it up.'); return; }
+  if (poseView.active) { poseFirst('Turn off the pose first, then line it up.'); return; }
   let m = null;
   if (e.kind === 'centre') {
     const n = new V3(0, t.normal[1], t.normal[2]); if (n.lengthSq() < 1e-6) n.set(0, 0, Math.sign(t.pos[2]) || 1); n.normalize();
@@ -7933,7 +7936,7 @@ $('#cMessage').addEventListener('click', async () => {
 });
 $('#cSizes').addEventListener('click', () => { const url = sizesSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('sizes-sheet'); showPreview(url, 'ink-atlas-sizes.png', 'Three sizes'); });
 $('#cSleeve').addEventListener('click', () => { const url = sleeveMap(); if (!url) { toast('The map could not be made just now.'); return; } markTried('sleeve'); showPreview(url, 'ink-atlas-arms-and-legs.png', 'Arms and legs, unrolled'); });
-$('#cBodyChange').addEventListener('click', async () => { const url = await bodyChangeSheet(); if (url === 'pose') { toast('Turn off the pose first, then try this picture.'); return; } if (!url) { toast(hiddenWhy() || 'Add a tattoo first.'); return; } markTried('bodyChange'); showPreview(url, 'ink-atlas-if-your-body-changes.png', 'If your body changes'); });
+$('#cBodyChange').addEventListener('click', async () => { const url = await bodyChangeSheet(); if (url === 'pose') { poseFirst('Turn off the pose first, then try this picture.'); return; } if (!url) { toast(hiddenWhy() || 'Add a tattoo first.'); return; } markTried('bodyChange'); showPreview(url, 'ink-atlas-if-your-body-changes.png', 'If your body changes'); });
 $('#cDistance').addEventListener('click', async () => { const url = await distanceSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('distance'); showPreview(url, 'ink-atlas-distance.png', 'From a distance'); });
 $('#cAging').addEventListener('click', () => { const url = agingSheet(); if (!url) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } markTried('aging-sheet'); showPreview(url, 'ink-atlas-aging.png', 'How it may age'); });
 $('#cLabels').addEventListener('click', () => { const url = labelsShot(); if (url === null) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return; } if (!url) { toast('Turn the body so a tattoo faces you, then try this.'); return; } markTried('labels'); showPreview(url, 'ink-atlas-sizes-labelled.png', 'Picture with sizes'); });
