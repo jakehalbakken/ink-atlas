@@ -2075,6 +2075,8 @@ function couldNot(what, e) { return couldNotText(what, Date.now() - preloadFailA
 function toast(msg, action, fn, ms = 5200) {
   if (typeof workDone === 'function') workDone();
   if (!action && typeof msg === 'string' && (msg.endsWith(WHY.update) || msg.endsWith(WHY.load))) { action = 'Reload'; fn = () => { updateReady = true; reloadForUpdate(); }; ms = Math.max(ms, 12000); }
+  // a note that says to add a tattoo first carries the Add tattoo button itself, so it is not a dead end (2026-12-14 QA)
+  if (!action && typeof msg === 'string' && msg.startsWith('Add a tattoo first') && !document.body.classList.contains('comment-only')) { action = 'Add tattoo'; fn = () => { closePanels(); $('#add').click(); }; }
   ms = toastTime(msg, action, ms);
   const t = $('#toast'); t.replaceChildren(el('span', { text: msg })); if (action) t.append(el('button', { type: 'button', text: action, onclick: () => { fn(); t.hidden = true; } }));
   // below a bar that is showing at the top, never behind it
@@ -4069,6 +4071,7 @@ const SHOW = {
   sheetColumn: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#sheet', 'The panel for a selected tattoo now sits under Layers in the same column at the right, so the body keeps the rest of the screen. The arrow next to the bin folds it down to its name line.']; },
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
+  addFirst: () => { toggle('#share', true); return ['#cLabels', 'With no tattoos yet, a picture or tool that needs one now says so with an Add tattoo button right in the note, so you can bring one in from there.']; },
   unlockRoom: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for a locked tattoo now offers Unlock in its note: one tap unlocks it and shows where it fits.']; },
   lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
