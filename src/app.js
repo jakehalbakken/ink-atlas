@@ -209,6 +209,8 @@ const tape = { on: false, mode: 'along', pts: [], result: null, key: -1, group: 
 let soloIds = null;
 // Hide planned / Hide existing in the Layers panel: what this screen shows, never saved
 const kindOff = { planned: false, existing: false };
+// the rail's quick hide says it in the buttons' own words, On my skin and Planned (2026-12-14 QA: it said Existing)
+const kindWords = (kind, off) => `${kind === 'existing' ? 'Tattoos on your skin' : 'Planned tattoos'} ${off ? 'are hidden on this screen. Tap again to bring them back.' : 'are showing again.'}`;
 function viewShows(t) { return (!soloIds || soloIds.has(t.id)) && kindShown(t, kindOff); }
 let layersDock = null;
 let inkLook = null, inkLookId = null, lookSnap = false, lookDraft = null; // Blend and colour (src/ink-look-panel.js)
@@ -4147,6 +4149,7 @@ const SHOW = {
   tryOnBent: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera now shows a bent tattoo bent, at the size it fills on your skin.']; },
   atShop: () => { toggle('#share', true); return ['#cShop', 'At the shop goes through each planned piece full screen: on the body, its size, where it sits, your note and references, with Real size on screen and the stencil. Swipe to the next one.']; },
   labels: () => { toggle('#share', true); return ['#cLabels', 'A picture of this view with each tattoo’s name and size written beside it, to send to your artist.']; },
+  railWords: () => { if (selectedId) select(null); layersDock.setOpen(false, true); return ['#ldExisting', 'On the slim Layers rail, tap Hide on my skin or Hide planned. The note that comes up now uses the same words as the buttons, and says how to bring them back.']; },
   viewHiddenWhy: () => { layersDock.setOpen(true, true); return ['#ldView', 'With only On my skin or only Planned showing, a picture or file that has nothing to show now says the tattoos are hidden on this screen and to tap All here.']; },
   noInk3d: () => { toggle('#share', true); return ['#cUsdz', 'Tap 3D body for Procreate with every tattoo hidden and it says the file is the plain body, or the body with your paint.']; },
   objReadme: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cObj', 'Tap OBJ with separate ink. The read-me inside the zip says how to open it and what looks different in other 3D apps.']; },
@@ -6841,7 +6844,7 @@ layersDock=createLayersDock({getState:()=>state,getImages:()=>images,selectedId:
   onFolder:opened=>{if(opened)markTried('folderOpen');},onFolderSolo:()=>{markTried('folderOpen');{const t=sel();if(t&&t.hidden)select(null);}toast('Only this folder shows now. Show everything, or Undo, brings the rest back.','Undo',undo);},
   onSwipe:()=>markTried('layerSwipe'),onSwipeClosed:()=>markTried('swipeTapClose'),onPick:(n,mode)=>{if(mode)markTried('layerSelect');else if(n)markTried('layerSwipe');},onGroup:on=>{markTried('layerSelect');toast(on===false?'Taken out of the group.':'Grouped. The group shows as a folder at the top of Layers.');},
   onView:v=>{markTried('layerViews');const t=sel();if(t&&!viewShows(t))select(null);else{syncDecals();renderUI();}},
-  onKinds:kind=>{markTried('hideKinds');const t=sel();if(t&&!viewShows(t))select(null);else{syncDecals();renderUI();}const n=state.tattoos.filter(x=>(x.status==='existing'?'existing':'planned')===kind).length;if(n)toast(kindOff[kind]?`${kind==='existing'?'Existing':'Planned'} tattoos hidden on this screen. Tap again to bring them back.`:`${kind==='existing'?'Existing':'Planned'} tattoos showing again.`,null,null,3200);},
+  onKinds:kind=>{markTried('hideKinds');const t=sel();if(t&&!viewShows(t))select(null);else{syncDecals();renderUI();}const n=state.tattoos.filter(x=>(x.status==='existing'?'existing':'planned')===kind).length;if(n)toast(kindWords(kind,kindOff[kind]),null,null,3200);},
   onOpen:open=>{if(open)markTried('layersDock');},
   onLayout:()=>{placeChrome();needsRender=true;}});
 // the body is first framed before Layers takes its column, so frame it again in the room left of it
