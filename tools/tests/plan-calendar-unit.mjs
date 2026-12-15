@@ -25,4 +25,13 @@ assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r
 assert.equal((ics.match(/BEGIN:VCALENDAR/g) || []).length, 1, 'one calendar');
 assert.ok(/SUMMARY:Rose: sitting 2 of 2/.test(ics) && /SUMMARY:Moth: tattoo sitting \(the whole piece\)/.test(ics) && !/1 of 1/.test(ics));
 assert.ok(ics.includes('Wear a tank top.'));
+// two pieces with the same name are still told apart by id, and the warning says "the other" (QA batch 159)
+{
+  const one = (d) => planSittings({ lo: 2, hi: 3, sessions: 1 }, { start: d });
+  const twins = planCalendar([{ id: 'a', name: 'Pasted picture', plan: one('2027-01-05') }, { id: 'b', name: 'Pasted picture', plan: one('2027-01-12') }]);
+  assert.equal(twins.fresh.length, 1, 'same name, different pieces: the second still clashes');
+  assert.equal(planCalendarText(twins, '2027-01-01').clash[0], 'Pasted picture on Tue, Jan 12 is while the other Pasted picture is still fresh from Tue, Jan 5.');
+  const noIds = planCalendar([{ name: 'Rose', plan: one('2027-01-05') }, { name: 'Rose', plan: one('2027-01-12') }]);
+  assert.equal(noIds.fresh.length, 1, 'without ids, same names are still two pieces');
+}
 console.log('PASS plan-calendar-unit');

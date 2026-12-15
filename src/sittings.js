@@ -114,15 +114,17 @@ export function sittingCost({ lo, hi }, rate) {
 
 // The whole plan's calendar: every planned piece's dated sittings in date order, and the ones that
 // land while another piece is still fresh from an earlier sitting (inside its two dry weeks).
-// pieces: [{ name, plan }]. Returns { all: [{ name, n, of, what, date }], fresh: [{ ...sitting, during }] }.
+// pieces: [{ name, plan, id? }]. Returns { all: [{ name, n, of, what, date, key }], fresh: [{ ...sitting, during }] }.
+// Pieces are told apart by id when given, so two pieces with the same name (two Pasted pictures)
+// still warn about each other (QA batch 159).
 export function planCalendar(pieces) {
   const all = [];
-  for (const { name, plan } of pieces) for (const s of plan.sittings) if (s.date) all.push({ name, n: s.n, of: plan.sittings.length, what: s.what, date: s.date });
+  pieces.forEach(({ name, plan, id }, i) => { const key = id || `${name}#${i}`; for (const s of plan.sittings) if (s.date) all.push({ name, n: s.n, of: plan.sittings.length, what: s.what, date: s.date, key }); });
   all.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name) || a.n - b.n));
   const fresh = [];
   for (const x of all) {
     const d = parse(x.date);
-    const during = all.filter((y) => y.name !== x.name && parse(y.date) < d && d < parse(y.date) + KEEP_DRY_DAYS * DAY).pop();
+    const during = all.filter((y) => y.key !== x.key && parse(y.date) < d && d < parse(y.date) + KEEP_DRY_DAYS * DAY).pop();
     if (during) fresh.push({ ...x, during });
   }
   return { all, fresh };
@@ -136,7 +138,7 @@ export function planCalendarText(cal, today = '', max = 4) {
   const part = (x) => `${dayWords(x.date)} ${x.name}${x.of > 1 ? `, ${x.what.toLowerCase()}` : ''}`;
   const shown = next.slice(0, max), more = next.length - shown.length;
   const text = `Coming up: ${shown.map(part).join('. ')}.${more > 0 ? ` And ${more} more.` : ''}`;
-  const clash = cal.fresh.filter((x) => t0 == null || parse(x.date) >= t0).map((x) => `${x.name} on ${dayWords(x.date)} is while ${x.during.name} is still fresh from ${dayWords(x.during.date)}.`);
+  const clash = cal.fresh.filter((x) => t0 == null || parse(x.date) >= t0).map((x) => `${x.name} on ${dayWords(x.date)} is while ${x.during.name === x.name ? `the other ${x.name}` : x.during.name} is still fresh from ${dayWords(x.during.date)}.`);
   return { next: text, clash };
 }
 
