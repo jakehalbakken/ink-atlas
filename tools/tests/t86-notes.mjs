@@ -47,7 +47,7 @@ export default async function (p) {
   await p.evaluate(() => { document.querySelector('#editorAdvanced').open = true; }); await wait(500);
   const planned = (await p.evaluate(() => window.__ink.state().tattoos)).filter((t) => t.status !== 'existing' && !t.hidden).length;
   const plan = await p.evaluate(() => window.__ink.planLine());
-  if (planned > 1) assert.match(plan, new RegExp('^All ' + planned + ' planned tattoos: about '), plan); else assert.equal(plan, '');
+  if (planned > 1) assert.match(plan, new RegExp('^' + (planned === 2 ? 'Both' : 'All ' + planned) + ' planned tattoos: about '), plan); else assert.equal(plan, '');
   // kept after reopening
   await wait(800); await p.reload(); await ready();
   const back = await get(tA.id);

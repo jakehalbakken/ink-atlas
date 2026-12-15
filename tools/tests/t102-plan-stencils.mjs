@@ -16,7 +16,7 @@ export default async function(p){
  await p.$eval('#bStencil',e=>e.click());
  await p.waitForFunction(()=>!document.querySelector('#stPrint').disabled,{timeout:60000});
  assert.equal(await p.$eval('#stAll',e=>e.hidden),false,'All planned pieces shows');
- assert.match(await p.$eval('#stAll',e=>e.textContent),new RegExp(`All ${planned.length} planned pieces`));
+ assert.match(await p.$eval('#stAll',e=>e.textContent),new RegExp(planned.length === 2 ? 'Both planned pieces' : `All ${planned.length} planned pieces`));
  const r=await p.$eval('#stAll',e=>{const b=e.getBoundingClientRect();return {h:b.height,bottom:b.bottom};});
  assert.ok(r.h>=44&&r.bottom<=await p.evaluate(()=>innerHeight),'big enough and on screen');
  // the stencil itself is not covered by the bar

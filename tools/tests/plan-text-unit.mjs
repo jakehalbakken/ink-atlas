@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { planMessage } from '../../src/plan-text.js';
 
 const two = planMessage([
-  { name: 'Sunburst', size: '3.0 × 3.0 in (8 × 8 cm)', where: 'Chest, left side: centre 3.0 in (8 cm) left of centre.', time: 'About 1 to 2 hours, one session.', first: 'Sat, Dec 5', note: 'Keep the lines thin' },
+  { name: 'Sunburst', size: '3.0 × 3.0 in (8 × 8 cm)', where: 'Chest, left side: centre 3.0 in (8 cm) left of centre.', time: 'About 1 to 2 hours, one sitting.', first: 'Sat, Dec 5', note: 'Keep the lines thin' },
   { name: 'Sprig', size: '2.0 × 4.0 in (5 × 10 cm)', where: '', time: '' },
 ], [{ name: 'Rose', where: 'Forearm, outside' }]);
 assert.equal(two, [
   'My tattoo plan, 2 pieces:', '',
-  '1. Sunburst: 3.0 × 3.0 in (8 × 8 cm), chest, left side: centre 3.0 in (8 cm) left of centre. About 1 to 2 hours, one session. First sitting Sat, Dec 5. Note: Keep the lines thin.',
+  '1. Sunburst: 3.0 × 3.0 in (8 × 8 cm), chest, left side: centre 3.0 in (8 cm) left of centre. About 1 to 2 hours, one sitting. First sitting Sat, Dec 5. Note: Keep the lines thin.',
   '2. Sprig: 2.0 × 4.0 in (5 × 10 cm).', '',
   'Already on me: Rose (forearm, outside).',
 ].join('\n'));

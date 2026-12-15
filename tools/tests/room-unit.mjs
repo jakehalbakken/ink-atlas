@@ -66,15 +66,15 @@ assert.equal(whereItSits({ p: [0, 0, 0], place: '', side: 'left', j, toCm: 100 }
 assert.ok(Math.abs(along([0, 0.5, 0], [0, 1, 0], [0, 0, 0]).t - 0.5) < 1e-9); assert.equal(measure(0.254, 10), '1.0 in (3 cm)');
 // hours: a small line piece about an hour, a palm-sized shaded piece a few hours, a sleeve 40 to 60
 const small = sessionHours({ widthIn: 2, heightIn: 2, fill: 0.15 }); assert.ok(small.hi <= 1.25 && small.sessions === 1, JSON.stringify(small));
-assert.equal(sessionText(small), 'About an hour or less, one session.');
+assert.equal(sessionText(small), 'About an hour or less, one sitting.');
 const palm = sessionHours({ widthIn: 3, heightIn: 4, fill: 0.5 }); assert.ok(palm.lo >= 1 && palm.hi <= 3.5, JSON.stringify(palm));
 const sleeve = sessionHours({ widthIn: 11, heightIn: 25, fill: 0.8 }); assert.ok(sleeve.lo > 32 && sleeve.hi < 65 && sleeve.sessions >= 8, JSON.stringify(sleeve));
 assert.ok(sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5, colour: 1 }).hi > sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5 }).hi, 'colour takes longer');
-assert.equal(sessionText(palm), 'About 1.5 to 2.5 hours, one session.');
-assert.match(sessionText(sleeve), /^About \d+ to \d+ hours, about \d+ sessions\.$/);
-assert.equal(sessionText(palm, 150), 'About 1.5 to 2.5 hours, one session. About $225 to $375 at $150 an hour.');
-assert.equal(sessionText(small, 120), 'About an hour or less, one session. About $120 at $120 an hour.');
+assert.equal(sessionText(palm), 'About 1.5 to 2.5 hours, one sitting.');
+assert.match(sessionText(sleeve), /^About \d+ to \d+ hours, about \d+ sittings\.$/);
+assert.equal(sessionText(palm, 150), 'About 1.5 to 2.5 hours, one sitting. About $225 to $375 at $150 an hour.');
+assert.equal(sessionText(small, 120), 'About an hour or less, one sitting. About $120 at $120 an hour.');
 assert.deepEqual(planHours([{ lo: 1, hi: 2, sessions: 1 }, { lo: 3, hi: 4, sessions: 1 }]), { lo: 4, hi: 6, sessions: 2 });
-assert.equal(planText([{ lo: 2, hi: 3, sessions: 1 }, { lo: 6, hi: 9, sessions: 2 }], 150), 'All 2 planned tattoos: about 8 to 12 hours, about 3 sessions. About $1,200 to $1,800 at $150 an hour.');
+assert.equal(planText([{ lo: 2, hi: 3, sessions: 1 }, { lo: 6, hi: 9, sessions: 2 }], 150), 'Both planned tattoos: about 8 to 12 hours, about 3 sittings. About $1,200 to $1,800 at $150 an hour.');
 assert.equal(planText([{ lo: 2, hi: 3, sessions: 1 }]), '', 'one piece: no plan line');
 console.log('PASS room-unit: clearance along the skin, seeds, areas, regions and summary, where it sits on limbs and torso, hour guesses; ' + sessionText(palm, 150) + ' | ' + sessionText(sleeve));

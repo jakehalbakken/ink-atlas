@@ -21,14 +21,14 @@ function span(lo, hi) {
   return [a, b];
 }
 
-// "About 3 to 4 hours, one session." and, with an hourly rate, " About $450 to $600 at $150
+// "About 3 to 4 hours, one sitting." (sitting, the word the Sittings planner under it uses) and, with an hourly rate, " About $450 to $600 at $150
 // an hour."
 export function sessionText({ lo, hi, sessions }, rate = 0) {
   let line;
-  if (hi <= 1.1) line = 'About an hour or less, one session.';
+  if (hi <= 1.1) line = 'About an hour or less, one sitting.';
   else {
     const [a, b] = span(lo, hi);
-    line = `About ${a} to ${b} hours, ${sessions === 1 ? 'one session' : sessions === 2 ? 'two sessions' : `about ${sessions} sessions`}.`;
+    line = `About ${a} to ${b} hours, ${sessions === 1 ? 'one sitting' : sessions === 2 ? 'two sittings' : `about ${sessions} sittings`}.`;
   }
   if (rate > 0) {
     const [a, b] = hi <= 1.1 ? [1, 1] : span(lo, hi);
@@ -45,11 +45,11 @@ export function planHours(list) {
   return { lo, hi, sessions };
 }
 
-// "All 4 planned tattoos: about 12 to 16 hours, about 6 sessions." with the price at a rate, as
+// "All 4 planned tattoos: about 12 to 16 hours, about 6 sittings." ("Both planned tattoos" for two) with the price at a rate, as
 // one line under a selected tattoo's own guess. Each piece counts its own sessions.
 export function planText(list, rate = 0) {
   if (list.length < 2) return '';
   const t = sessionText(planHours(list), rate);
-  return `All ${list.length} planned tattoos: ${t[0].toLowerCase()}${t.slice(1)}`;
+  return `${list.length === 2 ? 'Both' : `All ${list.length}`} planned tattoos: ${t[0].toLowerCase()}${t.slice(1)}`;
 }
 
