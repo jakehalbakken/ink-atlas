@@ -27,4 +27,10 @@ assert.equal(pick('transparency')[0], 'Ink strength', 'transparency finds Ink st
 assert.equal(pick('blur')[0], 'Clean up', 'blur finds Clean up');
 assert.equal(pick('new project')[0], 'Projects', 'new project finds Projects');
 assert.ok(!pick('light').includes('Right'), 'light does not offer the Right view');
+// two tattoos with one name are two rows, but the same tool in two places is still one (QA batch 161)
+{
+  const items = [{ label: 'Pasted picture', where: 'Planned tattoo', desc: 'Left forearm', words: 'tattoo layer', tattoo: 'a' }, { label: 'Pasted picture', where: 'Planned tattoo', desc: 'Right calf', words: 'tattoo layer', tattoo: 'b' }, { label: 'Stencil', where: 'Share', words: '' }, { label: 'Stencil', where: 'Share', words: '' }];
+  assert.deepEqual(search(items, 'pasted').map((r) => r.tattoo), ['a', 'b'], 'each tattoo has its row');
+  assert.equal(search(items, 'stencil').length, 1, 'a tool is still listed once');
+}
 console.log('PASS find-tools-unit');

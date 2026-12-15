@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'findTwins', date: '2026-12-15', title: 'Find lists every tattoo, even two with one name', how: 'Give two tattoos the same name, like two Pasted pictures, then tap Find and type the name. Each now has its own line with where it sits, so you can go to either. Before, only the first came up.', show: 'findTwins' },
   { id: 'answersByName', date: '2026-12-15', title: 'Answers by name go to the right tattoo', how: 'Share > Bring in answers, then paste a reply that names a tattoo, like Rose copy: yes. It now goes to Rose copy, not Rose. When two tattoos share a name, that line is left out and it says to answer those by number.', show: 'answersByName' },
   { id: 'planTwins', date: '2026-12-15', title: 'Two pieces with the same name still warn about fresh ink', how: 'Give two planned tattoos the same name, like two Pasted pictures, and first sitting dates a week apart. More controls now warns that the second sitting lands while the other piece is still fresh. Before, it took them for one piece and said nothing.', show: 'planTwins' },
   { id: 'messageOneSitting', date: '2026-12-15', title: 'Plan as a message says Sitting on for a one-sitting piece', how: 'Select a small planned tattoo done in one sitting, pick its date under Sittings in More controls, then Share > Plan as a message. Its line now says Sitting on and the date. Before, it said First sitting, though there is only one.', show: 'messageOneSitting' },

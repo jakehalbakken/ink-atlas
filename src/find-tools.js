@@ -67,13 +67,13 @@ export function score(item, query) {
   return s - label.length * 0.01; // shorter labels first when equal
 }
 
-// the best matches, one per label and place, best first
+// the best matches, one per label and place (and per tattoo), best first
 export function search(items, query, limit = 30) {
   const seen = new Set(), out = [];
   for (const it of items) { const s = score(it, query); if (s > 0) out.push([s, it]); }
   out.sort((a, b) => b[0] - a[0]);
   const res = [];
-  for (const [, it] of out) { const k = fold(it.label) + '|' + fold(it.where); if (seen.has(k)) continue; seen.add(k); res.push(it); if (res.length >= limit) break; }
+  for (const [, it] of out) { const k = fold(it.label) + '|' + fold(it.where) + (it.tattoo ? '|' + it.tattoo : ''); /* each tattoo is its own row, even two with one name (QA batch 161) */ if (seen.has(k)) continue; seen.add(k); res.push(it); if (res.length >= limit) break; }
   return res;
 }
 

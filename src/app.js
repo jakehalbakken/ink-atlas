@@ -4073,6 +4073,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   sittingWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'Time to tattoo now counts sittings, the same word as the planner under it, and two planned pieces read as Both.']; },
   oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
+  findTwins: () => { openFind(true); return ['#findQ', 'Type a tattoo’s name. Two tattoos with the same name each get a line, with where it sits.']; },
   answersByName: () => { $('#ansNote').textContent = ''; toggle('#answers', true); return ['#ansText', 'Paste a reply that answers tattoos by name, like Rose copy: yes. Each name goes to the tattoo it names, and a name two tattoos share asks for their numbers instead.']; },
   planTwins: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; planSitsRender(t); if (!$('#planSits').hidden) return ['#planSits', 'Every planned piece’s sittings in date order. Two pieces with the same name now still warn when one lands while the other is fresh.']; return [null, 'Give two or more planned tattoos a first sitting date in More controls. The plan then warns when one lands while another is still fresh, even when they share a name.']; },
   messageOneSitting: () => { toggle('#share', true); return ['#cMessage', 'For a planned piece done in one sitting with its date picked, the message now says Sitting on and the date, not First sitting.']; },
@@ -4399,7 +4400,9 @@ function findItems() {
     }
   }
   // tattoos by name, so typing Rose goes to it
-  for (const t of state.tattoos) if (t.name) out.push({ label: t.name, where: t.status === 'existing' ? 'Tattoo on your skin' : 'Planned tattoo', desc: '', words: 'tattoo layer', tattoo: t.id });
+  // two with one name each get a row, told apart by where they sit (QA batch 161)
+  const named = new Map(); for (const t of state.tattoos) if (t.name) { const k = t.name.trim().toLowerCase(); named.set(k, (named.get(k) || 0) + 1); }
+  for (const t of state.tattoos) if (t.name) { let desc = ''; if (named.get(t.name.trim().toLowerCase()) > 1) { try { const w = whereOf(t); desc = w ? w.where : ''; } catch { desc = ''; } } out.push({ label: t.name, where: t.status === 'existing' ? 'Tattoo on your skin' : 'Planned tattoo', desc, words: 'tattoo layer', tattoo: t.id }); }
   return out;
 }
 let findRes = [], findOn = 0;
