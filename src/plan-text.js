@@ -1,7 +1,7 @@
 // The plan as a message: every planned tattoo in a few plain lines, to paste into a text or an
 // email to the artist. Pure: the app hands over each piece's words already worked out.
 
-// planned: [{ name, size, where, time, first, note }] (any of the words may be ''); onMe: names of
+// planned: [{ name, size, where, time, first, one, note }] (any of the words may be ''; one: done in one sitting); onMe: names of
 // the ones already on the body with where they are ([{ name, where }]). Returns the message.
 export function planMessage(planned, onMe = []) {
   if (!planned.length) return '';
@@ -11,7 +11,7 @@ export function planMessage(planned, onMe = []) {
     const bits = [clean(p.size), clean(p.where) && lowerFirst(clean(p.where))].filter(Boolean).join(', ');
     let line = `${planned.length > 1 ? i + 1 + '. ' : ''}${clean(p.name) || 'Tattoo'}${bits ? ': ' + bits : ''}.`;
     if (clean(p.time)) line += ` ${clean(p.time)}.`;
-    if (clean(p.first)) line += ` First sitting ${clean(p.first)}.`;
+    if (clean(p.first)) line += ` ${p.one ? 'Sitting on' : 'First sitting'} ${clean(p.first)}.`; // one sitting has no first (QA batch 158)
     if (clean(p.note)) line += ` Note: ${clean(p.note)}.`;
     return line;
   });

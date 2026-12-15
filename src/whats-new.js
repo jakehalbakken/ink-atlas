@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'messageOneSitting', date: '2026-12-15', title: 'Plan as a message says Sitting on for a one-sitting piece', how: 'Select a small planned tattoo done in one sitting, pick its date under Sittings in More controls, then Share > Plan as a message. Its line now says Sitting on and the date. Before, it said First sitting, though there is only one.', show: 'messageOneSitting' },
   { id: 'oneComment', date: '2026-12-15', title: 'A single comment no longer says Comment 1 of 1', how: 'Open Preview, tap Comments and pin one comment on the body, then tap its pin. The heading says Comment. Pin a second and each says Comment 1 of 2 and so on.', show: 'oneComment' },
   { id: 'calOneSitting', date: '2026-12-15', title: 'A one-sitting piece in your calendar says tattoo sitting', how: 'Select a small planned tattoo done in one sitting, open More controls, pick its date and tap Add to calendar. The calendar entry now reads the name and tattoo sitting. Before, it said sitting 1 of 1.', show: 'calOneSitting' },
   { id: 'tripOneSitting', date: '2026-12-15', title: 'The trip warning on a one-sitting piece says the sitting', how: 'Select a small planned tattoo done in one sitting, open More controls, pick its date and add a trip a few days after it. The warning now says to move the sitting so it heals first. Before, it said the first sitting, though there is only one.', show: 'tripOneSitting' },

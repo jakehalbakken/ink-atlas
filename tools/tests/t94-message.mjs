@@ -14,7 +14,8 @@ export default async function (p) {
   assert.equal(lines[0], 'My tattoo plan:');
   assert.ok(lines[2].startsWith(a.name + ': '), lines[2]);
   assert.match(lines[2], /: \d+\.\d × \d+\.\d in \(\d+ × \d+ cm\), [a-z][^:]*: centre /, 'size then where: ' + lines[2]);
-  assert.match(lines[2], / About [^.]+ hours?, [^.]+\. First sitting Sat, Dec 5\. Note: Keep the lines fine\.$/, 'time, sitting and note: ' + lines[2]);
+  const one = (await p.evaluate((id) => window.__ink.estimate(id), a.id)).sessions === 1;
+  assert.match(lines[2], new RegExp(` About [^.]+ hours?, (${one ? 'one sitting' : '[^.]+ sittings'})\\. ${one ? 'Sitting on' : 'First sitting'} Sat, Dec 5\\. Note: Keep the lines fine\\.$`), 'time, sitting and note: ' + lines[2]);
   assert.match(lines.at(-1), new RegExp('^Already on me: ' + b.name.replace(/[()]/g, '\\$&') + ' \\([a-z]'), lines.at(-1));
   // the share sheet gets the text
   await p.evaluate(() => { window.sent = null; navigator.share = async (d) => { window.sent = d; }; navigator.canShare = (d) => !d.files; });
