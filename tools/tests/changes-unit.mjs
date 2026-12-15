@@ -82,4 +82,22 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(one({ opacity: 0.5 }, {}), ['"Rose": made the ink stronger']);
   assert.deepEqual(one({ opacity: 0.92 }, {}), []);
 }
+// QA batch 163: the artist note, the sitting dates, who did it and paint are listed too
+{
+  const T = (x) => ({ tattoos: [{ id: 'a', name: 'Rose', pos: [0, 1, 0], width: 0.1, rot: 0, ...x }] });
+  const one = (a, b) => changesBetween(T(a), T(b), { me: 'Jake' }).map((c) => c.text);
+  assert.deepEqual(one({}, { note: 'Fine lines' }), ['"Rose": added a note for the artist']);
+  assert.deepEqual(one({ note: 'Fine lines' }, { note: 'Bold lines' }), ['"Rose": changed the note for the artist']);
+  assert.deepEqual(one({ note: 'Fine lines' }, {}), ['"Rose": took off the note for the artist']);
+  assert.deepEqual(one({}, { sittings: { start: '2027-01-05' } }), ['"Rose": changed the sitting dates']);
+  assert.deepEqual(one({ sittings: { start: '2027-01-05', gap: 3 } }, { sittings: { start: '2027-01-05', gap: 4 } }), ['"Rose": changed the sitting dates']);
+  assert.deepEqual(one({ sittings: { start: '2027-01-05' } }, {}), ['"Rose": took off the sitting dates']);
+  assert.deepEqual(one({ sittings: { start: '2027-01-05', away: '2027-02-01' } }, { sittings: { start: '2027-01-05', away: '2027-03-01' } }), []);
+  assert.deepEqual(one({}, { made: { artist: 'Alex' } }), ['"Rose": changed who did it']);
+  const P = (img) => ({ tattoos: [], ...(img ? { paint: { img, hidden: false } } : {}) });
+  assert.deepEqual(changesBetween(P(''), P('p1')).map((c) => c.text), ['Added paint on the body']);
+  assert.deepEqual(changesBetween(P('p1'), P('p2')).map((c) => c.text), ['Changed the paint on the body']);
+  assert.deepEqual(changesBetween(P('p1'), P('')).map((c) => c.text), ['Took the paint off the body']);
+  assert.deepEqual(changesBetween(P('p1'), P('p1')).map((c) => c.text), []);
+}
 console.log('changes-unit: ok');

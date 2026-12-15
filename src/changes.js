@@ -38,6 +38,10 @@ export function changesBetween(before, after, opts = {}) {
     if (!same(t.warp || null, o.warp || null)) what.push(t.warp ? (o.warp ? 'changed how it is bent' : 'bent it') : 'took the bend out');
     if ((t.blend || '') !== (o.blend || '') || !same(t.adjust || null, o.adjust || null)) what.push('changed its blend or colour');
     if (Math.abs((t.opacity ?? 0.92) - (o.opacity ?? 0.92)) > 0.02) what.push((t.opacity ?? 0.92) > (o.opacity ?? 0.92) ? 'made the ink stronger' : 'made the ink fainter');
+    // the artist note, the sitting dates and who did it were changes nobody heard about either (QA batch 163)
+    if ((t.note || '') !== (o.note || '')) what.push(t.note ? (o.note ? 'changed the note for the artist' : 'added a note for the artist') : 'took off the note for the artist');
+    if (!same((t.sittings || {}).start || null, (o.sittings || {}).start || null) || !same((t.sittings || {}).gap || null, (o.sittings || {}).gap || null)) what.push((t.sittings || {}).start ? 'changed the sitting dates' : 'took off the sitting dates');
+    if (!same(t.made || null, o.made || null)) what.push('changed who did it');
     if ((t.status === 'existing') !== (o.status === 'existing')) what.push(t.status === 'existing' ? 'marked it as already on you' : 'marked it as planned');
     if (!!t.hidden !== !!o.hidden) what.push(t.hidden ? 'hid it' : 'showed it again');
     if (what.length) out.push({ kind: 'edited', text: `${nameOf(t)}: ${what.join(', ')}`, tattooId: t.id });
@@ -82,6 +86,8 @@ export function changesBetween(before, after, opts = {}) {
     out.push({ kind: 'refs', text: `${who} added ${newRefs.length === 1 ? 'a reference picture' : newRefs.length + ' reference pictures'}`, refId: newRefs[0].id });
   }
   if (BODY.some((k) => !same(before[k], after[k]))) out.push({ kind: 'body', text: 'Changed the body shape' });
+  const pb = before.paint && before.paint.img, pa = after.paint && after.paint.img; // paint brought back from Procreate (QA batch 163)
+  if ((pb || '') !== (pa || '')) out.push({ kind: 'paint', text: pa ? (pb ? 'Changed the paint on the body' : 'Added paint on the body') : 'Took the paint off the body' });
   if (before.skin !== after.skin || (before.skinHex || '') !== (after.skinHex || '')) out.push({ kind: 'skin', text: 'Changed the skin tone' });
   // mentions of this person come first
   return [...out.filter((c) => c.mention), ...out.filter((c) => !c.mention)];
