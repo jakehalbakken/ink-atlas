@@ -44,6 +44,8 @@ export function changesBetween(before, after, opts = {}) {
     if (!same(t.made || null, o.made || null)) what.push('changed who did it');
     if ((t.status === 'existing') !== (o.status === 'existing')) what.push(t.status === 'existing' ? 'marked it as already on you' : 'marked it as planned');
     if (!!t.hidden !== !!o.hidden) what.push(t.hidden ? 'hid it' : 'showed it again');
+    // a lock on its own was left out; marking it on your skin locks it too, so that line says enough (QA batch 164)
+    if (!!t.locked !== !!o.locked && (t.status === 'existing') === (o.status === 'existing')) what.push(t.locked ? 'locked it in place' : 'unlocked it');
     if (what.length) out.push({ kind: 'edited', text: `${nameOf(t)}: ${what.join(', ')}`, tattooId: t.id });
     const r = t.review, ro = o.review;
     if (r && !same(r, ro) && (r.by || '') !== me) {
@@ -88,6 +90,18 @@ export function changesBetween(before, after, opts = {}) {
   if (BODY.some((k) => !same(before[k], after[k]))) out.push({ kind: 'body', text: 'Changed the body shape' });
   const pb = before.paint && before.paint.img, pa = after.paint && after.paint.img; // paint brought back from Procreate (QA batch 163)
   if ((pb || '') !== (pa || '')) out.push({ kind: 'paint', text: pa ? (pb ? 'Changed the paint on the body' : 'Added paint on the body') : 'Took the paint off the body' });
+  // measured wraps planned from tape measurements were never mentioned (QA batch 164)
+  const BG = byId(list(before, 'regions')), AG = list(after, 'regions'), wrapName = (r) => '"' + quote(r.name || 'Measured wrap', 40) + '"';
+  for (const r of AG) {
+    const o = BG.get(r.id);
+    if (!o) { out.push({ kind: 'wrap', text: `Added the measured wrap ${wrapName(r)}` }); continue; }
+    const w = [];
+    if (!same(o.levels || null, r.levels || null)) w.push('changed its measurements');
+    if (!same(o.art || null, r.art || null)) w.push('changed its design');
+    if (w.length) out.push({ kind: 'wrap', text: `Measured wrap ${wrapName(r)}: ${w.join(', ')}` });
+  }
+  const AGid = new Set(AG.map((r) => r.id));
+  for (const [id, o] of BG) if (!AGid.has(id)) out.push({ kind: 'wrap', text: `Removed the measured wrap ${wrapName(o)}` });
   if (before.skin !== after.skin || (before.skinHex || '') !== (after.skinHex || '')) out.push({ kind: 'skin', text: 'Changed the skin tone' });
   // mentions of this person come first
   return [...out.filter((c) => c.mention), ...out.filter((c) => !c.mention)];

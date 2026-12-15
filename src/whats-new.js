@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'changesWraps', date: '2026-12-15', title: 'What changed lists locks and measured wraps', how: 'On a project you work on together, when someone locks or unlocks a tattoo, or adds, removes or changes a measured wrap, What changed in your account panel now says so. Before, those were left off the list.', show: 'changesWraps' },
   { id: 'changesNotes', date: '2026-12-15', title: 'What changed lists notes, sitting dates and paint', how: 'On a project you work on together, when someone changes the note for the artist, the sitting dates or who did a tattoo, or brings paint back from Procreate, What changed in your account panel now says so. Before, those were left off the list.', show: 'changesNotes' },
   { id: 'changesLook', date: '2026-12-15', title: 'What changed lists a bend, a blend and ink strength', how: 'On a project you work on together, when someone bends a tattoo, changes its blend or colour, or makes its ink stronger or fainter, What changed in your account panel now says so. Before, those changes were left off the list.', show: 'changesLook' },
   { id: 'findTwins', date: '2026-12-15', title: 'Find lists every tattoo, even two with one name', how: 'Give two tattoos the same name, like two Pasted pictures, then tap Find and type the name. Each now has its own line with where it sits, so you can go to either. Before, only the first came up.', show: 'findTwins' },

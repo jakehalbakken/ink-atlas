@@ -100,4 +100,21 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(changesBetween(P('p1'), P('')).map((c) => c.text), ['Took the paint off the body']);
   assert.deepEqual(changesBetween(P('p1'), P('p1')).map((c) => c.text), []);
 }
+// QA batch 164: a lock and measured wraps are listed too
+{
+  const T = (x) => ({ tattoos: [{ id: 'a', name: 'Rose', pos: [0, 1, 0], width: 0.1, rot: 0, ...x }] });
+  const one = (a, b) => changesBetween(T(a), T(b), { me: 'Jake' }).map((c) => c.text);
+  assert.deepEqual(one({}, { locked: true }), ['"Rose": locked it in place']);
+  assert.deepEqual(one({ locked: true }, { locked: false }), ['"Rose": unlocked it']);
+  assert.deepEqual(one({}, { locked: true, status: 'existing' }), ['"Rose": marked it as already on you']);
+  const L = [{ id: 'l1', circ: 228 }, { id: 'l2', circ: 318, gap: 102 }];
+  const G = (rs) => ({ tattoos: [], regions: rs });
+  const R = (x) => ({ id: 'w1', name: 'Ankle', limb: 'legR', levels: L, ...x });
+  const two = (a, b) => changesBetween(G(a), G(b)).map((c) => c.text);
+  assert.deepEqual(two([], [R()]), ['Added the measured wrap "Ankle"']);
+  assert.deepEqual(two([R()], []), ['Removed the measured wrap "Ankle"']);
+  assert.deepEqual(two([R()], [R({ levels: [L[0], { ...L[1], circ: 320 }] })]), ['Measured wrap "Ankle": changed its measurements']);
+  assert.deepEqual(two([R()], [R({ art: [{ id: 'p', img: 'x' }] })]), ['Measured wrap "Ankle": changed its design']);
+  assert.deepEqual(two([R()], [R({ focal: 90 })]), []);
+}
 console.log('changes-unit: ok');
