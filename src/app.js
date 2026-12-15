@@ -4071,6 +4071,7 @@ const SHOW = {
   sheetColumn: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#sheet', 'The panel for a selected tattoo now sits under Layers in the same column at the right, so the body keeps the rest of the screen. The arrow next to the bin folds it down to its name line.']; },
   sheetMin: () => { const t = needTattoo(); if (!t) return null; return ['#bSheetMin', 'Tap this arrow to fold the panel down to its name line and see more of the body. Tap it again to open it.']; },
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
+  oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
   oneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting no longer shows a greyed Weeks between box. It appears once the piece needs two or more sittings.']; },
   addFirst: () => { toggle('#share', true); return ['#cLabels', 'With no tattoos yet, a picture or tool that needs one now says so with an Add tattoo button right in the note, so you can bring one in from there.']; },
   unlockRoom: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for a locked tattoo now offers Unlock in its note: one tap unlocks it and shows where it fits.']; },
@@ -5822,7 +5823,7 @@ function planSitsRender(t) {
 }
 $('#planCal').addEventListener('click', () => {
   const pieces = planPieces(); if (pieces.length < 2) return;
-  const file = planCalendarFile(pieces.map((x) => ({ name: x.name, plan: x.plan, id: x.t.id, wear: [sitWearOf(x.t), sleepLine(x.t.pos, x.t.normal)].filter(Boolean).join(' ') })), new Date());
+  const file = planCalendarFile(pieces.map((x) => ({ name: x.name, plan: x.plan, id: x.t.id, wear: [sitWearOf(x.t), sleepLine(x.t.pos, x.t.normal, x.plan.sittings.length < 2)].filter(Boolean).join(' ') })), new Date());
   saveFile('tattoo-plan-sittings.ics', new Blob([file], { type: 'text/calendar' })); markTried('planCal');
 });
 // what it shows in: the share of the tattoo's skin each everyday outfit covers, cut the same
@@ -5938,14 +5939,17 @@ function sitRender(t) {
   if (document.activeElement !== $('#sitStart')) $('#sitStart').value = s.start || '';
   $('#sitGap').value = String(s.gap || 3); $('#sitGap').disabled = plan.sittings.length < 2;
   $('#sitGap').closest('label').hidden = plan.sittings.length < 2; // one sitting has no weeks between, so the greyed box goes (2026-12-14 QA)
-  $('#sitHealed').textContent = plan.healed ? `Healed by about ${dayWords(plan.healed)}.` : 'Pick the first date to see when each sitting falls and when it is healed.';
+  const one = plan.sittings.length < 2; // one sitting: say the sitting, not each sitting or the first (2026-12-15 QA)
+  $('#sitHead').replaceChildren(one ? 'Sitting ' : 'Sittings ', Object.assign(document.createElement('small'), { textContent: one ? 'and when it is healed' : 'with time to heal between them' }));
+  $('#sitStart').closest('label').firstChild.nodeValue = one ? 'Date' : 'First sitting';
+  $('#sitHealed').textContent = plan.healed ? `Healed by about ${dayWords(plan.healed)}.` : one ? 'Pick the date to see when it is healed.' : 'Pick the first date to see when each sitting falls and when it is healed.';
   $('#sitHealed').hidden = false; $('#sitCal').hidden = !plan.healed;
   if (document.activeElement !== $('#sitAway')) $('#sitAway').value = s.away || '';
   const last = plan.sittings.at(-1);
-  $('#sitDry').textContent = last.date ? `Keep it out of pools, the sea, baths and strong sun for two weeks after each sitting${plan.sittings.length > 1 ? `: after the last one, until ${dayWords(clearOn(last.date))}` : `, until ${dayWords(clearOn(last.date))}`}.` : '';
+  $('#sitDry').textContent = last.date ? `Keep it out of pools, the sea, baths and strong sun for two weeks after ${one ? 'the' : 'each'} sitting${plan.sittings.length > 1 ? `: after the last one, until ${dayWords(clearOn(last.date))}` : `, until ${dayWords(clearOn(last.date))}`}.` : '';
   $('#sitDry').hidden = !last.date;
   const wear = sitWearOf(t); $('#sitWear').textContent = wear; $('#sitWear').hidden = !wear;
-  const sleep = sleepLine(t.pos, t.normal); $('#sitSleep').textContent = sleep; $('#sitSleep').hidden = !sleep;
+  const sleep = sleepLine(t.pos, t.normal, one); $('#sitSleep').textContent = sleep; $('#sitSleep').hidden = !sleep;
   if (wear && $('#editorAdvanced').open && !infoByShow && performance.now() > infoQuietUntil) markTried('sitWear');
   const c = tripClash(plan, s.away, todayIso()); $('#sitClash').hidden = !c;
   if (c) {
@@ -5967,7 +5971,7 @@ for (const id of ['#sitLater', '#sitEarlier']) $(id).addEventListener('click', (
 $('#sitCal').addEventListener('click', () => {
   const t = sel(), plan = sitPlan(t); if (!plan || !plan.healed) return;
   const name = (t.name || 'Tattoo').trim() || 'Tattoo';
-  saveFile((name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tattoo') + '-sittings.ics', new Blob([sittingsCalendar(name, plan, new Date(), [sitWearOf(t), sleepLine(t.pos, t.normal)].filter(Boolean).join(' '), t.id)], { type: 'text/calendar' }));
+  saveFile((name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tattoo') + '-sittings.ics', new Blob([sittingsCalendar(name, plan, new Date(), [sitWearOf(t), sleepLine(t.pos, t.normal, plan.sittings.length < 2)].filter(Boolean).join(' '), t.id)], { type: 'text/calendar' }));
   markTried('sittings');
 });
 const readRate = () => { try { const n = +localStorage.getItem('ia-rate'); return n > 0 && n < 5000 ? n : 0; } catch { return 0; } };
@@ -9051,7 +9055,7 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   labels: () => labelsLast,
   inkBox: (id) => { const t = state.tattoos.find((q) => q.id === id), pts = t && inkPoints(t); if (!pts || !pts.length) return null; camera.updateMatrixWorld(); const v = new V3(), W = canvas.width, H = canvas.height, b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < pts.length; i += 3) { v.set(pts[i], pts[i + 1], pts[i + 2]).project(camera); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b.map(Math.round); },
   like: (id) => { const t = state.tattoos.find((q) => q.id === id); return t ? { text: likeOf(t), line: $('#likeLine').hidden ? '' : $('#likeLine').textContent } : null; },
-  sitWear: (id) => { const t = state.tattoos.find((q) => q.id === id); return t ? { sleep: sleepLine(t.pos, t.normal), sleepLine: $('#sitSleep').hidden ? '' : $('#sitSleep').textContent, text: sitWearOf(t), shown: !$('#sitWear').hidden && !$('#sitBox').hidden, line: $('#sitWear').textContent } : null; },
+  sitWear: (id) => { const t = state.tattoos.find((q) => q.id === id); const pl = t && sitPlan(t); return t ? { sleep: sleepLine(t.pos, t.normal, !!pl && pl.sittings.length < 2), sleepLine: $('#sitSleep').hidden ? '' : $('#sitSleep').textContent, text: sitWearOf(t), shown: !$('#sitWear').hidden && !$('#sitBox').hidden, line: $('#sitWear').textContent } : null; },
   shows: (id) => { const t = state.tattoos.find((q) => q.id === id); return t ? { text: showsOf(t), shares: showsShares(t) } : null; },
   even: () => $('#evenRow').hidden ? '' : $('#evenLine').textContent + ($('#evenFix').hidden ? '' : ' | ' + $('#evenFix').textContent),
   sitShown: () => $('#sitBox').hidden ? null : [...$('#sitList').children].map((li) => li.textContent),

@@ -49,7 +49,7 @@ export default async function (p) {
   await p.$eval('#sitStart', (e) => { e.value = '2026-12-05'; e.dispatchEvent(new Event('change')); }); await wait(400);
   await p.click('#sitCal'); await wait(600);
   const ics = await p.evaluate(async () => { const k = Object.keys(window.saved).find((n) => /\.ics$/.test(n)); return k ? (await window.saved[k].text()).replace(/\r\n /g, '') : ''; });
-  assert.ok(ics.includes('For the sitting: wear a top you can take off or open\\, like a button-up\\, so the spot is open. For the first few nights after each sitting\\, sleep on your back so the fresh ink isn\'t pressed.'), 'in the calendar: ' + ics.slice(0, 900));
+  assert.ok(/For the sitting: wear a top you can take off or open\\, like a button-up\\, so the spot is open\. For the first few nights after (each|the) sitting\\, sleep on your back so the fresh ink isn't pressed\./.test(ics), 'in the calendar: ' + ics.slice(0, 900));
   // ink already on: no sittings, so no line
   await p.click('#statusSeg .btn[aria-pressed=false]'); await wait(500);
   assert.equal(await p.$eval('#sitBox', (e) => e.hidden), true, 'no planner for ink already on');
