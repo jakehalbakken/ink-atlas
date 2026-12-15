@@ -34,6 +34,10 @@ export function changesBetween(before, after, opts = {}) {
     if (Math.abs((t.rot || 0) - (o.rot || 0)) > 0.035) what.push('turned it');
     if (['wrap', 'bend', 'taper'].some((k) => Math.abs((t[k] || 0) - (o[k] || 0)) > 0.02)) what.push('changed how it wraps');
     if (!!t.flip !== !!o.flip) what.push('mirrored it');
+    // bend and warp, blend and colour, and ink strength were changes nobody heard about (QA batch 162)
+    if (!same(t.warp || null, o.warp || null)) what.push(t.warp ? (o.warp ? 'changed how it is bent' : 'bent it') : 'took the bend out');
+    if ((t.blend || '') !== (o.blend || '') || !same(t.adjust || null, o.adjust || null)) what.push('changed its blend or colour');
+    if (Math.abs((t.opacity ?? 0.92) - (o.opacity ?? 0.92)) > 0.02) what.push((t.opacity ?? 0.92) > (o.opacity ?? 0.92) ? 'made the ink stronger' : 'made the ink fainter');
     if ((t.status === 'existing') !== (o.status === 'existing')) what.push(t.status === 'existing' ? 'marked it as already on you' : 'marked it as planned');
     if (!!t.hidden !== !!o.hidden) what.push(t.hidden ? 'hid it' : 'showed it again');
     if (what.length) out.push({ kind: 'edited', text: `${nameOf(t)}: ${what.join(', ')}`, tattooId: t.id });
