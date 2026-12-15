@@ -70,6 +70,14 @@ r = parseAnswers('ref OLDAA\n1 yes\n2 yes', asks, tattoos);
 assert.equal(r.ask, 'OLDAA'); assert.deepEqual(r.answers.map((a) => a.id), ['c']); assert.equal(r.unread.length, 1);
 r = parseAnswers(`ref ${ref}\n1 Sunburst: no answer\n2 yes`, asks, tattoos);
 assert.deepEqual(r.answers.map((a) => a.id), ['b']);
+// by name, the longest name wins and a name two tattoos share is not guessed (QA batch 160)
+{
+  const tt = [{ id: 'r', name: 'Rose' }, { id: 'rc', name: 'Rose copy' }, { id: 'p1', name: 'Pasted picture' }, { id: 'p2', name: 'Pasted picture' }];
+  const a = parseAnswers('Rose copy: change it: smaller\nRose: yes', [], tt);
+  assert.deepEqual(a.answers.map((x) => [x.id, x.verdict, x.note]), [['rc', 'changes', 'smaller'], ['r', 'approved', '']], 'Rose copy is its own answer');
+  const b = parseAnswers('Pasted picture: yes', [], tt);
+  assert.deepEqual(b.answers, [], 'a shared name is not given to one of them'); assert.equal(b.unread.length, 1); assert.deepEqual(b.shared, ['Pasted picture'], 'says which name is shared');
+}
 // a word that only starts like yes is not a yes
 r = parseAnswers('1 nothing to change\n2 okayish but smaller', asks, tattoos);
 assert.equal(r.answers[0].verdict, 'changes'); assert.equal(r.answers[1].verdict, 'changes');

@@ -111,10 +111,13 @@ export function parseAnswers(text, asks = [], tattoos = []) {
   const refM = src.match(/\bref(?:erence)?[\s:#]*([A-Z2-9]{5})\b/i);
   const ref = refM ? refM[1].toUpperCase() : null;
   const ask = (ref && asks.find((a) => a.ref === ref)) || (asks.length ? asks[asks.length - 1] : null);
-  const out = { ref, ask: ask ? ask.ref : null, refMatched: !!(ref && ask && ask.ref === ref), by: '', note: '', answers: [], unread: [] };
+  const out = { ref, ask: ask ? ask.ref : null, refMatched: !!(ref && ask && ask.ref === ref), by: '', note: '', answers: [], unread: [], shared: [] };
   const byM = src.match(/^\s*from\s*:\s*(.+)$/im); if (byM) out.by = cutText(byM[1].trim(), 60);
   const alsoM = src.match(/^\s*(?:also|note|anything else)\s*:\s*(.+)$/im); if (alsoM) out.note = cutText(alsoM[1].trim(), 500);
-  const byName = new Map(tattoos.map((t) => [String(t.name).trim().toLowerCase(), t.id]));
+  // longest name first, so "Rose copy: yes" goes to Rose copy and not Rose; a name two tattoos
+  // share is left out, so a line by that name is not read rather than given to the wrong one (QA batch 160)
+  const count = new Map(); for (const t of tattoos) { const k = String(t.name).trim().toLowerCase(); count.set(k, (count.get(k) || 0) + 1); }
+  const byName = new Map(tattoos.map((t) => [String(t.name).trim().toLowerCase(), t.id]).filter(([k]) => count.get(k) === 1).sort((a, b) => b[0].length - a[0].length));
   const seen = new Set();
   // one answer per line; "1 yes, 2 change: smaller" on one line is split at the numbers
   const parts = [];
@@ -131,7 +134,11 @@ export function parseAnswers(text, asks = [], tattoos = []) {
     if (!id) {
       for (const [name, tid] of byName) if (name && line.toLowerCase().startsWith(name) && /^[\s:\-\u2013\u2014]/.test(line.slice(name.length))) { id = tid; rest = line.slice(name.length); break; }
     }
-    if (!id) { if (/\S/.test(line) && out.unread.length < 20) out.unread.push(cutText(line, 120)); continue; }
+    if (!id) {
+      const both = tattoos.find((t) => { const k = String(t.name).trim().toLowerCase(); return k && count.get(k) > 1 && line.toLowerCase().startsWith(k) && /^[\s:\-\u2013\u2014]/.test(line.slice(k.length)); });
+      if (both && !out.shared.includes(String(both.name).trim())) out.shared.push(String(both.name).trim());
+      if (/\S/.test(line) && out.unread.length < 20) out.unread.push(cutText(line, 120)); continue;
+    }
     if (seen.has(id)) continue;
     // drop the tattoo's own name in front ("1 Sunburst: yes")
     const t = tattoos.find((x) => x.id === id);

@@ -4073,6 +4073,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   sittingWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'Time to tattoo now counts sittings, the same word as the planner under it, and two planned pieces read as Both.']; },
   oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
+  answersByName: () => { $('#ansNote').textContent = ''; toggle('#answers', true); return ['#ansText', 'Paste a reply that answers tattoos by name, like Rose copy: yes. Each name goes to the tattoo it names, and a name two tattoos share asks for their numbers instead.']; },
   planTwins: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; planSitsRender(t); if (!$('#planSits').hidden) return ['#planSits', 'Every planned piece’s sittings in date order. Two pieces with the same name now still warn when one lands while the other is fresh.']; return [null, 'Give two or more planned tattoos a first sitting date in More controls. The plan then warns when one lands while another is still fresh, even when they share a name.']; },
   messageOneSitting: () => { toggle('#share', true); return ['#cMessage', 'For a planned piece done in one sitting with its date picked, the message now says Sitting on and the date, not First sitting.']; },
   oneComment: () => { const n = pinNotes()[0]; if (n) { pinsOn(); if (pins.open !== n.id) openPin(n.id); return ['#pinText', 'With one comment on the project, its heading says Comment, not Comment 1 of 1. With more, it counts them.']; } showLook(true); return ['#pinsBtn', 'Tap Comments and pin one on the body. With one comment its heading says Comment, not Comment 1 of 1.']; },
@@ -5031,7 +5032,8 @@ function bringInAnswers(text) {
   const r = parseAnswers(text, state.asks || [], state.tattoos);
   answersLast = r;
   const hits = r.answers.filter((a) => state.tattoos.some((t) => t.id === a.id));
-  if (!hits.length) { $('#ansNote').textContent = 'No answers found in that. A reply looks like: 1 yes, 2 change: a little smaller.'; return false; }
+  const twins = r.shared.length ? ` More than one tattoo is called ${r.shared.join(' and ')}, so a line that starts with that name was left out. Answer those by their number.` : ''; // QA batch 160
+  if (!hits.length) { $('#ansNote').textContent = (r.shared.length ? '' : 'No answers found in that. A reply looks like: 1 yes, 2 change: a little smaller.') + twins.trim(); return false; }
   snapshot();
   const day = new Date(), at = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   for (const a of hits) { const t = state.tattoos.find((x) => x.id === a.id); t.review = { verdict: a.verdict, note: a.note, by: r.by, at }; }
@@ -5041,7 +5043,7 @@ function bringInAnswers(text) {
   const parts = []; if (yes) parts.push(`said yes to ${yes}`); if (chg) parts.push(`asked for changes to ${chg}`);
   toggle('#answers', false); $('#ansText').value = ''; $('#ansNote').textContent = '';
   const first = hits.find((a) => a.verdict === 'changes') || hits[0];
-  toast(`${who} ${parts.join(' and ')}.${r.note ? ` "${r.note}"` : ''}`, 'Show', () => { const t = state.tattoos.find((x) => x.id === first.id); if (t) { select(t.id, true); userFocus(t); } });
+  toast(`${who} ${parts.join(' and ')}.${r.note ? ` "${r.note}"` : ''}${twins}`, 'Show', () => { const t = state.tattoos.find((x) => x.id === first.id); if (t) { select(t.id, true); userFocus(t); } });
   return true;
 }
 $('#cApprove').addEventListener('click', () => { toggle('#share', false); askApproval(); });
