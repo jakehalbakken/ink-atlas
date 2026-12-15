@@ -23,6 +23,6 @@ const ics = planCalendarFile([{ name: 'Rose', plan: rose, wear: 'Wear a tank top
 assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 3);
 assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
 assert.equal((ics.match(/BEGIN:VCALENDAR/g) || []).length, 1, 'one calendar');
-assert.ok(/SUMMARY:Rose: sitting 2 of 2/.test(ics) && /SUMMARY:Moth: sitting 1 of 1/.test(ics));
+assert.ok(/SUMMARY:Rose: sitting 2 of 2/.test(ics) && /SUMMARY:Moth: tattoo sitting \(the whole piece\)/.test(ics) && !/1 of 1/.test(ics));
 assert.ok(ics.includes('Wear a tank top.'));
 console.log('PASS plan-calendar-unit');
