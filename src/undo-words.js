@@ -16,6 +16,9 @@ let folderBefore = new Map(), folderAfter = new Map();
 const folders = (st) => new Map((Array.isArray(st && st.groups) ? st.groups : []).filter((g) => g && g.id).map((g) => [g.id, g]));
 function oneTattoo(a, b) {
   const name = b.name || a.name || 'the tattoo';
+  // new artwork keeps its ink on the same skin, so trimming or cleaning up also slides and sizes it;
+  // the artwork is the step, not a move (QA batch 168)
+  if (!same(a.img, b.img)) return `the artwork of ${name}`;
   for (const [k, word] of FIELDS) {
     if (same(a[k], b[k])) continue;
     if (k === 'status') return b.status === 'existing' ? `marking ${name} as on your skin` : `marking ${name} as planned`;
@@ -51,6 +54,8 @@ export function changeWords(before, after) {
     const kinds = new Set(changed.map((id) => oneTattoo(A.get(id), B.get(id)).split(' ')[0]));
     const k = kinds.size === 1 ? [...kinds][0] : '';
     if ([...kinds].every((x) => x === 'putting' || x === 'taking')) return 'the folders';
+    // a cleanup or a trim changes every linked copy's artwork at once (QA batch 168)
+    if (changed.every((id) => !same(A.get(id).img, B.get(id).img))) return `the artwork of ${changed.length} tattoos`;
     return ['moving', 'resizing', 'turning', 'hiding', 'showing', 'locking', 'unlocking', 'mirroring', 'flipping'].includes(k) ? `${k} ${changed.length} tattoos` : `changes to ${changed.length} tattoos`;
   }
   if (!same([...A.keys()], [...B.keys()])) return 'reordering the tattoos';

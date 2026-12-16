@@ -82,5 +82,9 @@ console.log('PASS undo-words-unit');
   assert.equal(historyList([], s3).length, 0);
   assert.equal(historyList(Array(30).fill(JSON.stringify(s0)), s0, 15).length, 15, 'at most 15');
   assert.equal(historyList([JSON.stringify(s0)], s0)[0].words, 'A change');
-  console.log('history list ok');
+  // QA batch 168: new artwork that slid and sized to keep its ink in place reads as the artwork, not a move
+  assert.equal(w([t()], [t({ img: 'k2', pos: [0, 1.02, 0.1], width: 0.08 })]), 'the artwork of Rose');
+  assert.equal(w([t(), t({ id: 'b', name: 'Rose copy', img: 'k1' })], [t({ img: 'k2', pos: [0, 1.02, 0.1] }), t({ id: 'b', name: 'Rose copy', img: 'k2', pos: [0, 1.03, 0.1] })]), 'the artwork of 2 tattoos');
+  assert.equal(w([t()], [t({ pos: [0, 1.02, 0.1], width: 0.08 })]), 'moving Rose');
+console.log('history list ok');
 }
