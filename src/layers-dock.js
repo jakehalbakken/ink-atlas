@@ -432,7 +432,7 @@ export function createLayersDock(o) {
     const onSkin = list.filter((t) => t.status === 'existing').length;
     if (askDelete && n) {
       // tattoos already on my skin are a record of real ink: ask once before they go
-      bar.append(el('p', 'ld-ask', `Delete ${n === 1 ? 'this tattoo' : `these ${n} tattoos`}? ${onSkin === n ? (n === 1 ? 'It is on your skin.' : 'They are all on your skin.') : `${onSkin} of them ${onSkin === 1 ? 'is' : 'are'} on your skin.`} Undo brings them back.`));
+      bar.append(el('p', 'ld-ask', `Delete ${n === 1 ? 'this tattoo' : `these ${n} tattoos`}? ${onSkin === n ? (n === 1 ? 'It is on your skin.' : 'They are all on your skin.') : `${onSkin} of them ${onSkin === 1 ? 'is' : 'are'} on your skin.`} Undo brings ${n === 1 ? 'it' : 'them'} back.`));
       const yes = btn(`Delete ${n}`, () => { const x = [...ids]; askDelete = false; picked.clear(); o.remove?.(x); lastKey = ''; render(); }); yes.classList.add('danger-fill');
       bar.append(yes, btn('Cancel', () => { askDelete = false; lastKey = ''; render(); }));
       return bar;
