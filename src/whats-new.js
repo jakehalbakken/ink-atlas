@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'fineOnSkin', date: '2026-12-16', title: 'Ink check on very fine ink you already have', how: 'Select a very small, fine tattoo that is on your skin, open More controls and tap Ink check. It now says it is fine line work that will soften with time. The advice to pick a fine line artist is kept for planned pieces.', show: 'fineOnSkin' },
   { id: 'kneeWhere', date: '2026-12-16', title: 'Where it sits works behind the knee', how: 'Put a tattoo on the back of the knee, open More controls and read Where it sits. It now says how far it is from the middle of the knee, the way an artist measures it. Before, it only said which side.', show: 'kneeWhere' },
   { id: 'finestNamed', date: '2026-12-16', title: 'How far it stays clear names the fine part', how: 'Select a tattoo with bold lines and narrow gaps, open More controls and tap Ink check. The line on how far it stays clear now says its finest gaps when the gaps are what is fine, and lines and gaps only when both are about the same width.', show: 'finestNamed' },
   { id: 'smallPlanSittings', date: '2026-12-16', title: 'Two small planned pieces count as two sittings', how: 'Plan two small tattoos, select one and open More controls. The whole plan line under Time to tattoo now says about an hour or less, two sittings, the same count it gives bigger pieces. Before, it said one sitting.', show: 'smallPlanSittings' },

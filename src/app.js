@@ -2370,7 +2370,11 @@ async function runInkCheck() {
     if (need && need <= wIn * 4 && need * 2.54 / 100 / k <= 0.9) {
       ic.wantIn = Math.ceil(need * 2) / 2;
       items.push(['', `At about ${inTxt(ic.wantIn)} in wide, nearly every line is 0.5 mm or more.`]);
-    } else if (need) items.push(['', 'This is fine line work: pick an artist who does fine line, and expect it to soften with time.']);
+    } else if (need) {
+      // ink already on the skin has its artist, so only the softening is worth saying (QA batch 183)
+      const done = state.tattoos.find((x) => x.id === ic.id)?.status === 'existing';
+      items.push(['', done ? 'This is fine line work, so expect it to soften with time.' : 'This is fine line work: pick an artist who does fine line, and expect it to soften with time.']);
+    }
     const far = distanceText(r.lineP10Mm, r.gapP10Mm); if (far) items.push(['', far.text]);
     const soft = artSharpness(im.naturalWidth, im.naturalHeight, wIn);
     if (soft) { items.push(['', `The artwork file is ${im.naturalWidth} px wide, about ${soft.dpi} dots per inch at this size, so a print or stencil will look soft. A file at least ${soft.wantPx} px wide prints sharp.`]); markTried('sharp'); }
@@ -4078,6 +4082,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   sittingWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'Time to tattoo now counts sittings, the same word as the planner under it, and two planned pieces read as Both.']; },
   oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
+  fineOnSkin: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check on very fine ink already on your skin now just says it will soften with time, not to pick a fine line artist.']; },
   kneeWhere: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#whereLine', 'Where it sits now measures from the middle of the knee for a tattoo behind the knee, not just which side.']; },
   finestNamed: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far the finest part stays clear, and names it: lines, gaps, or both when they are about the same width.']; },
   smallPlanSittings: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'With two or more planned pieces, the line under this adds up the whole plan, and each piece counts as its own sitting.']; },
