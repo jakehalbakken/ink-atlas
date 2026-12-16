@@ -1439,9 +1439,14 @@ function plainNames() {
   }
   return n;
 }
+// "Today, 3:10 PM", "Yesterday, 9:02 AM", "Mon, Dec 8, 4:15 PM", with the year when it isn't this
+// year, and no "Invalid Date" or 1970 for a save that kept no time (QA batch 176)
 function whenText(at) {
-  const d = new Date(at), now = new Date(), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const day = d.toDateString() === now.toDateString() ? 'Today' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const d = new Date(at), now = new Date();
+  if (!(d.getTime() > 0)) return 'Time not known';
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), yest = new Date(now); yest.setDate(now.getDate() - 1);
+  const day = d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === yest.toDateString() ? 'Yesterday'
+    : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
   return `${day}, ${time}`;
 }
 
@@ -4073,6 +4078,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   sittingWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'Time to tattoo now counts sittings, the same word as the planner under it, and two planned pieces read as Both.']; },
   oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
+  saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
