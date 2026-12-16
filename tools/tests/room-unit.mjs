@@ -82,4 +82,5 @@ assert.equal(sessionText(small, 120), 'About an hour or less, one sitting. About
 assert.deepEqual(planHours([{ lo: 1, hi: 2, sessions: 1 }, { lo: 3, hi: 4, sessions: 1 }]), { lo: 4, hi: 6, sessions: 2 });
 assert.equal(planText([{ lo: 2, hi: 3, sessions: 1 }, { lo: 6, hi: 9, sessions: 2 }], 150), 'Both planned tattoos: about 8 to 12 hours, about 3 sittings. About $1,200 to $1,800 at $150 an hour.');
 assert.equal(planText([{ lo: 2, hi: 3, sessions: 1 }]), '', 'one piece: no plan line');
+assert.equal(planText([{ lo: 0.5, hi: 0.6, sessions: 1 }, { lo: 0.4, hi: 0.5, sessions: 1 }]), 'Both planned tattoos: about an hour or less, two sittings.', 'two small pieces are still two sittings');
 console.log('PASS room-unit: clearance along the skin, seeds, areas, regions and summary, where it sits on limbs and torso, hour guesses; ' + sessionText(palm, 150) + ' | ' + sessionText(sleeve));

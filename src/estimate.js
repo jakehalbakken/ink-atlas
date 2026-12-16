@@ -25,10 +25,12 @@ function span(lo, hi) {
 // an hour."
 export function sessionText({ lo, hi, sessions }, rate = 0) {
   let line;
-  if (hi <= 1.1) line = 'About an hour or less, one sitting.';
+  const sit = sessions > 2 ? `about ${sessions} sittings` : sessions === 2 ? 'two sittings' : 'one sitting';
+  // two small pieces add up to an hour but are still two sittings, never "one sitting" (QA batch 180)
+  if (hi <= 1.1) line = `About an hour or less, ${sit}.`;
   else {
     const [a, b] = span(lo, hi);
-    line = `About ${a} to ${b} hours, ${sessions === 1 ? 'one sitting' : sessions === 2 ? 'two sittings' : `about ${sessions} sittings`}.`;
+    line = `About ${a} to ${b} hours, ${sit}.`;
   }
   if (rate > 0) {
     const [a, b] = hi <= 1.1 ? [1, 1] : span(lo, hi);
