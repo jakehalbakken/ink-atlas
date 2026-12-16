@@ -86,5 +86,11 @@ console.log('PASS undo-words-unit');
   assert.equal(w([t()], [t({ img: 'k2', pos: [0, 1.02, 0.1], width: 0.08 })]), 'the artwork of Rose');
   assert.equal(w([t(), t({ id: 'b', name: 'Rose copy', img: 'k1' })], [t({ img: 'k2', pos: [0, 1.02, 0.1] }), t({ id: 'b', name: 'Rose copy', img: 'k2', pos: [0, 1.03, 0.1] })]), 'the artwork of 2 tattoos');
   assert.equal(w([t()], [t({ pos: [0, 1.02, 0.1], width: 0.08 })]), 'moving Rose');
+  // QA batch 169: several marked or answered at once say so
+  const two = (o) => [t(o), t({ id: 'b', name: 'Fern', ...o })];
+  assert.equal(w(two(), two({ status: 'existing' })), 'marking 2 tattoos as on your skin');
+  assert.equal(w(two({ status: 'existing' }), two()), 'marking 2 tattoos as planned');
+  assert.equal(w(two(), two({ review: { ok: true, by: 'Liv' } })), 'the answers on 2 tattoos');
+  assert.equal(w([t(), t({ id: 'b', name: 'Fern', status: 'existing' })], [t({ status: 'existing' }), t({ id: 'b', name: 'Fern' })]), 'changes to 2 tattoos');
 console.log('history list ok');
 }

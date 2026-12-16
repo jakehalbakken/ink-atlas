@@ -56,6 +56,12 @@ export function changeWords(before, after) {
     if ([...kinds].every((x) => x === 'putting' || x === 'taking')) return 'the folders';
     // a cleanup or a trim changes every linked copy's artwork at once (QA batch 168)
     if (changed.every((id) => !same(A.get(id).img, B.get(id).img))) return `the artwork of ${changed.length} tattoos`;
+    // marking several on your skin or planned, and saying yes to several at once (QA batch 169)
+    if (k === 'marking') {
+      const on = changed.every((id) => B.get(id).status === 'existing'), off = changed.every((id) => B.get(id).status !== 'existing');
+      if (on || off) return `marking ${changed.length} tattoos as ${on ? 'on your skin' : 'planned'}`;
+    }
+    if (changed.every((id) => oneTattoo(A.get(id), B.get(id)).startsWith('the answer on '))) return `the answers on ${changed.length} tattoos`;
     return ['moving', 'resizing', 'turning', 'hiding', 'showing', 'locking', 'unlocking', 'mirroring', 'flipping'].includes(k) ? `${k} ${changed.length} tattoos` : `changes to ${changed.length} tattoos`;
   }
   if (!same([...A.keys()], [...B.keys()])) return 'reordering the tattoos';
