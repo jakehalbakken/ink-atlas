@@ -19,6 +19,11 @@ export function changesBetween(before, after, opts = {}) {
   const out = [], me = opts.me || '', inch = opts.inches;
   if (!before || !after) return out;
   const B = byId(list(before, 'tattoos')), A = list(after, 'tattoos');
+  // folders: a tattoo moved into or out of a folder, or a folder renamed, was never mentioned (QA batch 165)
+  const GB = byId(list(before, 'groups')), GA = byId(list(after, 'groups'));
+  const folderOf = (g, id) => '"' + quote((g.get(id) || {}).name || 'Folder', 40) + '"';
+  const filed = A.filter((t) => B.has(t.id) && (B.get(t.id).group || '') !== (t.group || ''));
+  const oneByOne = filed.length <= 2;
   for (const t of A) {
     const o = B.get(t.id);
     if (!o) { out.push({ kind: 'added', text: `Added ${nameOf(t)}`, tattooId: t.id }); continue; }
@@ -46,6 +51,7 @@ export function changesBetween(before, after, opts = {}) {
     if (!!t.hidden !== !!o.hidden) what.push(t.hidden ? 'hid it' : 'showed it again');
     // a lock on its own was left out; marking it on your skin locks it too, so that line says enough (QA batch 164)
     if (!!t.locked !== !!o.locked && (t.status === 'existing') === (o.status === 'existing')) what.push(t.locked ? 'locked it in place' : 'unlocked it');
+    if (oneByOne && (o.group || '') !== (t.group || '')) what.push(t.group ? `put it in the folder ${folderOf(GA, t.group)}` : 'took it out of its folder');
     if (what.length) out.push({ kind: 'edited', text: `${nameOf(t)}: ${what.join(', ')}`, tattooId: t.id });
     const r = t.review, ro = o.review;
     if (r && !same(r, ro) && (r.by || '') !== me) {
@@ -56,6 +62,11 @@ export function changesBetween(before, after, opts = {}) {
   }
   const Aid = new Set(A.map((t) => t.id));
   for (const [id, o] of B) if (!Aid.has(id)) out.push({ kind: 'removed', text: `Removed ${nameOf(o)}` });
+  if (!oneByOne) out.push({ kind: 'folders', text: `Moved ${filed.length} tattoos between folders` });
+  for (const [id, g] of GA) { const o = GB.get(id); if (o && (o.name || '') !== (g.name || '')) out.push({ kind: 'folders', text: `Renamed the folder ${folderOf(GB, id)} to ${folderOf(GA, id)}` }); }
+  // the order of the layers (which one is drawn over which) changed with no line (QA batch 165)
+  const kept = (xs, has) => xs.map((t) => t.id).filter((id) => has(id));
+  if (!same(kept(list(before, 'tattoos'), (id) => Aid.has(id)), kept(A, (id) => B.has(id)))) out.push({ kind: 'order', text: 'Changed the order of the layers' });
 
   const BN = byId(list(before, 'notes'));
   for (const n of list(after, 'notes')) {

@@ -117,4 +117,17 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(two([R()], [R({ art: [{ id: 'p', img: 'x' }] })]), ['Measured wrap "Ankle": changed its design']);
   assert.deepEqual(two([R()], [R({ focal: 90 })]), []);
 }
+// QA batch 165: folders and the order of the layers are listed too
+{
+  const t = (id, x) => ({ id, name: id.toUpperCase(), pos: [0, 1, 0], width: 0.1, rot: 0, ...x });
+  const P = (ts, gs = [{ id: 'g1', name: 'Left thigh' }]) => ({ tattoos: ts, groups: gs });
+  const c = (a, b) => changesBetween(a, b, { me: 'Jake' }).map((x) => x.text);
+  assert.deepEqual(c(P([t('a')]), P([t('a', { group: 'g1' })])), ['"A": put it in the folder "Left thigh"']);
+  assert.deepEqual(c(P([t('a', { group: 'g1' })]), P([t('a')])), ['"A": took it out of its folder']);
+  assert.deepEqual(c(P([t('a'), t('b'), t('c')]), P([t('a', { group: 'g1' }), t('b', { group: 'g1' }), t('c', { group: 'g1' })])), ['Moved 3 tattoos between folders']);
+  assert.deepEqual(c(P([t('a', { group: 'g1' })]), P([t('a', { group: 'g1' })], [{ id: 'g1', name: 'Thigh' }])), ['Renamed the folder "Left thigh" to "Thigh"']);
+  assert.deepEqual(c(P([t('a'), t('b')]), P([t('b'), t('a')])), ['Changed the order of the layers']);
+  assert.deepEqual(c(P([t('a'), t('b'), t('c')]), P([t('a'), t('c')])), ['Removed "B"']);
+  assert.deepEqual(c(P([t('a'), t('b')]), P([t('a'), t('n'), t('b')])), ['Added "N"']);
+}
 console.log('changes-unit: ok');
