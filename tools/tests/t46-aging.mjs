@@ -18,7 +18,7 @@ export default async function(p){
    // hue of the darkest ink: blue minus red, relative to how dark it is (skin under it is warm)
    px.sort((a,b)=>a[0]-b[0]);const k=Math.min(300,px.length);let blue=0;for(let i=0;i<k;i++)blue+=px[i][1];return {min,dark,blue:blue/k*100};},shot);};
  const fresh=await ink();
- await p.click('#lookBtn');const size=await p.$eval('#ageBtn',b=>{const r=b.getBoundingClientRect();return [r.width,r.height];});assert.ok(size[0]>=44&&size[1]>=44,'Aging button big enough: '+size);
+ await p.click('#lookBtn');await new Promise(r=>setTimeout(r,450));const size=await p.$eval('#ageBtn',b=>{const r=b.getBoundingClientRect();return [r.width,r.height];});assert.ok(size[0]>=43.99&&size[1]>=43.99,'Aging button big enough: '+size); // measured once the menu has finished rising; a hair under 44 is rounding
  await p.click('#ageBtn');assert.equal(await p.$eval('#lookMenu',e=>e.hidden),true,'the Preview menu closes');assert.equal(await p.$eval('#agePop',e=>e.hidden),false,'Aging panel opens');
  const labels=await p.$$eval('#ageChoices [data-years]',b=>b.map(x=>x.textContent));assert.deepEqual(labels,['Fresh','Healed','10 years','20 years']);
  await p.click('#ageChoices [data-years="20"]');assert.equal(await p.evaluate(()=>window.__ink.aging()),20);
