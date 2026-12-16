@@ -144,4 +144,17 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(c(N([], [{ id: 'r1', img: 'x' }, { id: 'r2', img: 'y' }, { id: 'r3', img: 'z' }]), N([], [{ id: 'r3', img: 'z' }])), ['Took off 2 reference pictures']);
   assert.deepEqual(c(N([n1], [{ id: 'r1', img: 'x' }]), N([n1], [{ id: 'r1', img: 'x' }])), []);
 }
+// QA batch 167: a note on the whole plan in a brought-in answer was never listed
+{
+  const P = (asks) => ({ tattoos: [], asks });
+  const c = (a, b) => changesBetween(a, b, { me: 'Jake' }).map((x) => x.text);
+  const ask = { ref: 'ABCDE', ids: ['a'], at: 1 };
+  assert.deepEqual(c(P([ask]), P([{ ...ask, reply: { by: 'Liv', note: 'Love the plan, can we start in March?', at: '2026-12-16' } }])), ['Liv wrote about the whole plan: "Love the plan, can we start in March?"']);
+  assert.deepEqual(c(P([]), P([{ ...ask, reply: { by: '', note: 'Looks great', at: '2026-12-16' } }])), ['Someone wrote about the whole plan: "Looks great"']);
+  assert.deepEqual(c(P([ask]), P([{ ...ask, reply: { by: 'Liv', note: '', at: '2026-12-16' } }])), []);
+  assert.deepEqual(c(P([ask]), P([{ ...ask, reply: { by: 'Jake', note: 'My own note', at: '2026-12-16' } }])), []);
+  const r = { ...ask, reply: { by: 'Liv', note: 'Same', at: '2026-12-16' } };
+  assert.deepEqual(c(P([r]), P([r])), []);
+  assert.deepEqual(c(P([r]), P([{ ...ask, reply: { by: 'Liv', note: 'Changed my mind', at: '2026-12-16' } }])), ['Liv wrote about the whole plan: "Changed my mind"']);
+}
 console.log('changes-unit: ok');

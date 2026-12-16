@@ -106,6 +106,13 @@ export function changesBetween(before, after, opts = {}) {
   // reference pictures taken off the board were never mentioned (QA batch 166)
   const AR = new Set(list(after, 'refs').map((r) => r.id)), goneRefs = [...BR.keys()].filter((id) => !AR.has(id)).length;
   if (goneRefs) out.push({ kind: 'refs', text: `Took off ${goneRefs === 1 ? 'a reference picture' : goneRefs + ' reference pictures'}` });
+  // a note on the whole plan in a brought-in answer was never mentioned (QA batch 167)
+  const askOf = (s) => new Map((s && Array.isArray(s.asks) ? s.asks : []).filter((a) => a && typeof a.ref === 'string').map((a) => [a.ref, a]));
+  const BA = askOf(before);
+  for (const [ref, a] of askOf(after)) {
+    const r = a.reply, o = (BA.get(ref) || {}).reply;
+    if (r && r.note && (r.by || '') !== me && !(o && o.note === r.note && (o.by || '') === (r.by || ''))) out.push({ kind: 'answer', text: `${r.by || 'Someone'} wrote about the whole plan: "${quote(r.note)}"` });
+  }
   if (BODY.some((k) => !same(before[k], after[k]))) out.push({ kind: 'body', text: 'Changed the body shape' });
   const pb = before.paint && before.paint.img, pa = after.paint && after.paint.img; // paint brought back from Procreate (QA batch 163)
   if ((pb || '') !== (pa || '')) out.push({ kind: 'paint', text: pa ? (pb ? 'Changed the paint on the body' : 'Added paint on the body') : 'Took the paint off the body' });
