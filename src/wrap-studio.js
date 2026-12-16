@@ -618,7 +618,7 @@ function designPanel(r) {
   out.push(h('h3', { class: 'shHead', text: 'Design versions' }),
     h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'wsSaveVer', disabled: !ps.length, text: 'Save this version', onclick: () => change(() => { const a = reg().art; const n = (a.saved || []).length + 1; a.saved = [...(a.saved || []), { id: uid(), name: `Version ${n}`, at: nowIso(), pieces: JSON.parse(JSON.stringify(a.pieces || [])) }].slice(-12); C.toast(`Saved as Version ${n}.`); }) }),
       h('button', { class: 'btn', type: 'button', id: 'wsBefore', text: 'Hold to see before', onpointerdown: (e) => { e.preventDefault(); ui.holdBefore = true; draw(); syncOverlay(); }, onpointerup: () => { ui.holdBefore = false; draw(); syncOverlay(); }, onpointerleave: () => { if (ui.holdBefore) { ui.holdBefore = false; draw(); syncOverlay(); } } })),
-    ...(r.art?.saved || []).slice().reverse().map((v) => h('div', { class: 'row' }, h('span', { text: `${v.name} · ${v.pieces.length} plants`, style: 'flex:1;font-size:14px' }),
+    ...(r.art?.saved || []).slice().reverse().map((v) => h('div', { class: 'row' }, h('span', { text: `${v.name} · ${v.pieces.length} plant${v.pieces.length === 1 ? '' : 's'}`, style: 'flex:1;font-size:14px' }),
       h('button', { class: 'btn', type: 'button', text: 'Use this one', onclick: () => change(() => { reg().art.pieces = JSON.parse(JSON.stringify(v.pieces)); ui.sel = null; }) }),
       h('button', { class: 'btn', type: 'button', text: 'Delete', onclick: () => change(() => { const a = reg().art; a.saved = a.saved.filter((x) => x.id !== v.id); if (!a.saved.length) delete a.saved; }) }))));
   return out;

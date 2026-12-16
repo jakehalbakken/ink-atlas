@@ -818,7 +818,7 @@ export function createAccount(api) {
         const pick = (f) => () => { if (homeFilter !== f) { homeFilter = f; show('home'); } };
         const seg = (f, text, label) => h('button', { class: 'btn', type: 'button', 'aria-pressed': homeFilter === f ? 'true' : 'false', 'aria-label': label, text, onclick: pick(f) });
         list.append(h('div', { class: 'acct-seg acct-glance', id: 'acctGlance', role: 'group', 'aria-label': 'Show projects' },
-          seg('all', 'All', `All ${rows.length} projects`),
+          seg('all', 'All', rows.length === 1 ? 'All, 1 project' : `All ${rows.length} projects`),
           seg('yours', `Needs you · ${yours}`, `${yours} need${yours === 1 ? 's' : ''} you`),
           seg('theirs', `Waiting · ${theirs}`, `${theirs} waiting on others`)));
       }
