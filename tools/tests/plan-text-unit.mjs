@@ -18,4 +18,8 @@ assert.equal(planMessage([], [{ name: 'Rose' }]), '', 'nothing planned: nothing 
 assert.equal(planMessage([{ name: 'A', note: 'Line one\n  line two...' }]), 'My tattoo plan:\n\nA. Note: Line one line two.', 'a note on one line');
 assert.ok(!/—/.test(two), 'no em-dashes');
 assert.equal(planMessage([{ name: 'Koi', time: 'About 6 to 8 hours, two sittings.', first: 'Sat, Dec 5' }]), 'My tattoo plan:\n\nKoi. About 6 to 8 hours, two sittings. First sitting Sat, Dec 5.', 'two sittings keep First sitting');
+// QA batch 170: a question or an exclamation keeps its own mark, no full stop after it
+assert.equal(planMessage([{ name: 'Koi', note: 'Can you go smaller?' }]), 'My tattoo plan:\n\nKoi. Note: Can you go smaller?', 'a question in a note');
+assert.equal(planMessage([{ name: 'Yes!', note: 'Thin lines please!!' }]), 'My tattoo plan:\n\nYes! Note: Thin lines please!!', 'an exclamation in a name and a note');
+assert.equal(planMessage([{ name: 'A', note: 'Does "B" work?"' }]).endsWith('work?"'), true, 'a closing quote after the mark');
 console.log('PASS plan-text-unit');

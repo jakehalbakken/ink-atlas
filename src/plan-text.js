@@ -9,14 +9,16 @@ export function planMessage(planned, onMe = []) {
   const head = planned.length === 1 ? 'My tattoo plan:' : `My tattoo plan, ${planned.length} pieces:`;
   const lines = planned.map((p, i) => {
     const bits = [clean(p.size), clean(p.where) && lowerFirst(clean(p.where))].filter(Boolean).join(', ');
-    let line = `${planned.length > 1 ? i + 1 + '. ' : ''}${clean(p.name) || 'Tattoo'}${bits ? ': ' + bits : ''}.`;
-    if (clean(p.time)) line += ` ${clean(p.time)}.`;
+    let line = stop(`${planned.length > 1 ? i + 1 + '. ' : ''}${clean(p.name) || 'Tattoo'}${bits ? ': ' + bits : ''}`);
+    if (clean(p.time)) line += ` ${stop(clean(p.time))}`;
     if (clean(p.first)) line += ` ${p.one ? 'Sitting on' : 'First sitting'} ${clean(p.first)}.`; // one sitting has no first (QA batch 158)
-    if (clean(p.note)) line += ` Note: ${clean(p.note)}.`;
+    if (clean(p.note)) line += ` Note: ${stop(clean(p.note))}`;
     return line;
   });
   const out = [head, '', ...lines];
   if (onMe.length) out.push('', 'Already on me: ' + onMe.map((o) => clean(o.where) ? `${clean(o.name) || 'a tattoo'} (${lowerFirst(clean(o.where))})` : clean(o.name) || 'a tattoo').join(', ') + '.');
   return out.join('\n');
 }
+// a sentence that already ends in ? or ! keeps it rather than gaining a full stop (QA batch 170)
+function stop(s) { return /[?!]['")\u2019\u201d]*$/.test(s) ? s : s + '.'; }
 function lowerFirst(s) { return /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; }
