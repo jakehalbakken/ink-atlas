@@ -63,8 +63,9 @@ export function whereItSits({ p, place, side, j, toCm }) {
       const dy = p[1] - j.navel[1];
       down = Math.abs(dy) * toCm < 1 ? 'level with the navel' : `${measure(Math.abs(dy), toCm)} ${dy > 0 ? 'above' : 'below'} the navel`;
     } else {
+      // level or above it said so, never "0.0 in (0 cm) below" (QA batch 171)
       const dy = j.neck[1] - p[1];
-      down = `${measure(Math.max(0, dy), toCm)} below the base of the neck`;
+      down = Math.abs(dy) * toCm < 1 ? 'level with the base of the neck' : `${measure(Math.abs(dy), toCm)} ${dy > 0 ? 'below' : 'above'} the base of the neck`;
     }
     const part = centred ? place : `${place}, ${side} side`;
     return { where: part, line: `${part}: centre ${across}, ${down}.` };

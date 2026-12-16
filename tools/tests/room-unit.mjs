@@ -60,6 +60,9 @@ w = whereItSits({ p: [0.12, 0.38, 0.05], place: 'Shin', side: 'left', j, toCm: 1
 w = whereItSits({ p: [0.2, 1.1, 0], place: 'Elbow', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left elbow: centred on the elbow.');
 w = whereItSits({ p: [-0.08, 1.3, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: centre 3.1 in (8 cm) right of the spine, 7.9 in (20 cm) below the base of the neck.');
 w = whereItSits({ p: [0.004, 1.2, 0.1], place: 'Sternum', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Sternum: centre on the centre line, 12 in (30 cm) below the base of the neck.');
+// QA batch 171: at or above the base of the neck it says so, not 0.0 in below
+w = whereItSits({ p: [0, 1.503, -0.1], place: 'Upper back', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Upper back: centre on the spine, level with the base of the neck.');
+w = whereItSits({ p: [-0.06, 1.53, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: centre 2.4 in (6 cm) right of the spine, 1.2 in (3 cm) above the base of the neck.');
 w = whereItSits({ p: [0.05, 0.97, 0.1], place: 'Stomach', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Stomach, left side: centre 2.0 in (5 cm) left of centre, 3.1 in (8 cm) below the navel.');
 w = whereItSits({ p: [0.2, 0.75, 0], place: 'Hand', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Hand, left side.');
 assert.equal(whereItSits({ p: [0, 0, 0], place: '', side: 'left', j, toCm: 100 }), null);
