@@ -97,7 +97,8 @@ export function painColour(level) {
   return STOPS[STOPS.length - 1][1];
 }
 
-export function painWords(level) { return level < 3.5 ? 'low' : level < 6.5 ? 'moderate' : level < 8 ? 'high' : 'very high'; }
+// cut at the halves, so the word always matches the whole number painLine shows beside it (8 is very high)
+export function painWords(level) { return level < 3.5 ? 'low' : level < 6.5 ? 'moderate' : level < 7.5 ? 'high' : 'very high'; }
 
 // One sentence for a spot: "Ribs: very high, about 9 out of 10."
 export function painLine(level, place) { return `${place}: ${painWords(level)}, about ${Math.round(level)} out of 10.`; }

@@ -61,6 +61,9 @@ for (let l = -2; l <= 12; l += 0.5) for (const c of painColour(l)) assert.ok(c >
 assert.deepEqual(painColour(0), painColour(1)); assert.deepEqual(painColour(14), painColour(10));
 assert.equal(painWords(2), 'low'); assert.equal(painWords(4.6), 'moderate'); assert.equal(painWords(7), 'high'); assert.equal(painWords(9), 'very high');
 assert.equal(painLine(8.6, 'Ribs'), 'Ribs: very high, about 9 out of 10.');
+// the word matches the number shown: 8 out of 10 is never just high
+assert.equal(painLine(7.6, 'Elbow'), 'Elbow: very high, about 8 out of 10.'); assert.equal(painWords(7.4), 'high');
+for (let l = 1; l <= 10; l += 0.05) assert.equal(painWords(l), painWords(Math.round(l)), 'word at ' + l);
 
 // a tattoo over the strip: its usual level, the place most of it sits on, its worst part
 const P2 = [0, 0, 0, 0.01, 0, 0, 0.02, 0, 0, 0.03, 0, 0, 0.5, 0, 0];
