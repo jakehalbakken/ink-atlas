@@ -130,4 +130,18 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(c(P([t('a'), t('b'), t('c')]), P([t('a'), t('c')])), ['Removed "B"']);
   assert.deepEqual(c(P([t('a'), t('b')]), P([t('a'), t('n'), t('b')])), ['Added "N"']);
 }
+// QA batch 166: going back to an earlier design, deleted comments and removed reference pictures are listed
+{
+  const T = (x) => ({ tattoos: [{ id: 'a', name: 'Rose', pos: [0, 1, 0], width: 0.1, rot: 0, img: 'i3', vName: 'v3', versions: [{ name: 'v1', img: 'i1' }, { name: 'v2', img: 'i2' }], ...x }] });
+  const one = (a, b) => changesBetween(T(a), T(b), { me: 'Jake' }).map((c) => c.text);
+  assert.deepEqual(one({}, { img: 'i2', vName: 'v2', versions: [{ name: 'v1', img: 'i1' }, { name: 'v3', img: 'i3' }] }), ['"Rose": switched to its earlier design "v2"']);
+  assert.deepEqual(one({}, { img: 'i4', vName: 'v4' }), ['"Rose": changed the artwork']);
+  const N = (ns, rs) => ({ tattoos: [], notes: ns, refs: rs });
+  const c = (a, b) => changesBetween(a, b, { me: 'Jake' }).map((x) => x.text);
+  const n1 = { id: 'n1', text: 'Move it up a bit', by: 'Liv' };
+  assert.deepEqual(c(N([n1], []), N([], [])), ['Deleted the comment "Move it up a bit"']);
+  assert.deepEqual(c(N([], [{ id: 'r1', img: 'x' }]), N([], [])), ['Took off a reference picture']);
+  assert.deepEqual(c(N([], [{ id: 'r1', img: 'x' }, { id: 'r2', img: 'y' }, { id: 'r3', img: 'z' }]), N([], [{ id: 'r3', img: 'z' }])), ['Took off 2 reference pictures']);
+  assert.deepEqual(c(N([n1], [{ id: 'r1', img: 'x' }]), N([n1], [{ id: 'r1', img: 'x' }])), []);
+}
 console.log('changes-unit: ok');

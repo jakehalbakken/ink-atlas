@@ -29,7 +29,9 @@ export function changesBetween(before, after, opts = {}) {
     if (!o) { out.push({ kind: 'added', text: `Added ${nameOf(t)}`, tattooId: t.id }); continue; }
     const what = [];
     if ((o.name || '') !== (t.name || '')) out.push({ kind: 'renamed', text: `Renamed ${nameOf(o)} to ${nameOf(t)}`, tattooId: t.id });
-    if (o.img !== t.img) what.push('changed the artwork');
+    // going back to an earlier design read as a new drawing; say which version it is (QA batch 166)
+    const backTo = t.vName && t.vName !== o.vName && (Array.isArray(o.versions) ? o.versions : []).some((v) => v && v.name === t.vName);
+    if (o.img !== t.img) what.push(backTo ? `switched to its earlier design "${quote(t.vName, 20)}"` : 'changed the artwork');
     const moved = Array.isArray(o.pos) && Array.isArray(t.pos) ? Math.hypot(o.pos[0] - t.pos[0], o.pos[1] - t.pos[1], o.pos[2] - t.pos[2]) : 0;
     if (moved > 0.004) what.push('moved it');
     if (Math.abs((t.width || 0) - (o.width || 0)) > 0.02 * (o.width || 0.1)) {
@@ -92,12 +94,18 @@ export function changesBetween(before, after, opts = {}) {
       if (!n.done || who !== me) out.push({ kind: 'resolved', text: n.done ? `${who || 'Someone'} marked "${quote(n.text, 40)}" resolved` : `Reopened "${quote(n.text, 40)}"`, noteId: n.id, pinned: !!n.pin });
     }
   }
+  // a comment someone deleted just vanished from the list with no word (QA batch 166)
+  const AN = new Set(list(after, 'notes').map((n) => n.id));
+  for (const [id, n] of BN) if (!AN.has(id)) out.push({ kind: 'deleted', text: `Deleted the comment "${quote(n.text, 40)}"` });
   const BR = byId(list(before, 'refs'));
   const newRefs = list(after, 'refs').filter((r) => !BR.has(r.id) && (r.by || '') !== me);
   if (newRefs.length) {
     const who = [...new Set(newRefs.map((r) => r.by || 'Someone'))].join(' and ');
     out.push({ kind: 'refs', text: `${who} added ${newRefs.length === 1 ? 'a reference picture' : newRefs.length + ' reference pictures'}`, refId: newRefs[0].id });
   }
+  // reference pictures taken off the board were never mentioned (QA batch 166)
+  const AR = new Set(list(after, 'refs').map((r) => r.id)), goneRefs = [...BR.keys()].filter((id) => !AR.has(id)).length;
+  if (goneRefs) out.push({ kind: 'refs', text: `Took off ${goneRefs === 1 ? 'a reference picture' : goneRefs + ' reference pictures'}` });
   if (BODY.some((k) => !same(before[k], after[k]))) out.push({ kind: 'body', text: 'Changed the body shape' });
   const pb = before.paint && before.paint.img, pa = after.paint && after.paint.img; // paint brought back from Procreate (QA batch 163)
   if ((pb || '') !== (pa || '')) out.push({ kind: 'paint', text: pa ? (pb ? 'Changed the paint on the body' : 'Added paint on the body') : 'Took the paint off the body' });
