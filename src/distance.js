@@ -32,9 +32,13 @@ export function distanceText(lineMm, gapMm) {
   // only a measured line or gap counts, so a missing or zero one never shows up in the words (QA batch 172)
   const ok = (v) => Number.isFinite(v) && v > 0, hasLine = ok(lineMm), hasGap = ok(gapMm);
   if (!hasLine && !hasGap) return null;
-  const finest = Math.min(hasLine ? lineMm : Infinity, hasGap ? gapMm : Infinity), upTo = seenUpTo(finest), kind = hasLine && hasGap ? 'lines and gaps' : hasLine ? 'lines' : 'gaps';
+  const finest = Math.min(hasLine ? lineMm : Infinity, hasGap ? gapMm : Infinity), upTo = seenUpTo(finest);
+  // the words name the one the number is: 2 mm lines with 0.3 mm gaps is "finest gaps (about 0.3 mm)",
+  // never "lines and gaps (about 0.3 mm)"; both only when they come to the same tenth of a mm (QA batch 181)
+  const tenth = (v) => Math.round(v * 10), same = hasLine && hasGap && tenth(lineMm) === tenth(gapMm);
+  const kind = same ? 'lines and gaps' : hasLine && (!hasGap || lineMm < gapMm) ? 'lines' : 'gaps';
   const far = DISTANCES[DISTANCES.length - 1].m;
-  if (upTo >= far) return { text: `Its finest ${kind} stay clear even from across the street.`, upTo };
+  if (upTo >= far) return { text: `Its finest ${hasLine && hasGap ? 'lines and gaps' : kind} stay clear even from across the street.`, upTo };
   const where = upTo < 0.6 ? 'past arm’s length' : `from about ${feet(upTo)} (${metric(upTo)}) away`;
   return { text: `Its finest ${kind} (about ${Math.round(finest * 10) / 10} mm) run together ${where}; further off it reads as its bolder shapes.`, upTo };
 }

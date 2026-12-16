@@ -15,8 +15,12 @@ assert.ok(EYE_RAD > 0.0004 && EYE_RAD < 0.0005);
 // lines
 assert.equal(distanceText(null, null), null);
 let r = distanceText(0.4, 1.2);
-assert.match(r.text, /lines and gaps \(about 0\.4 mm\) run together from about 3 ft \(90 cm\)/, r.text);
+assert.match(r.text, /^Its finest lines \(about 0\.4 mm\) run together from about 3 ft \(90 cm\)/, r.text);
 assert.ok(Math.abs(r.upTo - 0.4 / 0.436) < 0.02);
+// the words name the one the number is: fine gaps between bold lines are gaps, and both only at the same tenth of a mm (QA batch 181)
+r = distanceText(2, 0.3); assert.match(r.text, /^Its finest gaps \(about 0\.3 mm\)/, r.text);
+r = distanceText(0.3, 2); assert.match(r.text, /^Its finest lines \(about 0\.3 mm\)/, r.text);
+r = distanceText(0.42, 0.38); assert.match(r.text, /^Its finest lines and gaps \(about 0\.4 mm\)/, r.text);
 r = distanceText(0.2, null); assert.match(r.text, /lines \(about 0\.2 mm\) run together past arm’s length/, r.text);
 r = distanceText(null, 2); assert.match(r.text, /^Its finest gaps .* from about 15 ft \(4\.6 m\)/, r.text);
 r = distanceText(6, 5); assert.equal(r.text, 'Its finest lines and gaps stay clear even from across the street.');
