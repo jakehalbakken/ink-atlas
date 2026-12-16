@@ -25,7 +25,8 @@ function limbOf(place) {
   if (/Forearm|Wrist|elbow|Elbow/.test(place)) return ['elbow', 'wrist', 'the elbow', 'the wrist bone'];
   if (/Upper arm|Bicep|Back of arm|Inner arm|Shoulder|Armpit/.test(place)) return ['shoulder', 'elbow', 'the top of the shoulder', 'the elbow'];
   if (/Thigh|Inner thigh|Back of thigh|Hip/.test(place)) return ['hip', 'knee', 'the hip joint', 'the middle of the knee'];
-  if (/Calf|Shin|Knee|Ankle/.test(place)) return ['knee', 'ankle', 'the middle of the knee', 'the ankle bone'];
+  // Back of knee too, so it reads how far from the knee, not just the side (QA batch 182)
+  if (/Calf|Shin|Knee|knee|Ankle/.test(place)) return ['knee', 'ankle', 'the middle of the knee', 'the ankle bone'];
   return null;
 }
 

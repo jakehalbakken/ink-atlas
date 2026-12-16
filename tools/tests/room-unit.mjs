@@ -66,6 +66,8 @@ w = whereItSits({ p: [0.004, 1.2, 0.1], place: 'Sternum', side: 'left', j, toCm:
 w = whereItSits({ p: [0, 1.503, -0.1], place: 'Upper back', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Upper back: centre on the spine, level with the base of the neck.');
 w = whereItSits({ p: [-0.06, 1.53, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: centre 2.4 in (6 cm) right of the spine, 1.2 in (3 cm) above the base of the neck.');
 w = whereItSits({ p: [0.05, 0.97, 0.1], place: 'Stomach', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Stomach, left side: centre 2.0 in (5 cm) left of centre, 3.1 in (8 cm) below the navel.');
+// QA batch 182: the back of the knee says how far from the knee
+w = whereItSits({ p: [0.1, 0.54, -0.05], place: 'Back of knee', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left back of knee: centre 1.6 in (4 cm) above the middle of the knee.');
 w = whereItSits({ p: [0.2, 0.75, 0], place: 'Hand', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Hand, left side.');
 assert.equal(whereItSits({ p: [0, 0, 0], place: '', side: 'left', j, toCm: 100 }), null);
 assert.ok(Math.abs(along([0, 0.5, 0], [0, 1, 0], [0, 0, 0]).t - 0.5) < 1e-9); assert.equal(measure(0.254, 10), '1.0 in (3 cm)');
