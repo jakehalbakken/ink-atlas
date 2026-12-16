@@ -41,6 +41,9 @@ assert.equal(coveredText([{ area: 'back', ink: 0.004, plan: 0.002 }]), 'Covered 
 assert.equal(coveredText([{ area: 'back', ink: 0.001, plan: 0.001 }]), '', 'too little to say');
 assert.equal(coveredText([]), '');
 assert.equal(coveredText([{ area: 'left arm', ink: 0.9, plan: 0.5 }]), 'Covered so far: left arm about 90% (100% with your plans).', 'capped at all of it');
+// a plan too small to move the rounded number says so, and full ink needs no plans line
+assert.equal(coveredText([{ area: 'left arm', ink: 0.336, plan: 0.006 }]), 'Covered so far: left arm about 34% (a little more with your plans).');
+assert.equal(coveredText([{ area: 'back', ink: 0.997, plan: 0.2 }]), 'Covered so far: back about 100%.');
 const many = ['left arm', 'right arm', 'chest', 'back'].map((area, i) => ({ area, ink: 0.4 - i * 0.1, plan: 0 }));
 assert.equal(coveredText(many), 'Covered so far: left arm about 40%, right arm 30%, chest 20%.', 'three at most');
 console.log('PASS covered-unit: areas, left and right, shares, line; ' + coveredText(r));

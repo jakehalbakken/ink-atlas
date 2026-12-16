@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'coveredRound', date: '2026-12-16', title: 'How covered each area is reads right', how: 'Open Preview > Open skin. When a planned piece adds too little to change the number, the line under the summary now says a little more with your plans, not 34% (34% with your plans). An area that is all ink just says 100%.', show: 'coveredRound' },
   { id: 'deleteOne', date: '2026-12-16', title: 'Deleting one tattoo on your skin asks the right way', how: 'In Layers, tap Select, pick one tattoo that is on your skin and tap Delete. The question now says Undo brings it back, not them.', show: 'deleteOne' },
   { id: 'painWord', date: '2026-12-16', title: 'The pain map word matches its number', how: 'Open Preview > Pain map and tap a spot that reads about 8 out of 10, like the elbow or the top of the foot. It now says very high, the same word as every other 8. Before, some 8s said high.', show: 'painWord' },
   { id: 'saveTimes', date: '2026-12-16', title: 'Find my saves gives clearer times', how: 'Tap Share > Find my saves. A save from yesterday now says Yesterday, one from another year shows its year, and a save that kept no time says so instead of showing a date in 1970.', show: 'saveTimes' },

@@ -219,7 +219,11 @@ export function coveredText(list) {
   const part = (r, i) => {
     const first = r.ink ? r.ink : r.plan, lead = `${r.area} ${i || first < 0.01 ? '' : 'about '}`;
     if (!r.ink) return `${lead}${pc(r.plan)} planned`;
-    return r.plan >= 0.005 ? `${lead}${pc(r.ink)} (${pc(Math.min(1, r.ink + r.plan))} with your plans)` : lead + pc(r.ink);
+    if (r.plan < 0.005) return lead + pc(r.ink);
+    // the two can round to the same number: never "34% (34% with your plans)" (QA batch 179)
+    const now = pc(r.ink), withPlans = pc(Math.min(1, r.ink + r.plan));
+    if (now === '100%') return lead + now;
+    return `${lead}${now} (${now === withPlans ? 'a little more' : withPlans} with your plans)`;
   };
   return 'Covered so far: ' + top.map(part).join(', ') + '.';
 }
