@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'distanceWords', date: '2026-12-16', title: 'How far it stays clear reads right', how: 'Select a tattoo with fine lines, open More controls and tap Ink check. The line on how far its finest lines stay clear now says 1 m, not 100 cm, and names only lines or gaps when only one was measured.', show: 'distanceWords' },
   { id: 'whereNeck', date: '2026-12-16', title: 'Where it sits near the neck reads right', how: 'Put a tattoo high on the upper back or the top of the chest, level with the base of the neck or above it, then open More controls. Where it sits now says level with the base of the neck, or how far above it, not 0.0 in below.', show: 'whereNeck' },
   { id: 'messageMarks', date: '2026-12-16', title: 'Plan as a message keeps your question marks', how: 'Write a note for your artist that ends in a question, like Can you go smaller?, then tap Share > Plan as a message. The note now ends with your question mark, not a question mark and a full stop.', show: 'messageMarks' },
   { id: 'undoMany', date: '2026-12-16', title: 'Undo says when you marked or answered several', how: 'Pick a few tattoos and mark them all on your skin, or tap Looks good on all, then tap Undo. It now says Undid marking 3 tattoos as on your skin or Undid the answers on 3 tattoos, not just changes to 3 tattoos.', show: 'undoMany' },

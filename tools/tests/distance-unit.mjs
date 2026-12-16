@@ -20,6 +20,11 @@ assert.ok(Math.abs(r.upTo - 0.4 / 0.436) < 0.02);
 r = distanceText(0.2, null); assert.match(r.text, /lines \(about 0\.2 mm\) run together past arm’s length/, r.text);
 r = distanceText(null, 2); assert.match(r.text, /^Its finest gaps .* from about 15 ft \(4\.6 m\)/, r.text);
 r = distanceText(6, 5); assert.equal(r.text, 'Its finest lines and gaps stay clear even from across the street.');
+// a distance that rounds to a metre says 1 m, never 100 cm; a missing or zero line or gap is left out of the words (QA batch 172)
+r = distanceText(0.43, null); assert.match(r.text, /from about 3 ft \(1 m\) away/, r.text); assert.doesNotMatch(r.text, /100 cm/);
+r = distanceText(0.4, NaN); assert.match(r.text, /^Its finest lines \(about 0\.4 mm\)/, r.text);
+r = distanceText(0, 1.2); assert.match(r.text, /^Its finest gaps \(about 1\.2 mm\)/, r.text);
+assert.equal(distanceText(0, NaN), null);
 for (const v of [0.1, 0.3, 0.8, 1.5, 3, 4, 8]) { const x = distanceText(v, v * 1.3); assert.doesNotMatch(x.text, /NaN|undefined/); assert.ok(x.text.length < 160); }
 
 // ink check: two bold lines 0.6 mm apart, a third far off

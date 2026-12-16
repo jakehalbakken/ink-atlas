@@ -22,15 +22,17 @@ export function seenUpTo(mm) { return mm / (1000 * EYE_RAD); }
 // sees from d metres; 1 means it stays as it is.
 export function shrinkFor(pxMm, d) { return Math.min(1, pxMm / detailMm(d)); }
 
-const metric = (m) => (m < 1 ? `${Math.round(m * 10) * 10} cm` : `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)} m`);
+// under a metre in cm, but never "100 cm": a distance that rounds to a metre reads as one (QA batch 172)
+const metric = (m) => (Math.round(m * 10) < 10 ? `${Math.round(m * 10) * 10} cm` : `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)} m`);
 const feet = (m) => { const f = m / 0.3048; return f < 1 ? 'a foot' : `${f < 10 ? Math.round(f * 2) / 2 : Math.round(f)} ft`; };
 
 // One plain line from the finest lines and gaps in the artwork at its size (mm, either may be
 // null). Returns { text, upTo } with upTo in metres, or null with nothing to go on.
 export function distanceText(lineMm, gapMm) {
-  const f = [lineMm, gapMm].filter((v) => Number.isFinite(v) && v > 0);
-  if (!f.length) return null;
-  const finest = Math.min(...f), upTo = seenUpTo(finest), kind = lineMm != null && gapMm != null ? 'lines and gaps' : lineMm != null ? 'lines' : 'gaps';
+  // only a measured line or gap counts, so a missing or zero one never shows up in the words (QA batch 172)
+  const ok = (v) => Number.isFinite(v) && v > 0, hasLine = ok(lineMm), hasGap = ok(gapMm);
+  if (!hasLine && !hasGap) return null;
+  const finest = Math.min(hasLine ? lineMm : Infinity, hasGap ? gapMm : Infinity), upTo = seenUpTo(finest), kind = hasLine && hasGap ? 'lines and gaps' : hasLine ? 'lines' : 'gaps';
   const far = DISTANCES[DISTANCES.length - 1].m;
   if (upTo >= far) return { text: `Its finest ${kind} stay clear even from across the street.`, upTo };
   const where = upTo < 0.6 ? 'past arm’s length' : `from about ${feet(upTo)} (${metric(upTo)}) away`;
