@@ -13,10 +13,10 @@ export function along(p, a, b) {
   return { t: dot(sub(p, a), ab) / (L * L), L };
 }
 
-// "3.2 in (8 cm)" from body units.
+// "3.2 in (8 cm)" from body units. Just under 10 in reads 10 in, never "10.0 in" (QA batch 173).
 export function measure(units, toCm) {
   const cm = units * toCm, inches = cm / 2.54;
-  return `${inches < 10 ? inches.toFixed(1) : Math.round(inches)} in (${Math.round(cm)} cm)`;
+  return `${inches < 9.95 ? inches.toFixed(1) : Math.round(inches)} in (${Math.round(cm)} cm)`;
 }
 
 // The limb a place is on, with its two joints in order down the limb and the plain names of

@@ -1083,7 +1083,7 @@ function gapWorkOut(t) {
   if (ct) { if (cv.share >= 0.02) markTried('cover'); return ct; }
   const g = nearestGap(t); if (!g) return '';
   if (g.inches < TOUCH_IN) return `Touches ${g.name}`;
-  return `${g.inches < 10 ? g.inches.toFixed(1) : Math.round(g.inches)} in from ${g.name}`;
+  return `${g.inches < 9.95 ? g.inches.toFixed(1) : Math.round(g.inches)} in from ${g.name}`;
 }
 let gapTimer = 0, gapReads = 0, geoBuilds = 0;
 function renderGap() { clearTimeout(gapTimer); gapTimer = setTimeout(() => { gapReads++; const t = sel(), el = $('#gap'); if (!t) { el.hidden = true; return; } const txt = gapText(t); el.textContent = txt; el.hidden = !txt; if (txt && state.tattoos.length >= 20) { markTried('gapQuick'); if (inkWarmDone) markTried('pickQuick'); } }, 120); }
@@ -3036,7 +3036,7 @@ let drawFingers = (() => { try { return localStorage.getItem('ia-draw-fingers') 
 const drawPrefs = { tool: 'pencil', color: '#1d1b22', size: 35, opacity: 100 }; // kept while the page is open
 const drawMm = (v) => +(0.2 * Math.pow(150, Math.max(0, Math.min(100, v)) / 100)).toFixed(2); // 0.2 to 30 mm
 const tattooMm = (t) => t.width * 1000 * (state.heightCm || 175) / 175;
-const fmtMm = (mm) => (mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm';
+const fmtMm = (mm) => (mm < 9.95 ? mm.toFixed(1) : Math.round(mm)) + ' mm';
 function freeSketchName() { const names = new Set(state.tattoos.map((t) => t.name)); if (!names.has('Sketch')) return 'Sketch'; let i = 2; while (names.has('Sketch ' + i)) i++; return 'Sketch ' + i; }
 function blankArt(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const url = c.toDataURL('image/png'); c.width = c.height = 0; return url; }
 // The chosen skin in the new layer's own pixels: its decal triangles over the chosen body triangles,
@@ -4073,6 +4073,7 @@ const SHOW = {
   statusSwitch: () => { const t = needTattoo(); if (!t) return null; return ['#statusSeg', 'The filled side is what this tattoo is: On my skin for ink you already have, Planned for one you are thinking about. Tap the other side to switch it.']; },
   sittingWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'Time to tattoo now counts sittings, the same word as the planner under it, and two planned pieces read as Both.']; },
   oneSittingWords: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls plans its sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting now reads Sitting and Date, and says when it is healed, with no words about each sitting.']; },
+  tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
   distanceWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far its finest lines stay clear. A distance near a metre now reads 1 m, not 100 cm.']; },
   whereNeck: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#whereLine', 'Where it sits, the way an artist measures it. High on the back or chest it now says level with the base of the neck, or how far above it.']; },
   messageMarks: () => { toggle('#share', true); return ['#cMessage', 'Every planned tattoo in a few lines of text. A note that ends in a question or an exclamation now keeps its own mark, with no full stop after it.']; },
@@ -5166,7 +5167,7 @@ function tapeRender() {
   if (r && r.fail) text = along ? 'Can’t lay the tape between those two points. Try two points closer together.' : 'Can’t wrap the tape round here. Try an arm, a leg, the neck or the waist.';
   else if (r && r.around) {
     text = 'Around: ' + tapeText(r.len, h).text;
-    if (r.ink) { const pc = Math.round(r.ink.share * 100), w = tapeText(r.ink.width, h); text += `. ${r.ink.name} is ${w.inch < 10 ? w.inch.toFixed(1) : Math.round(w.inch)} in wide, ${pc >= 100 ? 'all' : 'about ' + pc + '%'} of the way round.`; }
+    if (r.ink) { const pc = Math.round(r.ink.share * 100), w = tapeText(r.ink.width, h); text += `. ${r.ink.name} is ${w.inch < 9.95 ? w.inch.toFixed(1) : Math.round(w.inch)} in wide, ${pc >= 100 ? 'all' : 'about ' + pc + '%'} of the way round.`; }
   } else if (r) {
     text = 'Along the skin: ' + tapeText(r.len, h).text;
     if (r.len > r.straight * 1.05) text += `. Straight across: ${tapeText(r.straight, h).text.replace(/ \(.*/, '')}.`;
@@ -7753,7 +7754,7 @@ function sizesSheet() {
       if (now) { g.strokeStyle = '#8b7bff'; g.lineWidth = Math.max(4, tile * 0.008); g.strokeRect(x + g.lineWidth / 2, y + g.lineWidth / 2, tile - g.lineWidth, tile - g.lineWidth); }
       const inTxt = inch < 10 ? (Math.round(inch * 10) / 10).toString() : Math.round(inch).toString(), cm = inch * 2.54;
       g.fillStyle = '#f2f2f5'; g.font = `600 ${Math.round(lab * 0.36)}px -apple-system, system-ui, sans-serif`;
-      g.fillText(`${inTxt} in wide (${cm < 10 ? cm.toFixed(1) : Math.round(cm)} cm)`, x + tile / 2, y + tile + lab * 0.36);
+      g.fillText(`${inTxt} in wide (${cm < 9.95 ? cm.toFixed(1) : Math.round(cm)} cm)`, x + tile / 2, y + tile + lab * 0.36);
       g.fillStyle = now ? '#b3a9ff' : '#9a9cab'; g.font = `${Math.round(lab * 0.26)}px -apple-system, system-ui, sans-serif`;
       g.fillText(now ? 'As it is now' : inch < nowIn ? 'Smaller' : 'Bigger', x + tile / 2, y + tile + lab * 0.74);
     });

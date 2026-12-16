@@ -39,6 +39,8 @@ assert.deepEqual(regs.map((r) => r.region), ['Back', 'Ribs', 'Lower legs']); ass
 assert.equal(roomSummary({ inkShare: 0.062, planShare: 0.021, regions: regs, toInches: (u) => u * 2 }), 'About 6% of your skin has ink, and your plans add about 2%. Most room: back (up to 12 in across), ribs (8.0 in), lower legs (4.0 in).');
 assert.equal(roomSummary({ inkShare: 0, planShare: 0.003, regions: [], toInches: (u) => u }), 'No ink on you yet. Your plans cover under 1%.');
 assert.equal(inchWords(3.04), '3.0 in'); assert.equal(inchWords(12.6), '13 in');
+// just under ten rounds to 10 in, never 10.0 in (QA batch 173)
+assert.equal(inchWords(9.97), '10 in'); assert.equal(inchWords(9.94), '9.9 in'); assert.equal(measure(9.97 * 2.54 / 100, 100), '10 in (25 cm)');
 // half the way round: a ring of radius 1 round the y axis reads pi; capped widths
 const ring = [], rn = 16; for (let k = 0; k < rn; k++) ring.push(Math.cos(k / rn * 2 * Math.PI), 0, Math.sin(k / rn * 2 * Math.PI));
 const hg = halfGirth({ pos: Float32Array.from(ring), count: rn, nb: Array.from({ length: rn }, (_, k) => [(k + 1) % rn, (k + rn - 1) % rn]), axis: () => ({ p: [0, 5, 0], d: [0, 1, 0], ring: 'a' }) });

@@ -21,7 +21,7 @@ export function evenness(t, all, toCm) {
 }
 
 function angleGap(a, b) { let d = Math.abs(((a - b) * 180 / Math.PI) % 360); if (d > 180) d = 360 - d; return d; }
-const len = (cm) => { const i = Math.abs(cm) / 2.54; return i < 0.95 ? `${(Math.round(i * 10) / 10).toFixed(1)} in` : `${i < 10 ? i.toFixed(1) : Math.round(i)} in`; };
+const len = (cm) => { const i = Math.abs(cm) / 2.54; return i < 0.95 ? `${(Math.round(i * 10) / 10).toFixed(1)} in` : `${i < 9.95 ? i.toFixed(1) : Math.round(i)} in`; };
 
 // the line under Where it sits
 export function evennessText(e) {

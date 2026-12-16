@@ -67,3 +67,6 @@ assert.deepEqual(tapeText(0.0254 * 1.75 / 1.75 * 100 / 100, 175).inch.toFixed(2)
 assert.equal(tapeText(0.1, 175).text, '3.9 in (10 cm)');
 assert.equal(tapeText(0.5, 175).text, '20 in (50 cm)');
 console.log('PASS tape-unit: round a limb, along it, to the far side, diagonals unrolled, arcs not chords, units');
+// just under ten reads 10, never 10.0 (QA batch 173)
+{ const t = tapeText(9.97 * 2.54 * 1.75 / 170, 170); assert.equal(t.text, '10 in (25 cm)', t.text); const c = tapeText(9.97 * 1.75 / 170, 170); assert.match(c.text, /\(10 cm\)$/, c.text); }
+console.log('tape-unit ten ok');

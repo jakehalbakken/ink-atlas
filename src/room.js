@@ -149,7 +149,7 @@ export function roomColour(inchesAcross) {
 }
 
 // Inches (or a whole number past 10) for a reading.
-export const inchWords = (inches) => (inches < 10 ? inches.toFixed(1) : String(Math.round(inches))) + ' in';
+export const inchWords = (inches) => (inches < 9.95 ? inches.toFixed(1) : String(Math.round(inches))) + ' in';
 
 // The summary line: "About 6% of your skin has ink, and your plans add 2%. Most room: back
 // (up to 16 in across), thighs (11 in), ribs (8 in)."

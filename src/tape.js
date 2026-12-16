@@ -131,5 +131,5 @@ export function aroundAt(pos, index, nb, P, tP, nP, { steps = 36, maxSteps = 400
 // Inches and centimetres for a length in body units at a body height in cm.
 export function tapeText(len, heightCm) {
   const cm = len * heightCm / 1.75, inch = cm / 2.54;
-  return { cm, inch, text: `${inch < 10 ? inch.toFixed(1) : Math.round(inch)} in (${cm < 10 ? cm.toFixed(1) : Math.round(cm)} cm)` };
+  return { cm, inch, text: `${inch < 9.95 ? inch.toFixed(1) : Math.round(inch)} in (${cm < 9.95 ? cm.toFixed(1) : Math.round(cm)} cm)` };
 }
