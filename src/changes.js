@@ -15,6 +15,15 @@ const quote = (s, n = 60) => { const t = String(s || '').trim().replace(/\s+/g, 
 const nameOf = (t) => '"' + quote(t.name || 'Tattoo', 40) + '"';
 const BODY = ['figure', 'muscle', 'weight', 'fit', 'heightCm', 'genitals'];
 
+// "3.1 to 3.6": one decimal under ten inches, whole inches from there, and a second decimal when
+// the two would otherwise read the same, so a small change never says "3.1 to 3.1" (QA batch 175)
+export function sizePair(a, b) {
+  const one = (v) => (v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
+  let x = one(a), y = one(b);
+  if (x === y) { x = a.toFixed(2); y = b.toFixed(2); }
+  return `${x} to ${y}`;
+}
+
 export function changesBetween(before, after, opts = {}) {
   const out = [], me = opts.me || '', inch = opts.inches;
   if (!before || !after) return out;
@@ -36,7 +45,7 @@ export function changesBetween(before, after, opts = {}) {
     if (moved > 0.004) what.push('moved it');
     if (Math.abs((t.width || 0) - (o.width || 0)) > 0.02 * (o.width || 0.1)) {
       const big = t.width > o.width;
-      what.push((big ? 'made it bigger' : 'made it smaller') + (inch ? ` (${inch(o.width).toFixed(1)} to ${inch(t.width).toFixed(1)} in)` : ''));
+      what.push((big ? 'made it bigger' : 'made it smaller') + (inch ? ` (${sizePair(inch(o.width), inch(t.width))} in)` : ''));
     }
     if (Math.abs((t.rot || 0) - (o.rot || 0)) > 0.035) what.push('turned it');
     if (['wrap', 'bend', 'taper'].some((k) => Math.abs((t[k] || 0) - (o[k] || 0)) > 0.02)) what.push('changed how it wraps');

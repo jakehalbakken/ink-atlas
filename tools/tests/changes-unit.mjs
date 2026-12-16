@@ -25,6 +25,14 @@ assert.deepEqual(texts, [
   'Artist added 2 reference pictures',
   'Changed the body shape',
 ]);
+// a small size change never reads "3.1 to 3.1", and ten inches and up read whole (QA batch 175)
+{
+  const grow = (a, b) => { const x = { skin: 1, tattoos: [T('Rose', { width: a })] }, y = JSON.parse(JSON.stringify(x)); y.tattoos[0].width = b; return changesBetween(x, y, { inches: (w) => w * 100 / 2.54 }).map((c) => c.text); };
+  assert.deepEqual(grow(0.0775, 0.0799), ['"Rose": made it bigger (3.05 to 3.15 in)']);
+  assert.deepEqual(grow(0.0787, 0.0889), ['"Rose": made it bigger (3.1 to 3.5 in)']);
+  assert.deepEqual(grow(0.254, 0.3048), ['"Rose": made it bigger (10 to 12 in)']);
+  assert.deepEqual(grow(0.2545, 0.2609), ['"Rose": made it bigger (10.02 to 10.27 in)']);
+}
 assert.equal(got[0].tattooId, 'Rose'); assert.equal(got[4].noteId, 'n2'); assert.equal(got[4].pinned, true);
 assert.deepEqual(changesBetween(before, JSON.parse(JSON.stringify(before))), [], 'nothing changed');
 // my own answer is not news to me

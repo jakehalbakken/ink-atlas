@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'changesSize', date: '2026-12-16', title: 'A small size change in What changed reads right', how: 'On a project you work on together, when someone makes a tattoo a little bigger or smaller, What changed since you last looked now gives both sizes to two decimals instead of saying 3.1 to 3.1 in, and sizes of ten inches or more read whole.', show: 'changesSize' },
   { id: 'onePlant', date: '2026-12-16', title: 'A wrap design with one plant says 1 plant', how: 'Open Plan > Measured wrap, go to Arrange plants, bring in one plant and tap Save this version. The saved design now says 1 plant, not 1 plants.', show: 'onePlant' },
   { id: 'tenInches', date: '2026-12-16', title: 'Just under ten inches reads 10 in', how: 'Open Preview > Tape measure and measure about ten inches along an arm or leg. Just under ten now reads 10 in, not 10.0 in. The same goes for Where it sits, Even placement, the gap to the nearest tattoo and Open skin.', show: 'tenInches' },
   { id: 'distanceWords', date: '2026-12-16', title: 'How far it stays clear reads right', how: 'Select a tattoo with fine lines, open More controls and tap Ink check. The line on how far its finest lines stay clear now says 1 m, not 100 cm, and names only lines or gaps when only one was measured.', show: 'distanceWords' },
