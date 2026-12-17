@@ -14,6 +14,7 @@ const TIPS = {
   distort: 'Drag a corner to stretch it in perspective. Straight lines stay straight.',
   arc: 'Slide to curve it up or down. Drag a dot in Warp to fine-tune.',
   liquify: 'Paint over the tattoo with the Pencil or a finger to push its lines around. Off the tattoo, a finger still turns the view.',
+  select: 'Draw a loop round part of the tattoo with the Pencil or a finger. That part becomes its own layer in the same place, ready to move, bend or liquify on its own.',
 };
 
 // api: get() the selected tattoo or null, spot(t, x, y) a frame point on screen ({ x, y, ok } or
@@ -26,13 +27,15 @@ export function createWarpPanel(api) {
   let open = false, mode = 'warp', n = WARP_DEFAULT, arcBase = null, arcKey = '', arcSnap = false, drag = null, dots = [], forId = null;
   // Liquify: the brush, its size on screen (pt across) and strength, and the stroke under way
   let liqTool = 'push', liqSize = 90, liqStr = 0.5, stroke = null;
+  // Select: whether a loop cuts the piece out of the tattoo or copies it
+  let pickHow = 'cut';
   const ring = $('#warpRing');
 
   const curWarp = (t) => warpOf(t) || identityWarp(n);
   const setMode = (m) => {
     finishDrag(); mode = m; arcBase = null;
     for (const b of bar.querySelectorAll('[data-wmode]')) b.setAttribute('aria-pressed', String(b.dataset.wmode === m));
-    $('#warpGridRow').hidden = m !== 'warp'; $('#warpArcRow').hidden = m !== 'arc'; $('#warpLiqRow').hidden = m !== 'liquify';
+    $('#warpGridRow').hidden = m !== 'warp'; $('#warpArcRow').hidden = m !== 'arc'; $('#warpLiqRow').hidden = m !== 'liquify'; $('#warpPickRow').hidden = m !== 'select';
     if (m !== 'liquify') liqEnd(false);
     if (m === 'arc') $('#warpArc').value = 0;
     $('#warpTip').textContent = TIPS[m];
@@ -48,7 +51,7 @@ export function createWarpPanel(api) {
   // the dots: every grid point in Warp, the four corners in Distort, none in Arc
   function build() {
     pts.textContent = ''; dots = [];
-    if (!open || mode === 'arc' || mode === 'liquify') return;
+    if (!open || mode === 'arc' || mode === 'liquify' || mode === 'select') return;
     const ks = mode === 'distort' ? cornerIndexes(n) : [...Array(n * n).keys()];
     ks.forEach((k, i) => {
       const b = document.createElement('button');
@@ -118,7 +121,7 @@ export function createWarpPanel(api) {
     const w = curWarp(t), vp = api.vp(), N = w.n, S = 14;
     const lines = [];
     const run = (fn) => { let d = '', pen = false; for (let s = 0; s <= S; s++) { const [x, y] = fn(s / S), q = api.spot(t, x, y); if (!q || !q.ok) { pen = false; continue; } const X = ((q.x - vp.left) / vp.k).toFixed(1), Y = ((q.y - vp.top) / vp.k).toFixed(1); d += (pen ? 'L' : 'M') + X + ' ' + Y; pen = true; } return d; };
-    if (mode === 'distort' || mode === 'arc' || mode === 'liquify') {
+    if (mode === 'distort' || mode === 'arc' || mode === 'liquify' || mode === 'select') {
       // just the edges and a light middle cross: Distort and Arc act on the whole piece
       for (const v of [0, 1]) { lines.push([run((s) => warpAt(w, s, v)), 'edge']); lines.push([run((s) => warpAt(w, v, s)), 'edge']); }
       lines.push([run((s) => warpAt(w, s, 0.5)), 'mid']); lines.push([run((s) => warpAt(w, 0.5, s)), 'mid']);
@@ -260,6 +263,10 @@ export function createWarpPanel(api) {
   if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; });
   if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
 
+  for (const b of bar.querySelectorAll('[data-pick]')) b.addEventListener('click', () => {
+    pickHow = b.dataset.pick;
+    for (const o of bar.querySelectorAll('[data-pick]')) o.setAttribute('aria-pressed', String(o === b));
+  });
   for (const b of bar.querySelectorAll('[data-wmode]')) b.addEventListener('click', () => setMode(b.dataset.wmode));
   for (const b of bar.querySelectorAll('[data-wn]')) b.addEventListener('click', () => {
     const t = api.get(), m = +b.dataset.wn; if (!t || m === n || !api.canChange(t)) return;
@@ -294,6 +301,7 @@ export function createWarpPanel(api) {
     if (t.id !== forId || (arcBase && warpKey(warpOf(t)) !== arcKey)) { arcBase = null; arcKey = ''; $('#warpArc').value = 0; }
     forId = t.id; const w = warpOf(t); n = w ? w.n : n; sync(); build(); place();
   }, mode: () => mode,
+  pickOn: () => open && mode === 'select' && !drag && !stroke, pickHow: () => pickHow, setMode: (m) => { if (open && TIPS[m]) setMode(m); },
   liqOn: () => open && mode === 'liquify' && !drag, liqReach: () => liqSize / 2, liqDown, liqMove, liqEnd, liqBusy: () => !!stroke,
   liquify: () => ({ tool: liqTool, size: liqSize, strength: liqStr, stroke: stroke ? { r: stroke.r, c: stroke.c.slice(), sign: stroke.sign } : null }) };
 }

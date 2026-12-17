@@ -1169,3 +1169,9 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 - Select has Oval beside Box and Freehand loop.
 - Tests: `cleanup-select-unit.mjs` (oval mask, warped frame), `cleanup-reshape.test.mjs` (both iPad orientations). Not yet run in Chrome or checked on the iPad.
 - Next: selection on the skin (lasso part of a tattoo into its own layer, then move, warp or liquify it).
+
+## 2026-12-17 Select a piece on the skin (built, not live)
+
+- Bend and warp has a Select mode: draw a loop round part of a tattoo on the skin and that part becomes its own planned layer in the same place, Cut it out or Copy it, one undo step, then Warp on the piece so it can be moved, bent or liquified on its own.
+- `src/skin-piece.js` pure maths (loop raster, the loop read back through the warp and liquify into the artwork's own pixels, cut or copy, piece names), `skin-piece-unit.mjs` passes. Browser check `t361-lift-piece.mjs` written, waiting for the QA machine. Not checked on the iPad yet.
+- No new stored fields: the piece is an ordinary tattoo, the earlier artwork an ordinary version.

@@ -20,6 +20,7 @@ import {findLiveAlignment,findCentreLine} from './live-alignment.js';
 import { editArtwork, edgeKind } from './cleanup.js';
 import { readDraft, clearDraft, draftFits } from './cleanup-draft.js';
 import { inkBounds } from './cleanup-select.js';
+import { pieceMask, splitPixels, pieceName, loopArea } from './skin-piece.js';
 import { applyArtworkRevision } from './cleanup-links.js';
 import { fullSession, storedSession, liftSessions, hasInlineSessions } from './cleanup-store.js';
 import { readPending, writePending, editFileName, artworkAsSeen, clipboardImage, normalisePicture } from './procreate-edit.js';
@@ -1656,7 +1657,7 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   clearLiveGuides(); if (!$('#lookMenu').hidden) showLook(false);
   if (followId) stopFollow();
-  if (gest && (gest.mode === 'draw' || gest.mode === 'liq') && gest.type === 'pen' && e.pointerType === 'touch') return; // a palm on the glass while the Pencil draws
+  if (gest && (gest.mode === 'draw' || gest.mode === 'liq' || gest.mode === 'pick') && gest.type === 'pen' && e.pointerType === 'touch') return; // a palm on the glass while the Pencil draws
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) {
     if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { gest = { mode: 'self', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, type: e.pointerType }; return; }
@@ -1664,6 +1665,8 @@ canvas.addEventListener('pointerdown', (e) => {
     const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10);
     const sc = t ? screenOf(new V3(...viewSpot(t).pos)) : { x: 0, y: 0 };
     if (onInk && poseView.motion.playing) poseView.pause(); // hold the pose still while the ink moves
+    // Bend and warp > Select: the Pencil or a finger on the body draws a loop round a part to lift
+    if (warpPanel && warpPanel.pickOn() && hitBody(e.clientX, e.clientY) && pickDown(e)) { if (poseView.motion.playing) poseView.pause(); gest = { mode: 'pick', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     // Bend and warp > Liquify: the Pencil or a finger on the tattoo pushes its lines about
     if (warpPanel && warpPanel.liqOn() && onSelectedInk(e.clientX, e.clientY, Math.min(60, warpPanel.liqReach())) && warpPanel.liqDown(e)) { if (poseView.motion.playing) poseView.pause(); gest = { mode: 'liq', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     if (skinDraw && drawDown(e)) { gest = { mode: 'draw', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
@@ -1677,6 +1680,7 @@ canvas.addEventListener('pointerdown', (e) => {
     const s = two();
     // two fingers that land together are a pan or zoom, not paint: take back the first finger's dab
     if (gest.mode === 'liq') { warpPanel.liqEnd(true, performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a liquify stroke just begun is taken back
+    if (gest.mode === 'pick') { pickEnd(false); gest.mode = 'cam'; } // two fingers: the view, and the loop is let go
     if (gest.mode === 'draw') { drawUp(performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a stroke just begun is taken back
     if (gest.mode === 'paint') { if (paint && gest.dab && !gest.stroked && performance.now() - gest.t0 < 400) { for (const t of gest.dab) { if (gest.take) paint.tris.add(t); else paint.tris.delete(t); } showPaint(); } gest.mode = 'cam'; }
     // Fingers that land together arrive in no fixed order, so "two fingers starting on it"
@@ -1696,6 +1700,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (gest.hadTwo) return; // the finger left behind after a pinch or pan must not jerk the view or the ink
     if (gest.mode === 'draw') { drawMove(e); return; }
     if (gest.mode === 'liq') { warpPanel.liqMove(e); return; }
+    if (gest.mode === 'pick') { pickMove(e); return; }
     if (gest.mode === 'paint') { gest.stroked = gest.stroked || Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 12; paintAt(e.clientX, e.clientY, gest.stroked ? null : gest.dab); return; }
     if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < (gest.type === 'mouse' ? 4 : 9)) return;
     if (!gest.moved && !(viewLocked && gest.mode === 'cam')) handsOn(true);
@@ -1742,6 +1747,7 @@ function cancelGesture() {
   const g = gest; gest = null; handsOn(false);
   if (g && g.mode === 'draw') drawUp(false);
   if (g && g.mode === 'liq') warpPanel.liqEnd();
+  if (g && g.mode === 'pick') pickEnd(false);
   const ids = [...pts.keys()]; pts.clear();
   for (const id of ids) { try { canvas.releasePointerCapture(id); } catch (_) { /* already released */ } }
   if (g?.snap) commit();
@@ -1757,6 +1763,7 @@ function endPointer(e) {
   const g = gest; gest = null; handsOn(false);
   if (g.mode === 'draw') { drawUp(false); return; }
   if (g.mode === 'liq') { warpPanel.liqEnd(); return; }
+  if (g.mode === 'pick') { pickEnd(true); return; }
   if (g.mode === 'ink' && g.moved && !taught.has('move')) { learnt('move'); renderSheet(); }
   if (g.limb && g.moved && !taught.has('wrapMove')) { learnt('wrapMove'); renderSheet(); }
   if (g.snap) { commit(); }
@@ -2734,6 +2741,96 @@ async function trimSelectedToInk() {
   toast(`Trimmed to the ink: ${s.w.toFixed(1)} × ${s.h.toFixed(1)} in. Original kept.${revision.skippedIds.length ? ' Locked copies unchanged.' : ''}`, 'Undo', undo);
 }
 $('#bTrimInk').addEventListener('click', () => trimSelectedToInk().catch((e) => toast(couldNot('trim the picture', e))));
+
+/* ---------- Select a piece on the skin (Bend and warp > Select, src/skin-piece.js) ---------- */
+// A loop drawn on the body round part of the selected tattoo lifts that part of its artwork onto its own
+// layer, exactly where it was, so it moves, bends and liquifies on its own; Cut it out takes it out of
+// the tattoo, Copy it leaves the tattoo whole. One undo step. Nothing new is stored.
+let pick = null; // the loop under way: { pts: screen points, id }
+// A screen point as a point of the tattoo's warp frame (warpSpot the other way): read off the ink's own
+// surface where the finger is over it, else carried on from the nearest point that was, flat.
+function frameOfScreen(t, x, y) {
+  const d = decals[t.id], h = hitBody(x, y); if (!d || !h) return null;
+  ray.setFromCamera(ndc(x, y), camera);
+  const q = poseView.withPosed(() => ray.intersectObject(d.mesh, false), [d.mesh]).find((q) => Math.abs(q.distance - h.distance) < 0.012);
+  if (!q || !q.uv) return null;
+  const box = d.mesh.geometry.userData.box || warpBoxOf(t) || [0, 0, 1, 1], span = 1 - 2 * UV_MARGIN;
+  const X = box[0] + (q.uv.x - UV_MARGIN) / span * (box[2] - box[0]), Y = box[1] + (q.uv.y - UV_MARGIN) / span * (box[3] - box[1]);
+  return [t.flip ? 1 - X : X, Y];
+}
+function loopToFrame(t, pts) {
+  const got = pts.map(([x, y]) => frameOfScreen(t, x, y)), n = pts.length;
+  // with nothing of the loop on the ink itself, it is read flat from the middle of the tattoo
+  let anchor = null;
+  if (!got.some(Boolean)) { const c = warpSpot(t, 0.5, 0.5); if (!c) return null; anchor = { s: [c.x, c.y], f: [0.5, 0.5] }; }
+  const jac = new Map(), out = [];
+  for (let i = 0; i < n; i++) {
+    if (got[i]) { out.push(got[i]); continue; }
+    let a = anchor;
+    if (!a) { let k = -1; for (let r = 1; r < n && k < 0; r++) { if (got[(i - r + n) % n]) k = (i - r + n) % n; else if (got[(i + r) % n]) k = (i + r) % n; } if (k < 0) return null; a = { s: pts[k], f: got[k] }; }
+    const key = a.f.join(','); let J = jac.get(key); if (!J) jac.set(key, J = warpJac(t, a.f[0], a.f[1]));
+    const det = J[0][0] * J[1][1] - J[0][1] * J[1][0]; if (!(Math.abs(det) > 1e-6)) return null;
+    const dx = pts[i][0] - a.s[0], dy = pts[i][1] - a.s[1];
+    out.push([a.f[0] + (J[1][1] * dx - J[0][1] * dy) / det, a.f[1] + (-J[1][0] * dx + J[0][0] * dy) / det]);
+  }
+  return out;
+}
+function drawPickLoop(closed = false) {
+  const svg = $('#pickLoop'); if (!pick) { svg.hidden = true; return; }
+  const vp = viewportBox(), d = pick.pts.map(([x, y], i) => (i ? 'L' : 'M') + ((x - vp.left) / vp.k).toFixed(1) + ' ' + ((y - vp.top) / vp.k).toFixed(1)).join('') + (closed ? 'Z' : '');
+  for (const p of svg.querySelectorAll('path')) p.setAttribute('d', d);
+  svg.classList.toggle('closed', closed); svg.hidden = false;
+}
+function pickDown(e) { const t = sel(); if (!t) return false; pick = { id: t.id, pts: [[e.clientX, e.clientY]] }; drawPickLoop(); return true; }
+function pickMove(e) {
+  if (!pick) return; const l = pick.pts[pick.pts.length - 1];
+  if (Math.hypot(e.clientX - l[0], e.clientY - l[1]) < 3) return;
+  if (pick.pts.length < 4000) pick.pts.push([e.clientX, e.clientY]); drawPickLoop();
+}
+function pickEnd(keep) {
+  const p = pick; pick = null; if (!p) return;
+  if (!keep) { drawPickLoop(); return; }
+  if (p.pts.length < 6 || loopArea(p.pts) < 400) { drawPickLoop(); toast('Draw a loop all the way round the part you want on its own layer.'); return; }
+  pick = p; drawPickLoop(true); pick = null;
+  const t = state.tattoos.find((q) => q.id === p.id);
+  const frame = t && loopToFrame(t, p.pts);
+  setTimeout(() => { if (!pick) $('#pickLoop').hidden = true; }, 500);
+  if (!frame) { toast('That loop missed the tattoo. Draw it round part of the tattoo on the skin.'); return; }
+  liftPiece(p.id, frame, warpPanel.pickHow() === 'copy').catch((e) => toast(couldNot('lift the piece', e)));
+}
+async function liftPiece(id, loop, copy = false) {
+  const t = state.tattoos.find((q) => q.id === id); if (!t || commentOnly) return false;
+  if (t.status === 'existing') { toast('Ink already on your skin stays whole. Mark it Planned to lift a piece of it.'); return false; }
+  if (t.locked || cannotMove(t)) { toast(`${t.name || 'This tattoo'} is locked. Unlock it to lift a piece of it.`); return false; }
+  const im = imgEls[t.img] || await loadImg(t.img); if (!im || !im.naturalWidth) { toast('Getting the artwork ready. Draw the loop again.'); return false; }
+  const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const prior = t.img, data = g.getImageData(0, 0, W, H).data;
+  const mask = pieceMask(loop, { W, H, warp: warpOf(t), flipY: t.imageTopDown === false });
+  const sp = splitPixels(data, mask, copy);
+  if (sp.inkIn < 12) { c.width = c.height = 0; toast('There is no ink inside that loop. Draw it round part of the tattoo.'); return false; }
+  if (!copy && sp.inkOut < 12) { c.width = c.height = 0; toast('That loop takes in the whole tattoo. Draw round just the part you want on its own, or pick Copy it.'); return false; }
+  const b = inkBounds(sp.piece, W, H);
+  const pc = document.createElement('canvas'); pc.width = b.w; pc.height = b.h;
+  const full = new ImageData(sp.piece, W, H); g.putImageData(full, 0, 0); pc.getContext('2d').drawImage(c, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+  const kp = uid(); images[kp] = pc.toDataURL('image/png'); pc.width = pc.height = 0;
+  let kr = null; if (!copy) { g.putImageData(new ImageData(sp.rest, W, H), 0, 0); kr = uid(); images[kr] = c.toDataURL('image/png'); }
+  c.width = c.height = 0;
+  const okP = await loadImg(kp), okR = !kr || await loadImg(kr);
+  const now = state.tattoos.find((q) => q.id === id);
+  if (!okP || !okR || !now || now.img !== prior) { delete images[kp]; if (kr) delete images[kr]; if (!okP || !okR) toast('The piece could not be made. Nothing changed.'); return false; }
+  snapshot();
+  if (kr) { const was = now, rev = applyArtworkRevision(state, id, kr, now.aspect, { linked: false }); state = rev.nextState; keepVersion(was, state.tattoos.find((q) => q.id === id)); }
+  const names = state.tattoos.map((q) => q.name), d = duplicateTattoo(state, id, uid()); if (!d) { commit(); return false; }
+  d.name = pieceName(names, now.name || 'Tattoo'); delete d.versions; delete d.vName;
+  const before = structuredClone(d), rev = applyArtworkRevision(state, d.id, kp, b.w / b.h, { linked: false }); state = rev.nextState;
+  const q = state.tattoos.find((x) => x.id === d.id);
+  if (q) keepInkInPlace(q, before, { widthScale: b.w / W, shift: { x: (b.x + b.w / 2 - W / 2) / W, y: (b.y + b.h / 2 - H / 2) / H } });
+  selectedId = d.id; commit(); markTried('liftPiece');
+  if (warpPanel.isOpen()) warpPanel.setMode('warp');
+  toast(copy ? `Copied that part as ${d.name}, on its own layer in the same place. Drag it, bend it or liquify it.` : `Lifted that part out as ${d.name}, on its own layer in the same place. Drag it, bend it or liquify it.`, 'Undo', undo);
+  return true;
+}
 /* ---------- Layers like Procreate's: duplicate, delete and merge from the Layers panel (src/layer-ops.js) ---------- */
 // Duplicate one tattoo or several picked ones: exact copies in the same places, one undo step
 function duplicateLayer(id) {
@@ -4269,6 +4366,7 @@ const SHOW = {
   selfEyes: () => { showLook(true); return ['#selfBtn', 'Tap How I see it. My eyes puts you behind your own eyes: drag to turn your head and eyes as far as they really go.']; },
   selfSeen: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then What I can’t see. The darker skin is what you need a mirror for.']; },
   selfMirror: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then Mirror selfie. Drag to turn, pinch to step closer, then Save picture.']; },
+  liftPiece: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('select')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpPickHow', 'Draw a loop round part of the tattoo with the Pencil or a finger.']; },
   liquifySkin: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick Push, Twirl, Pinch, Expand or Put back, then paint over the tattoo with the Pencil or a finger.']; },
   warpFine: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpGridRow', 'Pick 6 × 6 or 8 × 8 for a finer grid of dots.']; },
   warpInk: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpMode', 'Drag a dot on the grid to bend that part of the tattoo. Distort moves the corners in perspective, and Arc curves the whole piece.']; },
