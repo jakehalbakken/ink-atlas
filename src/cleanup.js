@@ -241,8 +241,8 @@ const STYLE = `
 #ink-cleanup .ic-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;border-radius:12px;background:var(--ic-fill)}
 #ink-cleanup .ic-seg button{min-height:44px;font-size:13px;background:transparent;border-radius:9px;padding:0 8px}
 #ink-cleanup .ic-seg button[aria-pressed=true]{background:var(--ic-on);box-shadow:0 1px 3px rgba(0,0,0,.18)}
-#ink-cleanup .ic-seg.ic-seg3{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
-#ink-cleanup .ic-seg.ic-seg3 button{white-space:nowrap;padding:0 4px}
+#ink-cleanup .ic-seg.ic-seg3{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(44px,1fr));grid-template-rows:repeat(2,minmax(44px,auto));grid-auto-rows:minmax(44px,auto);height:auto;flex:none;align-items:stretch}
+#ink-cleanup .ic-seg.ic-seg3 button{white-space:nowrap;padding:0 4px;min-height:44px;height:100%;min-width:44px;box-sizing:border-box}
 #ink-cleanup .ic-not-liq,#ink-cleanup .ic-liq-only{display:grid;gap:10px}
 #ink-cleanup .ic-seg-label{font-size:13px;color:var(--ic-muted);margin-bottom:-4px}
 #ink-cleanup .ic-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px;border-top:1px solid var(--ic-line)}

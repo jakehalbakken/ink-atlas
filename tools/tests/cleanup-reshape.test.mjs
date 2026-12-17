@@ -83,7 +83,7 @@ try {
     await p.click('[data-select=ic-sel-shape] [data-value=oval]'); await wait();
     const a = await p.evaluate(() => scr(60, 60)), z = await p.evaluate(() => scr(140, 140));
     await p.evaluate((a, z) => dragFrom(document.querySelector('.ic-work'), a.x, a.y, z.x, z.y), a, z); await wait();
-    await p.click('[data-for=select] [data-action=seldelete]'); await wait();
+    await p.click('[data-for~=select] [data-action=seldelete]'); await wait();
     assert.ok(await p.evaluate(() => alpha(100, 100)) < 30, 'the middle of the oval is deleted');
     assert.ok(await p.evaluate(() => alpha(63, 63)) > 128, 'the corner outside the oval stays');
 

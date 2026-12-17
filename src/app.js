@@ -1582,6 +1582,9 @@ const pts = new Map();
 // While a finger is moving the body or a tattoo, the panels and buttons fade almost away so
 // they never hide what you are looking at, and come back when the finger lifts.
 let handsOnTimer = 0;
+// a stroke on the skin (Liquify, a Select loop, drawing) holds the view where it is: any glide still
+// under way stops at once, so the ink under the Pencil never slides away mid stroke
+function holdView() { for (const k of ['phi', 'theta', 'r', 'tx', 'ty', 'tz']) goal[k] = cur[k]; goal.roll = cur.roll || 0; glide = false; }
 function handsOn(on) { clearTimeout(handsOnTimer); if (on) document.body.classList.add('hands-on'); else handsOnTimer = setTimeout(() => { document.body.classList.remove("hands-on"); needsRender = true; }, 120); }
 let gest = null; let lastTap = { t: 0, x: 0, y: 0, empty: false };
 // Double-tap empty space for the full body (2026-11-25, Jake: "I want to be able to turn off the double tap to full screen
@@ -1666,9 +1669,9 @@ canvas.addEventListener('pointerdown', (e) => {
     const sc = t ? screenOf(new V3(...viewSpot(t).pos)) : { x: 0, y: 0 };
     if (onInk && poseView.motion.playing) poseView.pause(); // hold the pose still while the ink moves
     // Bend and warp > Select: the Pencil or a finger on the body draws a loop round a part to lift
-    if (warpPanel && warpPanel.pickOn() && hitBody(e.clientX, e.clientY) && pickDown(e)) { if (poseView.motion.playing) poseView.pause(); gest = { mode: 'pick', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
+    if (warpPanel && warpPanel.pickOn() && hitBody(e.clientX, e.clientY) && pickDown(e)) { if (poseView.motion.playing) poseView.pause(); holdView(); gest = { mode: 'pick', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     // Bend and warp > Liquify: the Pencil or a finger on the tattoo pushes its lines about
-    if (warpPanel && warpPanel.liqOn() && onSelectedInk(e.clientX, e.clientY, Math.min(60, warpPanel.liqReach())) && warpPanel.liqDown(e)) { if (poseView.motion.playing) poseView.pause(); gest = { mode: 'liq', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
+    if (warpPanel && warpPanel.liqOn() && onSelectedInk(e.clientX, e.clientY, Math.min(60, warpPanel.liqReach())) && warpPanel.liqDown(e)) { if (poseView.motion.playing) poseView.pause(); holdView(); gest = { mode: 'liq', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     if (skinDraw && drawDown(e)) { gest = { mode: 'draw', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     if (paint && hitBody(e.clientX, e.clientY)) { gest = { mode: 'paint', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType, dab: new Set(), take: paintTake }; paintAt(e.clientX, e.clientY, gest.dab); return; }
     gest = { mode: onInk ? 'ink' : 'cam', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, ox: e.clientX - sc.x, oy: e.clientY - sc.y, type: e.pointerType };
@@ -2776,10 +2779,10 @@ function loopToFrame(t, pts) {
   return out;
 }
 function drawPickLoop(closed = false) {
-  const svg = $('#pickLoop'); if (!pick) { svg.hidden = true; return; }
+  const svg = $('#pickLoop'); if (!pick) { svg.setAttribute('hidden', ''); return; } // an svg has no .hidden
   const vp = viewportBox(), d = pick.pts.map(([x, y], i) => (i ? 'L' : 'M') + ((x - vp.left) / vp.k).toFixed(1) + ' ' + ((y - vp.top) / vp.k).toFixed(1)).join('') + (closed ? 'Z' : '');
   for (const p of svg.querySelectorAll('path')) p.setAttribute('d', d);
-  svg.classList.toggle('closed', closed); svg.hidden = false;
+  svg.classList.toggle('closed', closed); svg.removeAttribute('hidden');
 }
 function pickDown(e) { const t = sel(); if (!t) return false; pick = { id: t.id, pts: [[e.clientX, e.clientY]] }; drawPickLoop(); return true; }
 function pickMove(e) {
@@ -2794,7 +2797,7 @@ function pickEnd(keep) {
   pick = p; drawPickLoop(true); pick = null;
   const t = state.tattoos.find((q) => q.id === p.id);
   const frame = t && loopToFrame(t, p.pts);
-  setTimeout(() => { if (!pick) $('#pickLoop').hidden = true; }, 500);
+  setTimeout(() => { if (!pick) $('#pickLoop').setAttribute('hidden', ''); }, 500);
   if (!frame) { toast('That loop missed the tattoo. Draw it round part of the tattoo on the skin.'); return; }
   liftPiece(p.id, frame, warpPanel.pickHow() === 'copy').catch((e) => toast(couldNot('lift the piece', e)));
 }

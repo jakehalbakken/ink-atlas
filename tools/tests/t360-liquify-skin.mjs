@@ -45,7 +45,7 @@ export default async function (p) {
     await p.click('#bWarp'); await wait(600); await still();
     const shown = (await dotsNow()).filter((d) => d.shown); assert.ok(shown.length >= 4, 'the grid shows first');
     const cx = shown.reduce((s, d) => s + d.x, 0) / shown.length, cy = shown.reduce((s, d) => s + d.y, 0) / shown.length;
-    await p.click('#warpBar [data-wmode=liquify]'); await wait(500);
+    await p.click('#warpBar [data-wmode=liquify]'); await wait(500); await still();
     assert.ok((await rect('#warpLiqRow')).vis, 'the Liquify brushes show');
     assert.equal((await dotsNow()).length, 0, 'no dots in Liquify');
     const names = await p.$$eval('#warpLiqTools [data-liq]', (bs) => bs.map((b) => b.textContent.trim()));

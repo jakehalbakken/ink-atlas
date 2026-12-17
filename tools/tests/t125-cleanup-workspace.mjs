@@ -65,7 +65,7 @@ export default async function (p) {
   await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await wait(200);
   assert.equal(JSON.stringify((await st()).tattoos.at(-1)), x0, 'arrow keys do not reach the body');
   await p.keyboard.press('e'); assert.equal(await pressed(), 'erase', 'E picks Erase');
-  assert.deepEqual(await shownSections(), ['erase restore clone']);
+  assert.deepEqual(await shownSections(), ['erase restore clone liquify']);
   await p.keyboard.press('c'); assert.equal(await pressed(), 'crop', 'C picks Crop');
   // a box drawn right to left and bottom to top shows in Exact size, in whole pixels inside the picture
   const box = await p.evaluate(() => {

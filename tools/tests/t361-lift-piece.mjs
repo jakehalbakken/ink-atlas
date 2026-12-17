@@ -45,6 +45,7 @@ export default async function (p) {
     assert.deepEqual(await p.$$eval('#warpPickHow [data-pick]', (bs) => bs.map((b) => b.textContent.trim())), ['Cut it out', 'Copy it']);
     for (const b of await p.$$('#warpBar .btn')) { const r = await b.boundingBox(); if (r && r.width) assert.ok(r.width >= 44 && r.height >= 44, 'bar button 44pt at ' + W + ': ' + r.width + 'x' + r.height); }
 
+    await p.click('#warpPickHow [data-pick=cut]'); await wait(200); // Copy it may still be picked from the other orientation
     // 5a. a loop round nothing
     await loop(box(Math.max(8, L - 120), Math.max(8, T - 120), Math.max(30, L - 60), Math.max(30, T - 60)));
     assert.equal((await tats()).length, before.length, 'a loop off the ink adds nothing');
