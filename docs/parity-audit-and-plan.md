@@ -1152,3 +1152,13 @@ Jake: "I have like very prominent collarbones, and I'm trying to like plan a col
 - Not run in a browser here (no Chrome on this machine): t55 has its Show me added, t4 and t114 should be run. Not on the iPad.
 - Live 2026-12-10 (ec8a803) after QA's Chrome screen checks passed on the branch.
 - Stronger top end (live 2026-12-11 after QA's screen checks passed): QA saw the change at full was about 1.5% of the chest in the full-body view, too faint for very prominent collarbones. The slider now goes as before to about the middle and faster after it (`collarStrength`: 1.6 times the base sizes at full), the bone is broader and higher in the shape (about 4.8 mm up and the hollow about 19 mm deep at full on a lean body), smoothed three times, and the shading draws only the rounded bone, wider and lighter, with no groove (a groove over the deeper hollow drew a thin dark crack in the close-up render). 234 of 234 pieces across the bone drawn whole, stretch 0.53 to 1.02. Checked in close-up software renders against the earlier version, then t4, t2, t114, t55 in Chrome by QA.
+
+## 2026-12-17 Liquify on the skin and in Clean up (built, not live)
+
+Jake: "I need way more tools to edit and manipulate a design on the skin and also in clean up. Like full on photoshop and procreate tools. Transform and select a piece to warp with pen to move around etc". First batch of that work.
+
+- Bend and warp has a Liquify mode: Push, Twirl right, Twirl left, Pinch, Expand and Put back, with Size and Strength. A Pencil or finger stroke on the tattoo moves the artwork under it along the skin; the ring on the skin shows the brush. Twirl, Pinch and Expand keep working while held still. Pencil pressure sets the strength. A second finger soon after takes the stroke back and turns the view. Each stroke is one undo step. Kept as optional `t.warp.l` (offsets on a 33 by 33 grid in the artwork's frame, added to the grid warp), so every export and bake carries it; no migration.
+- The warp grid also comes 6 and 8 a side.
+- Clean up has a Liquify tool (key Q) with the same brushes, size, Strength and Pencil pressure, each stroke one undo step, only inside a selection when there is one.
+- Tests: `liquify-unit.mjs` (passes here), t360 and `cleanup-liquify.test.mjs` written, not yet run (need Chrome); t125 and t200 now count eleven Clean up tools. New to try: liquifySkin, liquifyCleanup, warpFine.
+- Not checked on the iPad yet. Next batches: transform on a Clean up selection (distort, perspective, warp mesh), ellipse select and feather; then selecting part of a tattoo on the skin to move, warp or liquify on its own.

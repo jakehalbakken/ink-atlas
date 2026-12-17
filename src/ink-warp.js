@@ -10,8 +10,13 @@
 //
 // Stored as optional t.warp = { n, p: [x, y, x, y, ...] }; a tattoo without it is unchanged, so no
 // save needs a migration. The artwork itself is never changed.
+//
+// A warp may also carry a Liquify field, l (src/liquify.js): small moves of the drawing's own points
+// added after the grid has placed them. Everything below that reads a warp reads both; the grid tools
+// (a dot dragged, Distort, Arc, a new grid size) change only the grid and keep the field.
+import { cleanLiquify, liquifyFn, liquifyKey, reframeLiquify, liquifyAmount } from './liquify.js';
 
-export const WARP_SIZES = [3, 4, 5];
+export const WARP_SIZES = [3, 4, 5, 6, 8];
 export const WARP_DEFAULT = 4;
 const LIM = [-1.5, 2.5]; // how far past its frame a point may go (one and a half frames each way)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -23,6 +28,11 @@ export function identityWarp(n = WARP_DEFAULT) {
   return { n, p };
 }
 export function isIdentity(w, eps = 1e-4) {
+  if (!w) return true;
+  if (w.l && w.l.d && w.l.d.some((v) => Math.abs(v) > eps)) return false;
+  return gridFlat(w, eps);
+}
+export function gridFlat(w, eps = 1e-4) {
   if (!w) return true;
   const n = w.n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -36,11 +46,14 @@ export function cleanWarp(w) {
   if (!w || typeof w !== 'object' || Array.isArray(w) || !WARP_SIZES.includes(w.n) || !Array.isArray(w.p) || w.p.length !== w.n * w.n * 2) return null;
   if (!w.p.every(finite)) return null;
   const out = { n: w.n, p: w.p.map((x) => Math.round(clamp(x, LIM[0], LIM[1]) * 1e5) / 1e5) };
+  const l = cleanLiquify(w.l); if (l) out.l = l;
   return isIdentity(out) ? null : out;
 }
 export const hasWarp = (t) => !!(t && cleanWarp(t.warp));
 export const warpOf = (t) => cleanWarp(t && t.warp);
-export const warpKey = (w) => (w ? w.n + ':' + w.p.map((x) => x.toFixed(4)).join(',') : '');
+export const warpKey = (w) => (w ? w.n + ':' + w.p.map((x) => x.toFixed(4)).join(',') + liquifyKey(w.l) : '');
+// the same warp with another grid and the same Liquify field
+const withL = (w, next) => (w && w.l ? { ...next, l: w.l } : next);
 
 // Catmull-Rom weights for a point a share f of the way between the second and third of four.
 function crw(f, out) {
@@ -64,8 +77,15 @@ function padded(w) {
   }
   return { P, m };
 }
-// A function giving where the artwork's point (s, t), each 0..1, now sits: [x, y] in the frame.
+// A function giving where the artwork's point (s, t), each 0..1, now sits: [x, y] in the frame,
+// Liquify included.
 export function warpFn(w) {
+  const g = gridFn(w); if (!w || !w.l) return g;
+  const L = liquifyFn(w.l);
+  return (s, t) => { const a = g(s, t), b = L(s, t); return [a[0] + b[0], a[1] + b[1]]; };
+}
+// The grid alone, without Liquify.
+export function gridFn(w) {
   if (!w) return (s, t) => [s, t];
   const n = w.n, { P, m } = padded(w), ws = [0, 0, 0, 0], wt = [0, 0, 0, 0];
   return (s, t) => {
@@ -91,7 +111,7 @@ export function warpBounds(w, samples = 40) {
   for (let i = 0; i <= samples; i++) for (let j = 0; j <= samples; j++) {
     // the edges are where the box is decided: sample them finely, the inside more coarsely
     const edge = i === 0 || j === 0 || i === samples || j === samples;
-    if (!edge && (i % 4 || j % 4)) continue;
+    if (!edge && !w.l && (i % 4 || j % 4)) continue; // Liquify can push the inside out past the edge
     const [x, y] = f(j / samples, i / samples);
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
@@ -109,7 +129,7 @@ export function warpBounds(w, samples = 40) {
 export function reframeWarp(w, box) {
   if (!w || !box) return w;
   const [bx, by, bw, bh] = box; if (!(bw > 1e-6 && bh > 1e-6)) return w;
-  const f = warpFn(w), h = 1e-3, n = w.n, p = [];
+  const f = gridFn(w), h = 1e-3, n = w.n, p = [];
   const at = (s, t) => {
     const sc = clamp(s, 0, 1), tc = clamp(t, 0, 1), c = f(sc, tc);
     if (s === sc && t === tc) return c;
@@ -121,18 +141,20 @@ export function reframeWarp(w, box) {
     const [x, y] = at(bx + bw * j / (n - 1), by + bh * i / (n - 1));
     p.push(clamp((x - bx) / bw, LIM[0], LIM[1]), clamp((y - by) / bh, LIM[0], LIM[1]));
   }
-  return { n, p };
+  if (!w.l) return { n, p };
+  const l = reframeLiquify(w.l, box, warpFn(w), gridFn({ n, p }));
+  return l ? { n, p, l } : { n, p };
 }
 // The same shape on a finer or coarser grid (the grid size changes, the artwork does not move).
 export function regrid(w, n) {
   if (!WARP_SIZES.includes(n)) return w;
-  const f = warpFn(w), p = [];
+  const f = gridFn(w), p = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [x, y] = f(j / (n - 1), i / (n - 1)); p.push(x, y); }
-  return { n, p };
+  return withL(w, { n, p });
 }
 export function movePoint(w, k, x, y) {
   const p = w.p.slice(); p[k * 2] = clamp(x, LIM[0], LIM[1]); p[k * 2 + 1] = clamp(y, LIM[0], LIM[1]);
-  return { n: w.n, p };
+  return withL(w, { n: w.n, p });
 }
 // The four corner points' indexes, top left, top right, bottom right, bottom left.
 export const cornerIndexes = (n) => [0, n - 1, n * n - 1, n * (n - 1)];
@@ -174,7 +196,7 @@ export function distortCorner(w, corner, x, y) {
   const p = w.p.slice();
   for (let k = 0; k < n * n; k++) { const [u, v] = applyH(H, w.p[k * 2], w.p[k * 2 + 1]); p[k * 2] = clamp(u, LIM[0], LIM[1]); p[k * 2 + 1] = clamp(v, LIM[0], LIM[1]); }
   for (let c = 0; c < 4; c++) { p[idx[c] * 2] = to[c][0]; p[idx[c] * 2 + 1] = to[c][1]; }
-  return { n, p };
+  return withL(w, { n, p });
 }
 // Whether four points in order make a quadrilateral that does not fold over itself.
 export function convexQuad(q) {
@@ -195,13 +217,13 @@ export function arcWarp(base, amount, aspect) {
   // the full slider is the strongest arc that keeps the inside edge from folding through the middle
   // (its radius stays more than the picture's height), at most a half circle
   const asp = Math.max(0.05, aspect || 1), a = clamp(amount, -1, 1), A = a * Math.min(Math.PI, asp / 0.62), w = base || identityWarp(), n = w.n;
-  if (Math.abs(A) < 1e-4) return { n, p: w.p.slice() };
+  if (Math.abs(A) < 1e-4) return withL(w, { n, p: w.p.slice() });
   const R = asp / A, cx = asp / 2, cy = 0.5 + R, p = w.p.slice();
   for (let k = 0; k < n * n; k++) {
     const X = w.p[k * 2] * asp, Y = w.p[k * 2 + 1], phi = (X - cx) / R, r = R + (0.5 - Y);
     p[k * 2] = clamp((cx + r * Math.sin(phi)) / asp, LIM[0], LIM[1]); p[k * 2 + 1] = clamp(cy - r * Math.cos(phi), LIM[0], LIM[1]);
   }
-  return { n, p };
+  return withL(w, { n, p });
 }
 
 // The warped picture, drawn pixel by pixel: src is { data (RGBA, not premultiplied), width,
@@ -212,7 +234,7 @@ export function renderWarp(src, w, out, box, { flipY = false, steps = 0 } = {}) 
   const OW = out.width | 0, OH = out.height | 0, D = new Uint8ClampedArray(OW * OH * 4);
   const SW = src.width, SH = src.height, S = src.data, f = warpFn(w);
   const [x0, y0, x1, y1] = box, kx = OW / (x1 - x0), ky = OH / (y1 - y0);
-  const G = steps || Math.max(12, Math.min(48, (w ? w.n - 1 : 1) * 10));
+  const G = steps || (w && w.l ? Math.max(64, (w.l.m - 1) * 2) : Math.max(12, Math.min(48, (w ? w.n - 1 : 1) * 10)));
   // the grid's corners on the output, in pixels
   const gx = new Float64Array((G + 1) * (G + 1)), gy = new Float64Array((G + 1) * (G + 1));
   for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) { const [x, y] = f(j / G, i / G), k = i * (G + 1) + j; gx[k] = (x - x0) * kx; gy[k] = (y - y0) * ky; }
@@ -265,7 +287,7 @@ export function warpCanvasSize(box, aspect, srcW, max = 1024) {
 // A few words for the edit sheet's line: how far the shape is from the drawing.
 export function describeWarp(w) {
   if (!w) return '';
-  const n = w.n; let worst = 0;
+  const n = w.n; let worst = liquifyAmount(w.l);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const k = (i * n + j) * 2; worst = Math.max(worst, Math.hypot(w.p[k] - j / (n - 1), w.p[k + 1] - i / (n - 1))); }
   return worst < 0.05 ? 'Slightly warped' : worst < 0.2 ? 'Warped' : 'Strongly warped';
 }

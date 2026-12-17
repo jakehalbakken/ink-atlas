@@ -6,6 +6,7 @@ import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, 
 import { trimStack, reuseRead } from './cleanup-memory.js';
 import { writeDraft, clearDraft } from './cleanup-draft.js';
 import { plainWhy } from './plain-why.js';
+import { pixelField, pixelDab, renderField, dabsAlong } from './liquify.js';
 // No image leaves the device. All edits remain a draft until Apply.
 export function removeLightPixels(data, threshold = 235) {
   const out = new Uint8ClampedArray(data);
@@ -137,6 +138,7 @@ const ICONS = {
   wand: '<path d="m4 20 10-10"/><path d="m12.5 8.5 3 3"/><path d="M17 3v3M15.5 4.5h3M20 8.5v2M19 9.5h2M10.5 3v2M9.5 4h2"/>',
   clone: '<circle cx="8" cy="8" r="4.5"/><path d="M8 5.5v5M5.5 8h5"/><path d="M13 13.5h5.5a2 2 0 0 1 2 2V20H11.5v-4.5a2 2 0 0 1 1.5-2z"/><path d="M15.75 13.5V10"/>',
   adjust: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
+  liquify: '<path d="M13.5 12.5a1.6 1.6 0 1 1-1.9-2.4 4 4 0 0 1 4.6 2.6 6 6 0 0 1-5.4 7.3 8 8 0 0 1-6.8-9.6"/><path d="M15.5 3.5c1.6.4 3 1.3 4 2.5"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4.5l3 2"/>',
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/>',
   minus: '<path d="M6 12h12"/>', plus: '<path d="M12 6v12M6 12h12"/>',
@@ -153,12 +155,13 @@ const TOOLS = [
   ['erase', 'Erase', 'Drag over anything you don’t want. Pinch to get closer.'],
   ['restore', 'Restore', 'Drag to paint the original picture back.'],
   ['clone', 'Clone', 'Tap where to copy from, then paint over the mark. Heal blends the copy into the light and colour round it.'],
+  ['liquify', 'Liquify', 'Paint over the design to push its lines around, twirl, pinch or swell them. Put back paints them home again.'],
   ['adjust', 'Adjust', 'Pick an adjustment. It shows as you slide and the whole change is one undo step. With a selection, only the selected part changes.'],
 ];
 // the rail's groups: choosing, cleaning, adjusting
-const TOOL_GROUPS = [['select', 'wand', 'move', 'crop'], ['cutout', 'color', 'erase', 'restore', 'clone'], ['adjust']];
-const BRUSH_TOOLS = ['erase', 'restore', 'clone'];
-const TOOL_KEYS = { m: 'select', w: 'wand', v: 'move', c: 'crop', u: 'cutout', b: 'color', e: 'erase', r: 'restore', s: 'clone', a: 'adjust', l: 'adjust' };
+const TOOL_GROUPS = [['select', 'wand', 'move', 'crop'], ['cutout', 'color', 'erase', 'restore', 'clone', 'liquify'], ['adjust']];
+const BRUSH_TOOLS = ['erase', 'restore', 'clone', 'liquify'];
+const TOOL_KEYS = { m: 'select', w: 'wand', v: 'move', c: 'crop', u: 'cutout', b: 'color', e: 'erase', r: 'restore', s: 'clone', q: 'liquify', a: 'adjust', l: 'adjust' };
 const ADJUSTS = [['lines', 'Darker lines'], ['light', 'Light'], ['levels', 'Levels'], ['curves', 'Curves'], ['threshold', 'Threshold'], ['sharpen', 'Sharpen'], ['blur', 'Blur']];
 const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2'];
 const CROP_KINDS = ['crop', 'cropmove', 'cropedge'];
@@ -237,6 +240,9 @@ const STYLE = `
 #ink-cleanup .ic-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;border-radius:12px;background:var(--ic-fill)}
 #ink-cleanup .ic-seg button{min-height:44px;font-size:13px;background:transparent;border-radius:9px;padding:0 8px}
 #ink-cleanup .ic-seg button[aria-pressed=true]{background:var(--ic-on);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#ink-cleanup .ic-seg.ic-seg3{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+#ink-cleanup .ic-seg.ic-seg3 button{white-space:nowrap;padding:0 4px}
+#ink-cleanup .ic-not-liq,#ink-cleanup .ic-liq-only{display:grid;gap:10px}
 #ink-cleanup .ic-seg-label{font-size:13px;color:var(--ic-muted);margin-bottom:-4px}
 #ink-cleanup .ic-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px;border-top:1px solid var(--ic-line)}
 #ink-cleanup input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:99px;background:var(--ic-fill2);position:relative;margin:0;cursor:pointer;transition:background .2s}
@@ -325,13 +331,14 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
    ${slider('ic-bg-range', 'Background range', 0, 160, 40, ' aria-description="How close a colour has to be to the background to go"')}
    <label class="ic-field">Light shades kept<ink-slider id="ic-threshold" min="100" max="255" step="1" value="235" default="235" aria-label="How light counts as paper"></ink-slider></label>
    <label class="ic-field">Colour range for a tap<ink-slider id="ic-color-tolerance" min="0" max="100" step="1" value="24" default="24" aria-label="How close a colour counts"></ink-slider></label></div>
-  <div class="ic-sec" data-for="erase restore clone"><p class="ic-hint" data-hint-erase>${TOOLS.find(t => t[0] === 'erase')[2]}</p><p class="ic-hint" data-hint-restore>${TOOLS.find(t => t[0] === 'restore')[2]}</p>
+  <div class="ic-sec" data-for="erase restore clone liquify"><p class="ic-hint" data-hint-erase>${TOOLS.find(t => t[0] === 'erase')[2]}</p><p class="ic-hint" data-hint-restore>${TOOLS.find(t => t[0] === 'restore')[2]}</p>
    <div class="ic-clone-only"><p class="ic-hint">${TOOLS.find(t => t[0] === 'clone')[2]}</p><div class="ic-seg" data-select="ic-clone-kind"></div><select id="ic-clone-kind" aria-label="Clone or heal"><option value="clone">Clone</option><option value="heal">Heal</option></select>
     <div class="ic-row" style="margin-top:10px"><button type="button" data-action="setsource" aria-pressed="false">Pick where to copy from</button></div><p class="ic-hint" data-src-info>No spot picked yet. Tap the picture where it looks right.</p></div>
+   <div class="ic-liq-only"><p class="ic-hint">${TOOLS.find(t => t[0] === 'liquify')[2]}</p><div class="ic-seg ic-seg3" data-select="ic-liq-kind"></div><select id="ic-liq-kind" aria-label="What the brush does"><option value="push">Push</option><option value="twirlR">Twirl right</option><option value="twirlL">Twirl left</option><option value="pinch">Pinch</option><option value="expand">Expand</option><option value="restore">Put back</option></select></div>
    <label class="ic-field">Brush size<ink-slider id="ic-brush" min="2" max="150" step="1" value="24" default="24" unit=" pt" aria-label="Brush size"></ink-slider></label>
    <label class="ic-field">Strength<ink-slider id="ic-opacity" min="1" max="100" step="1" value="100" default="100" unit="%" aria-label="Strength"></ink-slider></label>
-   <div class="ic-seg-label">Edge</div><div class="ic-seg" data-select="ic-edge"></div><select id="ic-edge" aria-label="Brush edge"><option value="hard">Hard</option><option value="soft">Soft</option></select>
-   <label class="ic-field" data-soft-row>Soft edge<ink-slider id="ic-feather" min="0" max="100" step="1" value="0" default="0" unit="%" aria-label="Soft edge"></ink-slider></label>
+   <div class="ic-not-liq"><div class="ic-seg-label">Edge</div><div class="ic-seg" data-select="ic-edge"></div><select id="ic-edge" aria-label="Brush edge"><option value="hard">Hard</option><option value="soft">Soft</option></select>
+   <label class="ic-field" data-soft-row>Soft edge<ink-slider id="ic-feather" min="0" max="100" step="1" value="0" default="0" unit="%" aria-label="Soft edge"></ink-slider></label></div>
    <label class="ic-switch">Only the Pencil draws<input id="ic-stylus-only" type="checkbox"></label>
    <label class="ic-switch">Press harder for a bigger brush<input id="ic-pressure" type="checkbox"></label><p class="ic-hint" data-hint-sel hidden>Only the selected part changes. Clear the selection in Select to work on all of it.</p></div>
   <div class="ic-sec" data-for="select">${hint('select')}
@@ -468,8 +475,37 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const featherNow = () => boundedValue('#ic-feather', 0, 100) / 100;
     $('#ic-edge').addEventListener('change', e => { const f = $('#ic-feather'); if (e.target.value === 'hard') f.value = 0; else if (!(+f.value > 0)) f.value = 60; });
     $('#ic-feather').addEventListener('input', e => { const want = +e.target.value > 0 ? 'soft' : 'hard', sel = $('#ic-edge'); if (sel.value !== want) { sel.value = want; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
+    // Liquify keeps one field of offsets over the picture from the stroke that started it, so later strokes
+    // build on it and Put back can paint every one of them home. Anything else that changes the picture
+    // (another tool, an undo) starts a fresh field from the picture as it is then.
+    let liqState = null;
+    const liqField = () => {
+      const w = work.width, h = work.height;
+      if (!liqState || liqState.ver !== versionOf(work) || liqState.F.w !== w || liqState.F.h !== h) liqState = { base: wctx.getImageData(0, 0, w, h).data.slice(), F: pixelField(w, h), ver: -1 };
+      return liqState;
+    };
+    const liqDabs = (st, pts, k) => {
+      const L = st.liqS; let box = null;
+      for (const q of pts) {
+        const b = pixelDab(L.F, st.kind2, q.x, q.y, q.r, k, { move: q.move, mask: st.sel });
+        if (b) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
+      }
+      if (!box) return false;
+      renderField(L.base, L.F, st.out.data, box);
+      const x0 = Math.floor(box[0]), y0 = Math.floor(box[1]);
+      wctx.putImageData(st.out, 0, 0, x0, y0, Math.ceil(box[2]) - x0, Math.ceil(box[3]) - y0); L.ver = versionOf(work); return true;
+    };
     const startBrush = (st, p) => {
-      const w = work.width, h = work.height, img = wctx.getImageData(0, 0, w, h);
+      const w = work.width, h = work.height;
+      if (mode === 'liquify') {
+        const L = liqField(); st.liqS = L; st.liq = true; st.pt = boundedValue('#ic-brush', 2, 150); st.sel = sel;
+        st.opacity = boundedValue('#ic-opacity', 1, 100) / 100; st.kind2 = $('#ic-liq-kind').value; st.out = new ImageData(w, h);
+        st.out.data.set(wctx.getImageData(0, 0, w, h).data); L.ver = versionOf(work);
+        // twirl, pinch, expand and put back keep working while the brush is held still, as in Procreate
+        if (st.kind2 !== 'push') st.hold = setInterval(() => { if (stroke === st && st.last && liqDabs(st, [{ x: st.last.x, y: st.last.y, r: brushRadius(st.pt, st.last.pressure ?? 1), move: [0, 0] }], st.opacity * 0.6)) draw(); }, 50);
+        return;
+      }
+      const img = wctx.getImageData(0, 0, w, h);
       st.base = img.data.slice(); st.out = img; st.cov = new Uint8Array(w * h); st.pt = boundedValue('#ic-brush', 2, 150); st.feather = featherNow();
       st.opacity = boundedValue('#ic-opacity', 1, 100) / 100; st.kind2 = mode === 'clone' ? $('#ic-clone-kind').value : mode; st.sel = sel;
       if (mode === 'restore') st.orig = original.getContext('2d').getImageData(0, 0, w, h).data;
@@ -480,6 +516,14 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       }
     };
     const brush = (st, a, b) => {
+      if (st.liq) {
+        const r = brushRadius(st.pt, b.pressure ?? 1), along = a === b ? [[b.x, b.y]] : dabsAlong([a.x, a.y], [b.x, b.y], r);
+        let px = a.x, py = a.y; const pts = [];
+        for (const [x, y] of along) { pts.push({ x, y, r, move: [x - px, y - py] }); px = x; py = y; }
+        if (st.kind2 === 'push' && a === b) return; // a push needs the brush to move
+        liqDabs(st, pts, st.kind2 === 'push' ? st.opacity : st.opacity * 0.35);
+        return;
+      }
       const w = work.width, h = work.height, box = strokeCoverage(st.cov, w, h, a, b, brushRadius(st.pt, a.pressure ?? 1), brushRadius(st.pt, b.pressure ?? 1), st.feather);
       if (!box) return;
       compositeBrush(st.out.data, st.base, st.cov, w, h, box, { kind: st.kind2, opacity: st.opacity, sel: st.sel, orig: st.orig, src: st.base, offset: st.offset, lowBase: st.lowBase, lowSrc: st.lowBase });
@@ -893,7 +937,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       host.querySelectorAll('[data-mode]').forEach(n => n.setAttribute('aria-pressed', String(n.dataset.mode === m)));
       host.querySelectorAll('.ic-sec').forEach(s => { s.hidden = !s.dataset.for.split(' ').includes(m); });
       $('[data-hint-erase]').hidden = m !== 'erase'; $('[data-hint-restore]').hidden = m !== 'restore';
-      $('.ic-clone-only').hidden = m !== 'clone';
+      $('.ic-clone-only').hidden = m !== 'clone'; $('.ic-liq-only').hidden = m !== 'liquify'; $('.ic-not-liq').hidden = m === 'liquify';
       const t = TOOLS.find(x => x[0] === m); $('[data-tool-name]').textContent = t ? t[1] : ''; $('[data-tool-key]').textContent = keyOf(m) || '';
       if (m === 'clone') { pickingSource = !cloneSrc; $('[data-src-info]').textContent = sourceWords(); button('setsource').setAttribute('aria-pressed', String(pickingSource)); }
       if (m === 'adjust') setAdjust(adjTab);
@@ -939,7 +983,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       st.started = true; st.T0 = { ...float.T }; return true;
     };
     const stagePoint = (x, y) => { const q = toStage(x, y); return { x: q.x - stage.clientWidth / 2, y: q.y - stage.clientHeight / 2 }; };
-    const cancelStroke = () => { if (stroke && stage.hasPointerCapture?.(stroke.id)) { try { stage.releasePointerCapture(stroke.id); } catch (_) { /* gone */ } } stroke = null; };
+    const cancelStroke = () => { if (stroke?.hold) clearInterval(stroke.hold); if (stroke && stage.hasPointerCapture?.(stroke.id)) { try { stage.releasePointerCapture(stroke.id); } catch (_) { /* gone */ } } stroke = null; };
     const takeBackStroke = () => {
       if (!stroke) return;
       if ((stroke.kind === 'brush' || MOVE_KINDS.includes(stroke.kind)) && stroke.undoTo != null) { while (history.length > stroke.undoTo) restoreEntry(history.pop()); future = stroke.future; }
@@ -991,7 +1035,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       stroke = { id: e.pointerId, type: e.pointerType, kind, start, pan0: { x: panX, y: panY }, moved: false, last: null };
       if (kind === 'seltap') stroke.path = [workPt(e.clientX, e.clientY)];
       if (kind === 'scale' || kind === 'turn') startMove(stroke);
-      if (kind === 'brush') { endLive(); cut = null; stroke.future = future; stroke.undoTo = history.length; snapshot(mode === 'clone' ? ($('#ic-clone-kind').value === 'heal' ? 'Heal' : 'Clone') : mode === 'erase' ? 'Erase' : 'Restore'); stroke.last = pos(e); startBrush(stroke, stroke.last); brush(stroke, stroke.last, stroke.last); used.add(mode); showRing(e, true); draw(); }
+      if (kind === 'brush') { endLive(); cut = null; stroke.future = future; stroke.undoTo = history.length; snapshot(mode === 'clone' ? ($('#ic-clone-kind').value === 'heal' ? 'Heal' : 'Clone') : mode === 'liquify' ? ($('#ic-liq-kind').selectedOptions[0]?.textContent || 'Liquify') : mode === 'erase' ? 'Erase' : 'Restore'); stroke.last = pos(e); startBrush(stroke, stroke.last); brush(stroke, stroke.last, stroke.last); used.add(mode); showRing(e, true); draw(); }
       else if (kind === 'crop') { endLive(); stroke.cropBefore = crop; const p = pos(e); crop = { x: p.x, y: p.y, w: 0, h: 0 }; draw(); }
       else if (kind === 'cropmove' || kind === 'cropedge') { endLive(); const g = cropGrab(e); stroke.cropBefore = crop; stroke.box0 = g.box; stroke.edges = g.edges; stroke.p0 = workAt(e); }
     });

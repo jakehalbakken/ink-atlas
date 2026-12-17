@@ -1,6 +1,6 @@
 // Clean up, every tool at every iPad size (QA batch 33). The Adjust card's chips (Darker lines,
 // Light, Levels, Curves, Threshold, Sharpen, Blur) were 38 px tall, under the 44 pt a finger needs.
-// This walks all ten tools, turning the iPad with each one open, and checks every control is
+// This walks all eleven tools, turning the iPad with each one open, and checks every control is
 // 44 pt, on screen or inside something that scrolls, and not under anything else. A chip still
 // opens its own settings.
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ export default async function (p) {
     return bad;
   });
   const modes = await p.$$eval('#ink-cleanup .ic-tools [data-mode]', (n) => n.map((b) => b.dataset.mode));
-  assert.equal(modes.length, 10, 'ten tools in the rail');
+  assert.equal(modes.length, 11, 'eleven tools in the rail');
   const sizes = [[1180, 820], [820, 1180], [1133, 744], [744, 1133], [1366, 1024], [1024, 1366]];
   for (const m of modes) {
     await p.$eval(`#ink-cleanup .ic-tools [data-mode="${m}"]`, (b) => b.click()); await wait(350);

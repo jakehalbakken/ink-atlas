@@ -4,7 +4,8 @@
 // Distort for the four corners only (perspective), and Arc to curve the whole piece. The shape is kept
 // as t.warp (src/ink-warp.js), the artwork never changes, Reset takes it off, and each drag, slider
 // pull or reset is one undo step. The maths is in ink-warp.js; this file is the bar and the handles.
-import { identityWarp, warpOf, warpKey, cleanWarp, warpAt, movePoint, distortCorner, cornerIndexes, regrid, arcWarp, WARP_DEFAULT, describeWarp } from './ink-warp.js';
+import { identityWarp, warpOf, warpKey, cleanWarp, warpAt, movePoint, distortCorner, cornerIndexes, regrid, arcWarp, WARP_DEFAULT, describeWarp, gridFn, warpFn, warpBounds } from './ink-warp.js';
+import { LIQ_M, gridBase, skinDab, liquifyFn, dabsAlong } from './liquify.js';
 
 // a shape is kept as it is saved (rounded), and a flat one not at all
 const put = (t, w) => { const c = cleanWarp(w); if (c) t.warp = c; else delete t.warp; };
@@ -12,6 +13,7 @@ const TIPS = {
   warp: 'Drag a dot to bend that part of the tattoo. Drag the tattoo itself to move it.',
   distort: 'Drag a corner to stretch it in perspective. Straight lines stay straight.',
   arc: 'Slide to curve it up or down. Drag a dot in Warp to fine-tune.',
+  liquify: 'Paint over the tattoo with the Pencil or a finger to push its lines around. Off the tattoo, a finger still turns the view.',
 };
 
 // api: get() the selected tattoo or null, spot(t, x, y) a frame point on screen ({ x, y, ok } or
@@ -22,12 +24,16 @@ export function createWarpPanel(api) {
   const $ = (s) => document.querySelector(s);
   const bar = $('#warpBar'), host = $('#warpGrid'), svg = $('#warpLines'), pts = $('#warpPts');
   let open = false, mode = 'warp', n = WARP_DEFAULT, arcBase = null, arcKey = '', arcSnap = false, drag = null, dots = [], forId = null;
+  // Liquify: the brush, its size on screen (pt across) and strength, and the stroke under way
+  let liqTool = 'push', liqSize = 90, liqStr = 0.5, stroke = null;
+  const ring = $('#warpRing');
 
   const curWarp = (t) => warpOf(t) || identityWarp(n);
   const setMode = (m) => {
     finishDrag(); mode = m; arcBase = null;
     for (const b of bar.querySelectorAll('[data-wmode]')) b.setAttribute('aria-pressed', String(b.dataset.wmode === m));
-    $('#warpGridRow').hidden = m !== 'warp'; $('#warpArcRow').hidden = m !== 'arc';
+    $('#warpGridRow').hidden = m !== 'warp'; $('#warpArcRow').hidden = m !== 'arc'; $('#warpLiqRow').hidden = m !== 'liquify';
+    if (m !== 'liquify') liqEnd(false);
     if (m === 'arc') $('#warpArc').value = 0;
     $('#warpTip').textContent = TIPS[m];
     build(); place();
@@ -42,7 +48,7 @@ export function createWarpPanel(api) {
   // the dots: every grid point in Warp, the four corners in Distort, none in Arc
   function build() {
     pts.textContent = ''; dots = [];
-    if (!open || mode === 'arc') return;
+    if (!open || mode === 'arc' || mode === 'liquify') return;
     const ks = mode === 'distort' ? cornerIndexes(n) : [...Array(n * n).keys()];
     ks.forEach((k, i) => {
       const b = document.createElement('button');
@@ -54,6 +60,12 @@ export function createWarpPanel(api) {
       pts.append(b); dots.push(b);
     });
   }
+  // how far a liquify carries a grid point of the drawing past the grid's own point
+  function lift(w, k) {
+    if (!w.l || mode === 'distort') return [0, 0];
+    const N = w.n, i = Math.floor(k / N), j = k % N;
+    return liquifyFn(w.l)(j / (N - 1), i / (N - 1));
+  }
   function solve(J, dx, dy) { // the frame change that moves the screen point by (dx, dy)
     const [[a, b], [c, d]] = J, det = a * d - b * c;
     if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return null;
@@ -62,8 +74,8 @@ export function createWarpPanel(api) {
   function down(e) {
     const t = api.get(); if (!t || drag || !api.canChange(t)) return;
     e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-    const k = +e.currentTarget.dataset.k, w = curWarp(t);
-    drag = { id: e.pointerId, el: e.currentTarget, k, i: +e.currentTarget.dataset.i, base: w, px: w.p[k * 2], py: w.p[k * 2 + 1], x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    const k = +e.currentTarget.dataset.k, w = curWarp(t), [ox, oy] = lift(w, k);
+    drag = { id: e.pointerId, el: e.currentTarget, k, i: +e.currentTarget.dataset.i, base: w, px: w.p[k * 2], py: w.p[k * 2 + 1], ox, oy, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     e.currentTarget.classList.add('on');
   }
   function move(e) {
@@ -74,7 +86,7 @@ export function createWarpPanel(api) {
     // finger on a curved arm as well as on the flat of the back. Where the dot's own spot on the skin
     // is on screen, aim from there at the finger, so a small error on a curve never builds up over a
     // long drag; past the stencil's edge, follow the finger's own steps.
-    const J = api.jac(t, g.px, g.py), at = api.spot(t, g.px, g.py);
+    const J = api.jac(t, g.px + g.ox, g.py + g.oy), at = api.spot(t, g.px + g.ox, g.py + g.oy);
     const fix = at && at.ok && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 160;
     const dd = J && (fix ? solve(J, e.clientX - at.x, e.clientY - at.y) : solve(J, e.clientX - g.x, e.clientY - g.y));
     g.x = e.clientX; g.y = e.clientY;
@@ -106,7 +118,7 @@ export function createWarpPanel(api) {
     const w = curWarp(t), vp = api.vp(), N = w.n, S = 14;
     const lines = [];
     const run = (fn) => { let d = '', pen = false; for (let s = 0; s <= S; s++) { const [x, y] = fn(s / S), q = api.spot(t, x, y); if (!q || !q.ok) { pen = false; continue; } const X = ((q.x - vp.left) / vp.k).toFixed(1), Y = ((q.y - vp.top) / vp.k).toFixed(1); d += (pen ? 'L' : 'M') + X + ' ' + Y; pen = true; } return d; };
-    if (mode === 'distort' || mode === 'arc') {
+    if (mode === 'distort' || mode === 'arc' || mode === 'liquify') {
       // just the edges and a light middle cross: Distort and Arc act on the whole piece
       for (const v of [0, 1]) { lines.push([run((s) => warpAt(w, s, v)), 'edge']); lines.push([run((s) => warpAt(w, v, s)), 'edge']); }
       lines.push([run((s) => warpAt(w, s, 0.5)), 'mid']); lines.push([run((s) => warpAt(w, 0.5, s)), 'mid']);
@@ -121,7 +133,7 @@ export function createWarpPanel(api) {
     const at = [];
     if (drag) at.push([drag.x, drag.y]);
     for (const b of dots) {
-      const k = +b.dataset.k, mine = drag && drag.el === b, q = mine ? { x: drag.x, y: drag.y, ok: true } : api.spot(t, w.p[k * 2], w.p[k * 2 + 1]);
+      const k = +b.dataset.k, mine = drag && drag.el === b, [lx, ly] = mine ? [0, 0] : lift(w, k), q = mine ? { x: drag.x, y: drag.y, ok: true } : api.spot(t, w.p[k * 2] + lx, w.p[k * 2 + 1] + ly);
       if (!q || !q.ok || (!mine && at.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 20))) { b.hidden = true; continue; }
       if (!mine) at.push([q.x, q.y]);
       b.hidden = false; b.style.left = (q.x - vp.left) / vp.k + 'px'; b.style.top = (q.y - vp.top) / vp.k + 'px';
@@ -137,12 +149,116 @@ export function createWarpPanel(api) {
   }
   function close() {
     if (!open) return;
-    open = false; finishDrag();
+    open = false; finishDrag(); liqEnd(false);
     if (arcSnap) { arcSnap = false; api.draft(false); api.end(); }
     bar.hidden = true; host.hidden = true; pts.textContent = ''; svg.innerHTML = ''; dots = [];
     document.body.classList.remove('warping', 'warp-dragging');
     api.onClose();
   }
+
+  // ---------- Liquify ----------
+  // The frame point (in the warp's own frame, where the drawing is now) under a screen point: the
+  // nearest of a few points of the drawing on screen, then a few Newton steps through the skin's
+  // stretch there. null when the point is not over the tattoo.
+  function frameAt(t, w, X, Y) {
+    const f = warpFn(w), b = warpBounds(w);
+    let best = null, bd = Infinity;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      const [x, y] = f(j / 8, i / 8), q = api.spot(t, x, y); if (!q || !q.ok) continue;
+      const d = Math.hypot(q.x - X, q.y - Y); if (d < bd) { bd = d; best = [x, y]; }
+    }
+    if (!best) return null;
+    let c = best;
+    for (let it = 0; it < 6; it++) {
+      const q = api.spot(t, c[0], c[1]), J = api.jac(t, c[0], c[1]); if (!q || !J) break;
+      const dd = solve(J, X - q.x, Y - q.y); if (!dd) break;
+      c = [Math.min(b[2] + 0.5, Math.max(b[0] - 0.5, c[0] + dd[0])), Math.min(b[3] + 0.5, Math.max(b[1] - 0.5, c[1] + dd[1]))];
+      if (Math.hypot(dd[0], dd[1]) < 1e-4) break;
+    }
+    return c;
+  }
+  // the brush's reach in heights of the frame and which way round the view shows the frame, from the
+  // skin's stretch where the brush is, so the brush is the size of its ring on screen
+  function reachAt(t, w, c) {
+    const J = api.jac(t, c[0], c[1]); if (!J) return null;
+    const det = J[0][0] * J[1][1] - J[0][1] * J[1][0], asp = Math.max(0.05, t.aspect || 1), vp = api.vp();
+    const px = Math.sqrt(Math.abs(det) / asp); if (!(px > 1e-6)) return null;
+    return { J, r: (liqSize * vp.k / 2) / px, sign: det < 0 ? -1 : 1 };
+  }
+  function showRing(X, Y) {
+    if (!ring) return;
+    const vp = api.vp();
+    ring.hidden = false; ring.style.width = ring.style.height = liqSize + 'px';
+    ring.style.left = (X - vp.left) / vp.k + 'px'; ring.style.top = (Y - vp.top) / vp.k + 'px';
+  }
+  function dab(kind, at, move, k) {
+    const g = stroke; if (!g) return;
+    const next = skinDab(g.l, g.P, kind, at, g.r, k, { aspect: Math.max(0.05, g.t.aspect || 1), move, sign: g.sign });
+    if (next !== g.l) { g.l = next; g.dirty = true; }
+  }
+  function show() {
+    const g = stroke; if (!g || !g.dirty) return;
+    g.dirty = false;
+    if (!g.moved) { g.moved = true; api.begin(); api.draft(true); document.body.classList.add('warp-dragging'); }
+    const next = { n: g.w.n, p: g.w.p, l: g.l };
+    api.change((tt) => { put(tt, next); });
+  }
+  const strength = (e) => liqStr * (e && e.pointerType === 'pen' && e.pressure > 0 ? Math.min(1, Math.max(0.2, e.pressure * 1.5)) : 1);
+  // A stroke starts here when the Pencil, or a finger on the tattoo, comes down while Liquify is open
+  function liqDown(e) {
+    if (!open || mode !== 'liquify' || stroke || drag) return false;
+    const t = api.get(); if (!t || !api.canChange(t)) return false;
+    const w0 = warpOf(t), w = w0 || identityWarp(n), c = frameAt(t, w, e.clientX, e.clientY); if (!c) return false;
+    const R = reachAt(t, w, c); if (!R) return false;
+    const m = w.l ? w.l.m : LIQ_M;
+    stroke = { id: e.pointerId, t, w0, w, P: gridBase(gridFn(w), m), l: w.l || null, c, r: R.r, sign: R.sign, x: e.clientX, y: e.clientY, k: strength(e), moved: false, dirty: false, timer: 0, t0: performance.now() };
+    showRing(e.clientX, e.clientY);
+    if (liqTool !== 'push') {
+      dab(liqTool, c, [0, 0], stroke.k); show(); place();
+      // twirl, pinch, expand and put back keep working while the brush is held still
+      stroke.timer = setInterval(() => { const g = stroke; if (!g) return; dab(liqTool, g.c, [0, 0], g.k * 0.6); show(); place(); }, 50);
+    }
+    return true;
+  }
+  function liqMove(e) {
+    const g = stroke; if (!g || e.pointerId !== g.id) return;
+    const X = e.clientX, Y = e.clientY;
+    if (Math.hypot(X - g.x, Y - g.y) < 0.5) return;
+    showRing(X, Y);
+    const t = g.t, J = api.jac(t, g.c[0], g.c[1]), at = api.spot(t, g.c[0], g.c[1]);
+    // aim from where the brush's middle is on the skin, so it never drifts from under the finger
+    const fix = at && at.ok && Math.hypot(X - at.x, Y - at.y) < 160;
+    const dd = J && (fix ? solve(J, X - at.x, Y - at.y) : solve(J, X - g.x, Y - g.y));
+    g.x = X; g.y = Y; g.k = strength(e);
+    if (!dd) return;
+    const next = [g.c[0] + dd[0], g.c[1] + dd[1]];
+    let prev = g.c;
+    for (const p of dabsAlong(g.c, next, g.r)) {
+      if (liqTool === 'push') dab('push', p, [p[0] - prev[0], p[1] - prev[1]], g.k);
+      else dab(liqTool, p, [0, 0], g.k * 0.35);
+      prev = p;
+    }
+    g.c = next;
+    show(); place();
+  }
+  // the stroke ends: kept as one undo step, or taken back (keep false with takeBack) when a second
+  // finger comes down just after it started, so a pinch to zoom leaves the tattoo as it was
+  function liqEnd(keep = true, takeBack = false) {
+    const g = stroke; if (!g) return;
+    stroke = null; clearInterval(g.timer);
+    if (ring) ring.hidden = true;
+    document.body.classList.remove('warp-dragging');
+    if (!g.moved) return;
+    if (takeBack || !keep) { if (takeBack) api.change((tt) => { if (g.w0) put(tt, g.w0); else delete tt.warp; }); }
+    api.draft(false); api.end(); if (!takeBack) api.used('liquify', false); sync(); place();
+  }
+  for (const b of bar.querySelectorAll('[data-liq]')) b.addEventListener('click', () => {
+    liqTool = b.dataset.liq;
+    for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o === b));
+  });
+  const sizeEl = $('#warpLiqSize'), strEl = $('#warpLiqStr');
+  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; });
+  if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
 
   for (const b of bar.querySelectorAll('[data-wmode]')) b.addEventListener('click', () => setMode(b.dataset.wmode));
   for (const b of bar.querySelectorAll('[data-wn]')) b.addEventListener('click', () => {
@@ -152,7 +268,7 @@ export function createWarpPanel(api) {
     sync(); build(); place();
   });
   $('#warpReset').addEventListener('click', () => {
-    finishDrag();
+    finishDrag(); liqEnd();
     const t = api.get(); if (!t || !warpOf(t) || !api.canChange(t)) return;
     api.begin(); api.change((tt) => { delete tt.warp; }); api.end();
     $('#warpArc').value = 0; arcBase = null; arcKey = ''; sync(); place();
@@ -171,11 +287,13 @@ export function createWarpPanel(api) {
   arc.addEventListener('change', () => { if (!arcSnap) return; arcSnap = false; api.draft(false); api.end(); api.used('arc'); sync(); place(); });
 
   return { open: openPanel, close, place, isOpen: () => open, refresh: () => {
-    if (!open || drag) return;
+    if (!open || drag || stroke) return;
     const t = api.get(); if (!t) { close(); return; }
     // the slider keeps its place only while the shape is still the one it made (an undo or another
     // tattoo starts it again from the middle)
     if (t.id !== forId || (arcBase && warpKey(warpOf(t)) !== arcKey)) { arcBase = null; arcKey = ''; $('#warpArc').value = 0; }
     forId = t.id; const w = warpOf(t); n = w ? w.n : n; sync(); build(); place();
-  }, mode: () => mode };
+  }, mode: () => mode,
+  liqOn: () => open && mode === 'liquify' && !drag, liqReach: () => liqSize / 2, liqDown, liqMove, liqEnd, liqBusy: () => !!stroke,
+  liquify: () => ({ tool: liqTool, size: liqSize, strength: liqStr, stroke: stroke ? { r: stroke.r, c: stroke.c.slice(), sign: stroke.sign } : null }) };
 }

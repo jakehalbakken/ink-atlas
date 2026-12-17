@@ -1656,7 +1656,7 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   clearLiveGuides(); if (!$('#lookMenu').hidden) showLook(false);
   if (followId) stopFollow();
-  if (gest && gest.mode === 'draw' && gest.type === 'pen' && e.pointerType === 'touch') return; // a palm on the glass while the Pencil draws
+  if (gest && (gest.mode === 'draw' || gest.mode === 'liq') && gest.type === 'pen' && e.pointerType === 'touch') return; // a palm on the glass while the Pencil draws
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) {
     if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { gest = { mode: 'self', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, type: e.pointerType }; return; }
@@ -1664,6 +1664,8 @@ canvas.addEventListener('pointerdown', (e) => {
     const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10);
     const sc = t ? screenOf(new V3(...viewSpot(t).pos)) : { x: 0, y: 0 };
     if (onInk && poseView.motion.playing) poseView.pause(); // hold the pose still while the ink moves
+    // Bend and warp > Liquify: the Pencil or a finger on the tattoo pushes its lines about
+    if (warpPanel && warpPanel.liqOn() && onSelectedInk(e.clientX, e.clientY, Math.min(60, warpPanel.liqReach())) && warpPanel.liqDown(e)) { if (poseView.motion.playing) poseView.pause(); gest = { mode: 'liq', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     if (skinDraw && drawDown(e)) { gest = { mode: 'draw', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType }; return; }
     if (paint && hitBody(e.clientX, e.clientY)) { gest = { mode: 'paint', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: true, snap: false, type: e.pointerType, dab: new Set(), take: paintTake }; paintAt(e.clientX, e.clientY, gest.dab); return; }
     gest = { mode: onInk ? 'ink' : 'cam', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, ox: e.clientX - sc.x, oy: e.clientY - sc.y, type: e.pointerType };
@@ -1674,6 +1676,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (pts.size === 2 && gest) {
     const s = two();
     // two fingers that land together are a pan or zoom, not paint: take back the first finger's dab
+    if (gest.mode === 'liq') { warpPanel.liqEnd(true, performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a liquify stroke just begun is taken back
     if (gest.mode === 'draw') { drawUp(performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a stroke just begun is taken back
     if (gest.mode === 'paint') { if (paint && gest.dab && !gest.stroked && performance.now() - gest.t0 < 400) { for (const t of gest.dab) { if (gest.take) paint.tris.add(t); else paint.tris.delete(t); } showPaint(); } gest.mode = 'cam'; }
     // Fingers that land together arrive in no fixed order, so "two fingers starting on it"
@@ -1692,6 +1695,7 @@ canvas.addEventListener('pointermove', (e) => {
     const dx = e.clientX - gest.px, dy = e.clientY - gest.py; gest.px = e.clientX; gest.py = e.clientY;
     if (gest.hadTwo) return; // the finger left behind after a pinch or pan must not jerk the view or the ink
     if (gest.mode === 'draw') { drawMove(e); return; }
+    if (gest.mode === 'liq') { warpPanel.liqMove(e); return; }
     if (gest.mode === 'paint') { gest.stroked = gest.stroked || Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 12; paintAt(e.clientX, e.clientY, gest.stroked ? null : gest.dab); return; }
     if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < (gest.type === 'mouse' ? 4 : 9)) return;
     if (!gest.moved && !(viewLocked && gest.mode === 'cam')) handsOn(true);
@@ -1737,6 +1741,7 @@ function cancelGesture() {
   clearLiveGuides();
   const g = gest; gest = null; handsOn(false);
   if (g && g.mode === 'draw') drawUp(false);
+  if (g && g.mode === 'liq') warpPanel.liqEnd();
   const ids = [...pts.keys()]; pts.clear();
   for (const id of ids) { try { canvas.releasePointerCapture(id); } catch (_) { /* already released */ } }
   if (g?.snap) commit();
@@ -1751,6 +1756,7 @@ function endPointer(e) {
   if (pts.size > 0 || !gest) return;
   const g = gest; gest = null; handsOn(false);
   if (g.mode === 'draw') { drawUp(false); return; }
+  if (g.mode === 'liq') { warpPanel.liqEnd(); return; }
   if (g.mode === 'ink' && g.moved && !taught.has('move')) { learnt('move'); renderSheet(); }
   if (g.limb && g.moved && !taught.has('wrapMove')) { learnt('wrapMove'); renderSheet(); }
   if (g.snap) { commit(); }
@@ -2643,7 +2649,7 @@ async function cleanupSelectedNow(linked=false) {
   if (result.used?.includes('select')) markTried('cleanupSelect');
   if (result.used?.includes('move')) markTried('cleanupMove');
   // the Photoshop-style tools tick themselves in New to try when they are used
-  for (const [use, id] of [['wand', 'cleanupWand'], ['refine', 'cleanupWand'], ['background', 'cleanupBackground'], ['adjust', 'cleanupAdjust'], ['clone', 'cleanupClone'], ['history', 'cleanupHistory'], ['erase', 'cleanupBrushes'], ['restore', 'cleanupBrushes'], ['image', 'cleanupImage']]) if (result.used?.includes(use)) markTried(id);
+  for (const [use, id] of [['wand', 'cleanupWand'], ['refine', 'cleanupWand'], ['background', 'cleanupBackground'], ['adjust', 'cleanupAdjust'], ['clone', 'cleanupClone'], ['history', 'cleanupHistory'], ['erase', 'cleanupBrushes'], ['restore', 'cleanupBrushes'], ['image', 'cleanupImage'], ['liquify', 'liquifyCleanup']]) if (result.used?.includes(use)) markTried(id);
   if (typeof result.linked === 'boolean') linked = result.linked;
   const current = state.tattoos.find(x => x.id === id);
   if (!current || current.img !== prior) { clearDraft(); toast('The artwork changed while cleanup was open. Nothing was replaced.'); return; }
@@ -4263,6 +4269,8 @@ const SHOW = {
   selfEyes: () => { showLook(true); return ['#selfBtn', 'Tap How I see it. My eyes puts you behind your own eyes: drag to turn your head and eyes as far as they really go.']; },
   selfSeen: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then What I can’t see. The darker skin is what you need a mirror for.']; },
   selfMirror: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then Mirror selfie. Drag to turn, pinch to step closer, then Save picture.']; },
+  liquifySkin: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick Push, Twirl, Pinch, Expand or Put back, then paint over the tattoo with the Pencil or a finger.']; },
+  warpFine: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpGridRow', 'Pick 6 × 6 or 8 × 8 for a finer grid of dots.']; },
   warpInk: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpMode', 'Drag a dot on the grid to bend that part of the tattoo. Distort moves the corners in perspective, and Arc curves the whole piece.']; },
   blendModes: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkModes .lk-modes[aria-label=Darker]', 'Pick how the ink mixes with your skin, like a layer in Procreate or Photoshop. Multiply is the usual, Colour burn and Linear burn go deeper, Screen and Overlay lighten or punch it up. Done keeps it, and Undo puts it back.']; },
   inkColours: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkSliders', 'Slide Hue, Saturation, Brightness or Contrast and the ink changes on the body as you go. Recolour and Invert are just under. Your artwork file stays as it is.']; },
@@ -6934,7 +6942,7 @@ warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBo
   begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},
   draft:on=>{const t=sel();warpDraft=on&&t?t.id:null;if(!on)inkDirty=true;},
-  used:(m,held)=>{markTried('warpInk');if(held)markTried('warpHeld');},
+  used:(m,held)=>{markTried('warpInk');if(held)markTried('warpHeld');if(m==='liquify')markTried('liquifySkin');},
   onClose:()=>{warpDraft=null;renderSheetWarp();syncDecals();}});
 function openWarp(mode){const t=sel();if(!t||cannotMove(t)||t.hidden)return false;closePanels();cancelGesture();if(tapPlaceId){tapPlaceId=null;renderSheet();}const ok=warpPanel.open(mode);renderSheetWarp();syncDecals();if(ok&&!viewLocked){const a=warpSpot(t,0,0),b=warpSpot(t,1,1);if(!a||!b||Math.hypot(a.x-b.x,a.y-b.y)<260||!inSight(t)){const sp=viewSpot(t),z=shownSize(t);aimView(sp.pos,sp.normal,Math.max(z.width,z.width/z.aspect)*1.5+0.04);}}return ok;}
 function renderSheetWarp(){const b=$('#bWarp'),t=sel();if(!b||!t)return;const w=warpOf(t);b.setAttribute('aria-pressed',String(!!(warpPanel&&warpPanel.isOpen())));b.classList.toggle('has-warp',!!w);b.disabled=!!t.hidden;b.title=w?describeWarp(w):'Bend and warp';}
