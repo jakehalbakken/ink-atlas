@@ -22,4 +22,8 @@ assert.equal(line, 'It grows and shrinks with the skin: 7% bigger if you gain we
 assert.ok(/keeps its shape well/.test(changeLine([{ key: 'heavy', growth: 1.01 }])));
 assert.ok(/changes a lot/.test(changeLine([{ key: 'heavy', growth: 1.15 }])));
 assert.equal(changeLine([]), '');
+// QA batch 184: a spot that barely changes says so plainly, not "grows and shrinks: about the same"
+assert.equal(changeLine([{ key: 'slim', growth: 0.995 }, { key: 'heavy', growth: 1.01 }, { key: 'muscle', growth: 1.004 }]), 'It stays about the same size if you gain weight, lose weight or build muscle. This spot keeps its shape well.');
+assert.equal(changeLine([{ key: 'heavy', growth: 1.01 }]), 'It stays about the same size if you gain weight. This spot keeps its shape well.');
+assert.match(changeLine([{ key: 'heavy', growth: 1.03 }, { key: 'slim', growth: 0.995 }]), /^It grows and shrinks with the skin: 3% bigger if you gain weight, about the same if you lose some\./);
 console.log('body-change-unit ok');

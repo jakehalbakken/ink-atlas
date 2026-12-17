@@ -24,7 +24,7 @@ export default async function (p) {
   assert.ok(g.slim < 0.997 && g.slim > 0.75, 'slimmer shrinks it: ' + g.slim);
   assert.ok(g.muscle > 0.9 && g.muscle < 1.25, 'muscle changes it a little: ' + g.muscle);
   assert.ok(r.results[2].size[0] > r.results[0].size[0] && r.results[1].size[0] < r.results[0].size[0], 'sizes follow');
-  assert.ok(/^It grows and shrinks with the skin: /.test(r.line) && !/NaN|undefined/.test(r.line), r.line);
+  assert.ok(/^(It grows and shrinks with the skin: |It stays about the same size if you )/.test(r.line) && !/: about the same[^%]*about the same/.test(r.line) && !/NaN|undefined/.test(r.line), r.line);
   assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '[]').includes('bodyChange')), 'ticked');
   assert.equal(await p.evaluate(() => JSON.stringify(window.__ink.goal)), goal0, 'view unchanged');
   assert.equal(await p.evaluate(() => JSON.stringify(window.__ink.state())), before, 'project unchanged');

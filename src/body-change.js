@@ -46,6 +46,12 @@ export function changeLine(results) {
   if (by.slim != null) parts.push(`${growthWords(by.slim)} if you lose some`);
   if (by.muscle != null) parts.push(`${growthWords(by.muscle)} with more muscle`);
   if (!parts.length) return '';
+  // nothing changes enough to say: never "grows and shrinks: about the same, about the same" (QA batch 184)
+  if (results.every((r) => growthWords(r.growth) === 'about the same')) {
+    const ifs = [by.heavy != null && 'gain weight', by.slim != null && 'lose weight', by.muscle != null && 'build muscle'].filter(Boolean);
+    const list = ifs.length > 1 ? ifs.slice(0, -1).join(', ') + ' or ' + ifs.at(-1) : ifs[0];
+    return `It stays about the same size if you ${list}. This spot keeps its shape well.`;
+  }
   const most = Math.max(...results.map((r) => Math.abs(r.growth - 1)));
   const tail = most < 0.04 ? ' This spot keeps its shape well.' : most > 0.1 ? ' This spot changes a lot, so leave room round fine detail.' : '';
   return `It grows and shrinks with the skin: ${parts.join(', ')}.${tail}`;
