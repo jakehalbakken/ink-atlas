@@ -40,6 +40,7 @@ export function createWarpPanel(api) {
     if (m === 'arc') $('#warpArc').value = 0;
     $('#warpTip').textContent = TIPS[m];
     build(); place();
+    if (api.onMode) api.onMode(m);
   };
   const sync = () => {
     const t = api.get(); if (!t) return;

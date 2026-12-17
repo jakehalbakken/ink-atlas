@@ -23,7 +23,7 @@ export default async function (p) {
   const tat = (id) => p.evaluate((id) => JSON.parse(JSON.stringify(window.__ink.state().tattoos.find((x) => x.id === id))), id);
   const ink = (id) => p.evaluate((id) => window.__ink.inkOnSkin(id), id);
   const most = (w) => { let m = 0; const d = w && w.l ? w.l.d : []; for (let i = 0; i < d.length; i += 2) m = Math.max(m, Math.hypot(d[i], d[i + 1])); return m; };
-  const still = async () => { let prev = ''; for (let i = 0; i < 40; i++) { const now = JSON.stringify(await p.evaluate(() => window.__ink.cam())); if (now === prev) return; prev = now; await wait(250); } };
+  const still = async () => { await p.waitForFunction(() => window.__ink.settled(), { timeout: 10000 }).catch(() => {}); let prev = ''; for (let i = 0; i < 40; i++) { const now = JSON.stringify(await p.evaluate(() => window.__ink.cam())); if (now === prev) return; prev = now; await wait(250); } };
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const pick = async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); };
   await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(1200);
