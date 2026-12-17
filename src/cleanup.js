@@ -1108,6 +1108,13 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     // a box drawn either way, in whole pixels inside the picture (the exact size fields show it too)
     const boxOf = c => { const x = Math.max(0, Math.floor(Math.min(c.x, c.x + c.w))), y = Math.max(0, Math.floor(Math.min(c.y, c.y + c.h))); return { x, y, w: Math.max(1, Math.min(work.width - x, Math.round(Math.abs(c.w)))), h: Math.max(1, Math.min(work.height - y, Math.round(Math.abs(c.h)))) }; };
     const syncFields = () => { $('#ic-x').value = $('#ic-y').value = 0; $('#ic-w').value = work.width; $('#ic-h').value = work.height; };
+    // typing in the exact size boxes shows that box on the picture as you type, so you see what Crop to these keeps
+    // (QA batch 189); numbers that run past the picture hide it until they fit
+    for (const id of ['#ic-x', '#ic-y', '#ic-w', '#ic-h']) $(id).addEventListener('input', () => {
+      if (mode !== 'crop' || stroke) return;
+      try { crop = exactCrop({ x: Number($('#ic-x').value), y: Number($('#ic-y').value), w: Number($('#ic-w').value), h: Number($('#ic-h').value) }, work.width, work.height); } catch { crop = null; }
+      draw();
+    });
     const applyCrop = c => { const { x, y, w, h } = exactCrop(c, work.width, work.height); endLive(); snapshot('Crop'); merge(); rect = { x: rect.x + x, y: rect.y + y, w, h }; const p = wctx.getImageData(x, y, w, h), o = original.getContext('2d').getImageData(x, y, w, h); work.width = original.width = w; work.height = original.height = h; wctx.putImageData(p, 0, 0); original.getContext('2d').putImageData(o, 0, 0); crop = null; setSel(null); fit(); syncFields(); };
     const observer = new ResizeObserver(layout); observer.observe(stage);
 
