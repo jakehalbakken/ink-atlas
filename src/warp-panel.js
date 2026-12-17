@@ -262,6 +262,8 @@ export function createWarpPanel(api) {
   });
   const sizeEl = $('#warpLiqSize'), strEl = $('#warpLiqStr');
   if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; });
+  // [ and ] size the brush with a keyboard, as they do in Clean up and when drawing on the skin (QA batch 190)
+  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; return liqSize; };
   if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
 
   for (const b of bar.querySelectorAll('[data-pick]')) b.addEventListener('click', () => {
@@ -303,6 +305,6 @@ export function createWarpPanel(api) {
     forId = t.id; const w = warpOf(t); n = w ? w.n : n; sync(); build(); place();
   }, mode: () => mode,
   pickOn: () => open && mode === 'select' && !drag && !stroke, pickHow: () => pickHow, setMode: (m) => { if (open && TIPS[m]) setMode(m); },
-  liqOn: () => open && mode === 'liquify' && !drag, liqReach: () => liqSize / 2, liqDown, liqMove, liqEnd, liqBusy: () => !!stroke,
+  liqOn: () => open && mode === 'liquify' && !drag, liqSizeStep, liqReach: () => liqSize / 2, liqDown, liqMove, liqEnd, liqBusy: () => !!stroke,
   liquify: () => ({ tool: liqTool, size: liqSize, strength: liqStr, stroke: stroke ? { r: stroke.r, c: stroke.c.slice(), sign: stroke.sign } : null }) };
 }

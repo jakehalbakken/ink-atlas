@@ -2618,6 +2618,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'Delete' || k === 'Backspace') $('#bDel').click();
   else if (arrows[k] || k === '[' || k === ']' || k === '{' || k === '}' || k === '-' || k === '_' || k === '=' || k === '+') {
     if (arrows[k]) keyMove(t, arrows[k][0] * big, arrows[k][1] * big);
+    else if ('[]{}'.includes(k) && warpPanel && warpPanel.liqOn && warpPanel.liqOn()) warpPanel.liqSizeStep(']}'.includes(k)); // with Liquify up, [ and ] size the brush, Clean up's way (QA batch 190)
     else if ('[]{}'.includes(k)) { keyStep('turn'); t.rot = wrapAngle((t.rot || 0) + ('[{'.includes(k) ? -1 : 1) * (e.shiftKey ? 15 : 5) * Math.PI / 180); commit(); }
     else { const f = '-_'.includes(k) ? 1 / (e.shiftKey ? 1.2 : 1.05) : (e.shiftKey ? 1.2 : 1.05), nw = Math.min(0.9, Math.max(0.012, t.width * f)); if (Math.abs(nw - t.width) > 1e-9) { keyStep('size'); t.width = nw; commit(); } } // already at the smallest or biggest size: no step, Redo kept (QA batch 79)
   } else used = false;
@@ -4380,6 +4381,7 @@ const SHOW = {
   selfEyes: () => { showLook(true); return ['#selfBtn', 'Tap How I see it. My eyes puts you behind your own eyes: drag to turn your head and eyes as far as they really go.']; },
   selfSeen: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then What I can’t see. The darker skin is what you need a mirror for.']; },
   selfMirror: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then Mirror selfie. Drag to turn, pinch to step closer, then Save picture.']; },
+  liqKeys: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'With a keyboard, press ] for a bigger brush and [ for a smaller one.']; },
   liftPiece: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('select')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpPickHow', 'Draw a loop round part of the tattoo with the Pencil or a finger.']; },
   liquifySkin: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick Push, Twirl, Pinch, Expand or Put back, then paint over the tattoo with the Pencil or a finger.']; },
   warpFine: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpGridRow', 'Pick 6 × 6 or 8 × 8 for a finer grid of dots.']; },
