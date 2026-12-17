@@ -1584,7 +1584,13 @@ const pts = new Map();
 let handsOnTimer = 0;
 // a stroke on the skin (Liquify, a Select loop, drawing) holds the view where it is: any glide still
 // under way stops at once, so the ink under the Pencil never slides away mid stroke
-function holdView() { for (const k of ['phi', 'theta', 'r', 'tx', 'ty', 'tz']) goal[k] = cur[k]; goal.roll = cur.roll || 0; glide = false; }
+// A Liquify stroke or a Select loop on the skin never moves the view (QA batch on the pro tools): the
+// camera is held exactly where it was from the touch until the user next touches, scrolls or types,
+// so nothing that runs as the stroke is kept (the ink laid again, the save, the panels) can shift it.
+let heldCam = null, heldTill = 0;
+function holdView() { for (const k of ['phi', 'theta', 'r', 'tx', 'ty', 'tz']) goal[k] = cur[k]; goal.roll = cur.roll || 0; glide = false; heldCam = { ...cur, roll: cur.roll || 0 }; heldTill = Infinity; }
+function letViewGo(now) { if (!heldCam) return; if (now) heldTill = performance.now() + 2500; else heldCam = null; }
+for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, () => { if (heldCam && heldTill !== Infinity) heldCam = null; }, { capture: true, passive: true });
 function handsOn(on) { clearTimeout(handsOnTimer); if (on) document.body.classList.add('hands-on'); else handsOnTimer = setTimeout(() => { document.body.classList.remove("hands-on"); needsRender = true; }, 120); }
 let gest = null; let lastTap = { t: 0, x: 0, y: 0, empty: false };
 // Double-tap empty space for the full body (2026-11-25, Jake: "I want to be able to turn off the double tap to full screen
@@ -1682,8 +1688,8 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (pts.size === 2 && gest) {
     const s = two();
     // two fingers that land together are a pan or zoom, not paint: take back the first finger's dab
-    if (gest.mode === 'liq') { warpPanel.liqEnd(true, performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a liquify stroke just begun is taken back
-    if (gest.mode === 'pick') { pickEnd(false); gest.mode = 'cam'; } // two fingers: the view, and the loop is let go
+    if (gest.mode === 'liq') { warpPanel.liqEnd(true, performance.now() - gest.t0 < 450); gest.mode = 'cam'; letViewGo(); } // two fingers: the view, and a liquify stroke just begun is taken back
+    if (gest.mode === 'pick') { pickEnd(false); gest.mode = 'cam'; letViewGo(); } // two fingers: the view, and the loop is let go
     if (gest.mode === 'draw') { drawUp(performance.now() - gest.t0 < 450); gest.mode = 'cam'; } // two fingers: the view, and a stroke just begun is taken back
     if (gest.mode === 'paint') { if (paint && gest.dab && !gest.stroked && performance.now() - gest.t0 < 400) { for (const t of gest.dab) { if (gest.take) paint.tris.add(t); else paint.tris.delete(t); } showPaint(); } gest.mode = 'cam'; }
     // Fingers that land together arrive in no fixed order, so "two fingers starting on it"
@@ -1749,8 +1755,8 @@ function cancelGesture() {
   clearLiveGuides();
   const g = gest; gest = null; handsOn(false);
   if (g && g.mode === 'draw') drawUp(false);
-  if (g && g.mode === 'liq') warpPanel.liqEnd();
-  if (g && g.mode === 'pick') pickEnd(false);
+  if (g && g.mode === 'liq') { warpPanel.liqEnd(); letViewGo(true); }
+  if (g && g.mode === 'pick') { pickEnd(false); letViewGo(true); }
   const ids = [...pts.keys()]; pts.clear();
   for (const id of ids) { try { canvas.releasePointerCapture(id); } catch (_) { /* already released */ } }
   if (g?.snap) commit();
@@ -1765,8 +1771,8 @@ function endPointer(e) {
   if (pts.size > 0 || !gest) return;
   const g = gest; gest = null; handsOn(false);
   if (g.mode === 'draw') { drawUp(false); return; }
-  if (g.mode === 'liq') { warpPanel.liqEnd(); return; }
-  if (g.mode === 'pick') { pickEnd(true); return; }
+  if (g.mode === 'liq') { warpPanel.liqEnd(); letViewGo(true); return; }
+  if (g.mode === 'pick') { pickEnd(true); letViewGo(true); return; }
   if (g.mode === 'ink' && g.moved && !taught.has('move')) { learnt('move'); renderSheet(); }
   if (g.limb && g.moved && !taught.has('wrapMove')) { learnt('wrapMove'); renderSheet(); }
   if (g.snap) { commit(); }
@@ -7040,7 +7046,7 @@ $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.
 let warpRedo=null;
 warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,
   canChange:t=>!!t&&!cannotMove(t)&&!t.hidden,
-  begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();},
+  begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();inkDirty=true;needsRender=true;/* and laid once more on the next frame, at full size, once every finger is off (QA batch on the pro tools: a read straight after a drag found the old ink) */},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},
   draft:on=>{const t=sel();warpDraft=on&&t?t.id:null;if(!on)inkDirty=true;},
   used:(m,held)=>{markTried('warpInk');if(held)markTried('warpHeld');if(m==='liquify')markTried('liquifySkin');},
@@ -9007,6 +9013,7 @@ function tick(now) {
     saveAsYouGo();
   }
   if (Math.abs(goalInset - curInset) > 0.5) { curInset += (goalInset - curInset) * (1 - Math.exp(-dt * 12)); if (Math.abs(goalInset - curInset) <= 0.5) curInset = goalInset; applyInset(); needsRender = true; }
+  if (heldCam) { if (now > heldTill) heldCam = null; else { Object.assign(cur, heldCam); Object.assign(goal, heldCam); glide = false; } }
   const moving = stepCam(dt); camMoving = moving;
   if (moving || needsRender) { needsRender = false; drawFrame(); if(liveGuidePlan)drawLiveGuides(); placeHandles(); if (warpPanel && warpPanel.isOpen()) warpPanel.place(); if (tape.on) placeTape(); if (pins.on) placePins(); if (pointing.els.length) placePoints(); }
   requestAnimationFrame(tick);

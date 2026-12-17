@@ -26,6 +26,8 @@ export default async function (p) {
   // until the view has stopped gliding (opening frames a small tattoo)
   const still = async () => { let prev = ''; for (let i = 0; i < 40; i++) { const now = JSON.stringify(await p.evaluate(() => window.__ink.cam())); if (now === prev) return; prev = now; await wait(250); } };
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // until the ink on the skin has been laid again after a drag (two reads the same, a fifth of a second apart)
+  const settled = async (id) => { let prev = ''; for (let i = 0; i < 20; i++) { const now = JSON.stringify(await ink(id)); if (now === prev) return JSON.parse(now); prev = now; await wait(200); } return JSON.parse(prev); };
   await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(1200);
 
   let id = null;
@@ -39,7 +41,7 @@ export default async function (p) {
     if ((await tat(id)).warp) { await p.evaluate(() => { document.querySelector('#bWarp').click(); }); await wait(300); await p.click('#warpReset'); await wait(400); await p.click('#warpDone'); await wait(300); }
     // close up, so the grid is big enough to grab
     await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })(`#ldList .ld-tat[data-id="${id}"]`); await wait(1400);
-    const t0 = await tat(id), ink0 = await ink(id), size0 = await p.$eval('#size', (e) => e.textContent);
+    const t0 = await tat(id), ink0 = await settled(id), size0 = await p.$eval('#size', (e) => e.textContent);
     assert.ok(ink0 && ink0.area > 0, 'the ink is on the skin');
 
     // 1. the tile, the bar and the grid
@@ -71,7 +73,7 @@ export default async function (p) {
     assert.equal(t1.width, t0.width, 'the size is the same'); assert.deepEqual(t1.pos, t0.pos, 'the place is the same'); assert.equal(t1.img, t0.img, 'the artwork never changes');
     dots = await dotsNow(); const after = dots.find((d) => d.k === edge.k);
     assert.ok(Math.hypot(after.x - (edge.x + ux * 60), after.y - (edge.y + uy * 60)) < 22, 'the dot lands where the finger let go at ' + W + ': ' + Math.hypot(after.x - (edge.x + ux * 60), after.y - (edge.y + uy * 60)).toFixed(1));
-    const ink1 = await ink(id);
+    const ink1 = await settled(id);
     assert.ok(ink1.area > ink0.area * 1.02 || dist(ink1.c, ink0.c) > 0.002, `the ink on the skin bends (area ${ink0.area.toFixed(5)} to ${ink1.area.toFixed(5)}, moved ${(dist(ink1.c, ink0.c) * 1000).toFixed(1)} mm)`);
     // one undo step
     await p.click('#undo'); await wait(800);

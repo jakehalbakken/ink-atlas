@@ -413,18 +413,24 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     let openingHint = false; // the first-open hint names one tool, so it goes when another tool is picked
     const say = (text, hold = false) => { openingHint = false; status.textContent = text; status.classList.toggle('on', !!text); clearTimeout(statusTimer); if (text && !hold) statusTimer = setTimeout(() => status.classList.remove('on'), 4200); };
     const setImage = image => { const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight)); work.width = Math.max(1, Math.round(image.naturalWidth * scale)); work.height = Math.max(1, Math.round(image.naturalHeight * scale)); wctx.drawImage(image, 0, 0, work.width, work.height); original.width = work.width; original.height = work.height; original.getContext('2d').drawImage(work, 0, 0); full.width = baseline.width = work.width; full.height = baseline.height = work.height; full.getContext('2d').drawImage(work, 0, 0); baseline.getContext('2d').drawImage(work, 0, 0); rect = { x: 0, y: 0, w: work.width, h: work.height }; };
+    // Liquify keeps one field of offsets over the picture from the stroke that started it (see liqField);
+    // each undo step keeps a copy of it, so an undo or redo puts the field back with the picture
+    let liqState = null;
+    const copyField = (F) => ({ ...F, x: F.x.slice(), y: F.y.slice() });
+    const liqNow = () => (liqState && liqState.ver === versionOf(work) && liqState.F.w === work.width && liqState.F.h === work.height ? { base: liqState.base, F: copyField(liqState.F) } : null);
     const merge = () => { const ctx = full.getContext('2d'); ctx.clearRect(rect.x, rect.y, rect.w, rect.h); ctx.drawImage(work, rect.x, rect.y); };
     // Undo steps share every picture that did not change since the step before (most steps change one
     // of the four), and all of them together stay under one budget: four full copies a step ran the iPad
     // out of memory on big pictures and it closed the page (2026-11-25).
     const reads = {}, readOf = (c, g, key) => reuseRead(reads, key, versionOf(c), c.width, c.height, () => g.getImageData(0, 0, c.width, c.height));
-    const capture = () => ({ fw: full.width, fh: full.height, full: readOf(full, full.getContext('2d'), 'full'), baseline: readOf(baseline, baseline.getContext('2d'), 'baseline'), rect: { ...rect }, w: work.width, h: work.height, pixels: readOf(work, wctx, 'work'), original: readOf(original, original.getContext('2d'), 'original'), sel, ref: { ...ref }, float: float ? { ...float, T: { ...float.T } } : null });
+    const capture = () => ({ fw: full.width, fh: full.height, full: readOf(full, full.getContext('2d'), 'full'), baseline: readOf(baseline, baseline.getContext('2d'), 'baseline'), rect: { ...rect }, w: work.width, h: work.height, pixels: readOf(work, wctx, 'work'), original: readOf(original, original.getContext('2d'), 'original'), sel, ref: { ...ref }, float: float ? { ...float, T: { ...float.T } } : null, liq: liqNow() });
     const trim = stack => trimStack(stack, [stack === history ? future : history]);
     let stepLabel = 'Edit';
     const snapshot = (label = stepLabel) => { history.push({ ...capture(), label }); trim(history); future = []; renderHistory(); };
     const restore = state => { work.width = original.width = state.w; work.height = original.height = state.h; wctx.putImageData(state.pixels, 0, 0); original.getContext('2d').putImageData(state.original, 0, 0); full.width = baseline.width = state.fw; full.height = baseline.height = state.fh; full.getContext('2d').putImageData(state.full, 0, 0); baseline.getContext('2d').putImageData(state.baseline, 0, 0);
       for (const [c, key, d] of [[work, 'work', state.pixels], [original, 'original', state.original], [full, 'full', state.full], [baseline, 'baseline', state.baseline]]) reads[key] = { v: versionOf(c), d }; // what is on them now is exactly that step's pictures
-      rect = { ...state.rect }; crop = null; sel = state.sel || null; selVer++; ref = { ...state.ref }; float = state.float ? { ...state.float, T: { ...state.float.T } } : null; nudge = null; };
+      rect = { ...state.rect }; crop = null; sel = state.sel || null; selVer++; ref = { ...state.ref }; float = state.float ? { ...state.float, T: { ...state.float.T } } : null; nudge = null;
+      liqState = state.liq ? { base: state.liq.base, F: copyField(state.liq.F), ver: versionOf(work) } : null; }; // the Liquify field that step had, so Put back still reaches every stroke after an undo or redo
     // a selection change alone is a light undo step: only the selection is kept
     const snapshotSel = (label = 'Selection') => { history.push({ selOnly: true, sel, label }); trim(history); future = []; renderHistory(); };
     const restoreEntry = e => { if (e.selOnly) { sel = e.sel && e.sel.length === work.width * work.height ? e.sel : null; selVer++; } else restore(e); };
@@ -486,7 +492,6 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     // Liquify keeps one field of offsets over the picture from the stroke that started it, so later strokes
     // build on it and Put back can paint every one of them home. Anything else that changes the picture
     // (another tool, an undo) starts a fresh field from the picture as it is then.
-    let liqState = null;
     const liqField = () => {
       const w = work.width, h = work.height;
       if (!liqState || liqState.ver !== versionOf(work) || liqState.F.w !== w || liqState.F.h !== h) liqState = { base: wctx.getImageData(0, 0, w, h).data.slice(), F: pixelField(w, h), ver: -1 };
