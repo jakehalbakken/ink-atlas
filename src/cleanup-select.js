@@ -14,6 +14,20 @@ export function rectMask(w, h, box) {
   return m;
 }
 
+// An oval filling the box: pixels whose middle is inside the ellipse are selected.
+export function ellipseMask(w, h, box) {
+  need(w, h); const m = new Uint8Array(w * h);
+  const x0 = Math.min(box.x, box.x + box.w), y0 = Math.min(box.y, box.y + box.h), rx = Math.abs(box.w) / 2, ry = Math.abs(box.h) / 2;
+  if (rx < 0.5 || ry < 0.5) return m;
+  const cx = x0 + rx, cy = y0 + ry;
+  for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(h, Math.ceil(cy + ry)); y++) {
+    const t = (y + 0.5 - cy) / ry; if (Math.abs(t) > 1) continue;
+    const half = rx * Math.sqrt(1 - t * t), a = Math.max(0, Math.ceil(cx - half - 0.5)), b = Math.min(w, Math.ceil(cx + half - 0.5));
+    if (b > a) m.fill(255, y * w + a, y * w + b);
+  }
+  return m;
+}
+
 // A freehand loop, closed from its last point back to its first. Pixels whose middle is inside
 // (even-odd rule) are selected, one scanline at a time.
 export function lassoMask(w, h, points) {
@@ -169,4 +183,15 @@ export function moveWords(T0, T, w, h, ppi) {
   const size = ppi > 0 ? `${(w * T.s / ppi).toFixed(2)} × ${(h * T.s / ppi).toFixed(2)} in` : `${Math.round(w * T.s)} × ${Math.round(h * T.s)} px`;
   let deg = Math.round((T.rot * 180 / Math.PI) % 360); if (deg > 180) deg -= 360; if (deg <= -180) deg += 360;
   return `${moved} · ${size}${Math.abs(T.s - 1) > 0.004 ? ` (${Math.round(T.s * 100)}%)` : ''}${deg ? ` · turned ${deg}°` : ''}${T.fx < 0 ? ' · flipped across' : ''}${T.fy < 0 ? ' · flipped up and down' : ''}`;
+}
+
+// A lifted piece whose shape was changed (Distort or Warp) is drawn from a new picture that covers
+// box = [x0, y0, x1, y1] of the piece's own frame (0..1 across and down). This is that picture's own
+// frame: its middle where it lands in the main picture and its size in the piece's pixels, so it is
+// placed, grown into and drawn exactly as an unchanged piece is.
+export function warpedFrame(T, w, h, box) {
+  if (!box) return { T, w, h };
+  const [x0, y0, x1, y1] = box, dx = ((x0 + x1) / 2 - 0.5) * w * T.s * T.fx, dy = ((y0 + y1) / 2 - 0.5) * h * T.s * T.fy;
+  const c = Math.cos(T.rot), s = Math.sin(T.rot);
+  return { T: { ...T, cx: T.cx + dx * c - dy * s, cy: T.cy + dx * s + dy * c }, w: Math.max(1, (x1 - x0) * w), h: Math.max(1, (y1 - y0) * h) };
 }

@@ -1,6 +1,6 @@
 // Selection and transform maths for Clean up (src/cleanup-select.js). Run: node tools/tests/cleanup-select-unit.mjs
 import assert from 'node:assert/strict';
-import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, identityFor, placePoint, pieceToLocal, placedBounds, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from '../../src/cleanup-select.js';
+import { rectMask, lassoMask, ellipseMask, warpedFrame, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, identityFor, placePoint, pieceToLocal, placedBounds, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from '../../src/cleanup-select.js';
 
 const W = 40, H = 20, count = (m) => m.reduce((n, v) => n + (v ? 1 : 0), 0);
 // a box drawn either way
@@ -52,4 +52,21 @@ assert(Math.abs(t2.s - 2) < 1e-9 && Math.abs(t2.rot - Math.PI / 2) < 1e-9 && Mat
 // words
 assert.equal(moveWords(T0, { ...T0, cx: T0.cx + 50 }, 100, 50, 100), 'Moved 0.50 in right · 1.00 × 0.50 in');
 assert.equal(moveWords(T0, { ...T0, cy: T0.cy - 12, s: 1.5, rot: -Math.PI / 2, fx: -1 }, 10, 10, 0), 'Moved 12 px up · 15 × 15 px (150%) · turned -90° · flipped across');
-console.log('PASS cleanup-select-unit: box, lasso, tap a piece, add and take away, transform maths, grow to fit, snapping, words');
+// an oval drawn either way is about pi/4 of its box, symmetric, clipped to the picture
+const ov = ellipseMask(W, H, { x: 0, y: 0, w: 20, h: 10 });
+assert(Math.abs(count(ov) - Math.PI * 50) < 8, 'oval area ' + count(ov));
+assert.deepEqual(ellipseMask(W, H, { x: 20, y: 10, w: -20, h: -10 }), ov);
+for (let y = 0; y < 10; y++) for (let x = 0; x < 20; x++) assert.equal(ov[y * W + x], ov[(9 - y) * W + (19 - x)], 'oval is symmetric');
+assert.equal(count(ellipseMask(W, H, { x: 3, y: 3, w: 0.4, h: 8 })), 0, 'a sliver selects nothing');
+assert(count(ellipseMask(W, H, { x: -40, y: -40, w: 120, h: 100 })) === W * H, 'a huge oval covers the picture');
+// a warp box moves the frame's middle in the piece's own turned and flipped frame, and sizes it to the box
+{
+  const T = { cx: 50, cy: 50, s: 2, rot: Math.PI / 2, fx: -1, fy: 1 }, w = 10, h = 20;
+  const same = warpedFrame(T, w, h, [0, 0, 1, 1]); assert.deepEqual(same.T, T); assert.equal(same.w, 10); assert.equal(same.h, 20);
+  const f = warpedFrame(T, w, h, [0.5, -0.25, 1.5, 0.75]), want = placePoint(T, w, h, w, 0.25 * h);
+  assert(Math.abs(f.T.cx - want.x) < 1e-9 && Math.abs(f.T.cy - want.y) < 1e-9, JSON.stringify([f.T, want]));
+  assert.equal(f.w, 10); assert.equal(f.h, 20);
+  const big = warpedFrame(T, w, h, [-0.5, 0, 1.5, 1]); assert.equal(big.w, 20); assert.equal(big.T.cx, T.cx); assert.equal(big.T.cy, T.cy);
+  assert.equal(warpedFrame(T, w, h, null).T, T);
+}
+console.log('PASS cleanup-select-unit: box, lasso, oval, warp frames, tap a piece, add and take away, transform maths, grow to fit, snapping, words');

@@ -1162,3 +1162,10 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 - Clean up has a Liquify tool (key Q) with the same brushes, size, Strength and Pencil pressure, each stroke one undo step, only inside a selection when there is one.
 - Tests: `liquify-unit.mjs` (passes here), t360 and `cleanup-liquify.test.mjs` written, not yet run (need Chrome); t125 and t200 now count eleven Clean up tools. New to try: liquifySkin, liquifyCleanup, warpFine.
 - Not checked on the iPad yet. Next batches: transform on a Clean up selection (distort, perspective, warp mesh), ellipse select and feather; then selecting part of a tattoo on the skin to move, warp or liquify on its own.
+
+## 2026-12-17 Distort, Warp and Oval select in Clean up (built, not live)
+
+- Move in Clean up has a Dragging switch: Move and size, Distort (four corners, perspective) and Warp (4 by 4 grid). Each point drag is one undo step, Reset shape puts the shape back, Place it draws the bent piece in and grows the picture if it reaches past the edge. Built on the Bend and warp grid maths, so nothing new is stored.
+- Select has Oval beside Box and Freehand loop.
+- Tests: `cleanup-select-unit.mjs` (oval mask, warped frame), `cleanup-reshape.test.mjs` (both iPad orientations). Not yet run in Chrome or checked on the iPad.
+- Next: selection on the skin (lasso part of a tattoo into its own layer, then move, warp or liquify it).

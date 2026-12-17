@@ -2,7 +2,8 @@
 import { cutText } from './text-fit.js';
 import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, wandMask, growSimilar, selectSimilar, refineMask, borderColor, removeBackground, brightnessContrast, levels, curveLut, threshold, sharpen, blur, applyMasked, histogram, autoLevels , cropHit, dragCrop } from './cleanup-tools.js';
 import { createMultiTap } from './multi-tap.js';
-import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, inkBounds, identityFor, pieceToLocal, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from './cleanup-select.js';
+import { rectMask, lassoMask, ellipseMask, warpedFrame, placePoint, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, inkBounds, identityFor, pieceToLocal, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from './cleanup-select.js';
+import { identityWarp, isIdentity, warpBounds, warpKey, warpFn, renderWarp, movePoint, distortCorner, cornerIndexes } from './ink-warp.js';
 import { trimStack, reuseRead } from './cleanup-memory.js';
 import { writeDraft, clearDraft } from './cleanup-draft.js';
 import { plainWhy } from './plain-why.js';
@@ -148,7 +149,7 @@ const icon = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="no
 const TOOLS = [
   ['select', 'Select', 'Tap a piece of the design to select it, or drag a box or a loop round what you want.'],
   ['wand', 'Magic wand', 'Tap a colour to select it. Tolerance sets how close a colour has to be. Shift adds, Alt takes away.'],
-  ['move', 'Move', 'Drag the selection to move it. The corners size it, the dot above turns it, and two fingers on it do both. With nothing selected, the whole picture moves.'],
+  ['move', 'Move', 'Drag the selection to move it. The corners size it, the dot above turns it, and two fingers on it do both. With nothing selected, the whole picture moves. Distort and Warp under Dragging bend it by its corners or a grid.'],
   ['crop', 'Crop', 'Drag a box round what to keep, starting anywhere. Drag inside it to move it, or a corner or edge to resize it, then Crop. With a keyboard, Return crops and Escape clears the box.'],
   ['cutout', 'Cut out', 'Tap the design to keep it and lose everything round it. Tap more parts to add them.'],
   ['color', 'Background', 'Remove background takes away the colour round the edge in one tap, and the slider shows the result as you slide. Or tap a colour on the picture to remove just that.'],
@@ -163,7 +164,7 @@ const TOOL_GROUPS = [['select', 'wand', 'move', 'crop'], ['cutout', 'color', 'er
 const BRUSH_TOOLS = ['erase', 'restore', 'clone', 'liquify'];
 const TOOL_KEYS = { m: 'select', w: 'wand', v: 'move', c: 'crop', u: 'cutout', b: 'color', e: 'erase', r: 'restore', s: 'clone', q: 'liquify', a: 'adjust', l: 'adjust' };
 const ADJUSTS = [['lines', 'Darker lines'], ['light', 'Light'], ['levels', 'Levels'], ['curves', 'Curves'], ['threshold', 'Threshold'], ['sharpen', 'Sharpen'], ['blur', 'Blur']];
-const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2'];
+const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2', 'wdot'];
 const CROP_KINDS = ['crop', 'cropmove', 'cropedge'];
 
 const STYLE = `
@@ -271,6 +272,11 @@ const STYLE = `
 #ink-cleanup .ic-xbox [data-handle]::after{content:'';position:absolute;left:15px;top:15px;width:14px;height:14px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 1px 4px rgba(0,0,0,.4)}
 #ink-cleanup .ic-xbox .h-tl{left:0;top:0}#ink-cleanup .ic-xbox .h-tr{left:100%;top:0;cursor:nesw-resize}#ink-cleanup .ic-xbox .h-br{left:100%;top:100%}#ink-cleanup .ic-xbox .h-bl{left:0;top:100%;cursor:nesw-resize}
 #ink-cleanup .ic-xbox .h-turn{left:50%;top:-36px;cursor:grab}#ink-cleanup .ic-xbox .h-turn::after{border-radius:50%;background:var(--ic-accent)}
+#ink-cleanup .ic-wgrid{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;display:none}
+#ink-cleanup .ic-wgrid path{fill:none;stroke:#fff;stroke-width:1.2;opacity:.85;filter:drop-shadow(0 0 1px rgba(0,0,0,.8))}
+#ink-cleanup .ic-wdots{position:absolute;left:0;top:0;width:0;height:0;display:none}
+#ink-cleanup .ic-wdots [data-wdot]{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;cursor:move}
+#ink-cleanup .ic-wdots [data-wdot]::after{content:'';position:absolute;left:14px;top:14px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--ic-accent),0 1px 4px rgba(0,0,0,.45)}
 #ink-cleanup .ic-xbox .h-stick{position:absolute;left:50%;top:-36px;height:36px;border-left:1.5px solid #fff;pointer-events:none}
 #ink-cleanup .ic-readout{margin:0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 #ink-cleanup .ic-sec .ic-hint[hidden]{display:none}
@@ -318,7 +324,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
  <div class="ic-side"><button type="button" class="ic-icon ic-plain" data-action="undo" aria-label="Undo" title="Undo" disabled>${icon('undo')}</button><button type="button" class="ic-icon ic-plain" data-action="redo" aria-label="Redo" title="Redo" disabled>${icon('redo')}</button><button type="button" class="ic-icon ic-plain" data-action="history" aria-pressed="false" aria-label="History" title="History (Y)">${icon('history')}</button><button type="button" class="ic-icon ic-plain" data-action="compare" aria-pressed="false" aria-label="Show original" title="Show original: tap, or press and hold">${icon('compare')}</button><button type="button" class="ic-primary" data-action="apply">Done</button>
   <div class="ic-history" role="dialog" aria-label="History" hidden><h3>History</h3><div data-history-list></div></div></div>
 </header>
-<div class="ic-work"><canvas aria-label="Tattoo picture"></canvas><canvas class="ic-sel" aria-hidden="true"></canvas><canvas class="ic-float" aria-hidden="true"></canvas><div class="ic-xbox"><span class="h-stick"></span><span data-handle="turn" class="h-turn" aria-label="Turn"></span><span data-handle="scale" class="h-tl"></span><span data-handle="scale" class="h-tr"></span><span data-handle="scale" class="h-br"></span><span data-handle="scale" class="h-bl"></span></div><div class="ic-cropbox"></div><div class="ic-ring"></div><div class="ic-src" aria-hidden="true"></div><p class="ic-status" role="status" aria-live="polite"></p>
+<div class="ic-work"><canvas aria-label="Tattoo picture"></canvas><canvas class="ic-sel" aria-hidden="true"></canvas><canvas class="ic-float" aria-hidden="true"></canvas><div class="ic-xbox"><span class="h-stick"></span><span data-handle="turn" class="h-turn" aria-label="Turn"></span><span data-handle="scale" class="h-tl"></span><span data-handle="scale" class="h-tr"></span><span data-handle="scale" class="h-br"></span><span data-handle="scale" class="h-bl"></span></div><svg class="ic-wgrid" aria-hidden="true"><path></path></svg><div class="ic-wdots" aria-label="Shape points"></div><div class="ic-cropbox"></div><div class="ic-ring"></div><div class="ic-src" aria-hidden="true"></div><p class="ic-status" role="status" aria-live="polite"></p>
  <div class="ic-view"><button type="button" class="ic-icon" data-action="backdrop" aria-label="Change the backdrop" title="Backdrop">${icon('backdrop')}</button><select id="ic-backdrop" aria-label="Backdrop"><option value="checker">Checker</option><option value="white">White</option><option value="dark">Dark</option></select><button type="button" class="ic-icon" data-action="zoomout" aria-label="Zoom out">${icon('minus')}</button><button type="button" class="ic-icon" data-action="fit" aria-label="Fit the picture" title="Fit"><output id="ic-zoom">100%</output></button><button type="button" class="ic-icon" data-action="zoomin" aria-label="Zoom in">${icon('plus')}</button></div>
 </div>
 <div class="ic-dock">
@@ -342,7 +348,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
    <label class="ic-switch">Only the Pencil draws<input id="ic-stylus-only" type="checkbox"></label>
    <label class="ic-switch">Press harder for a bigger brush<input id="ic-pressure" type="checkbox"></label><p class="ic-hint" data-hint-sel hidden>Only the selected part changes. Clear the selection in Select to work on all of it.</p></div>
   <div class="ic-sec" data-for="select">${hint('select')}
-   <div class="ic-seg-label">Drag to draw</div><div class="ic-seg" data-select="ic-sel-shape"></div><select id="ic-sel-shape" aria-label="What a drag draws"><option value="box">Box</option><option value="lasso">Freehand loop</option></select>
+   <div class="ic-seg-label">Drag to draw</div><div class="ic-seg" data-select="ic-sel-shape"></div><select id="ic-sel-shape" aria-label="What a drag draws"><option value="box">Box</option><option value="oval">Oval</option><option value="lasso">Freehand loop</option></select>
    <label class="ic-field">Tap joins bits closer than<ink-slider id="ic-sel-reach" min="0" max="60" step="1" value="2" default="2" unit=" px" aria-label="Gaps a tap joins"></ink-slider></label></div>
   <div class="ic-sec" data-for="wand">${hint('wand')}
    ${slider('ic-wand-tol', 'Tolerance', 0, 255, 32)}
@@ -357,8 +363,10 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     <label class="ic-field">Feather<ink-slider id="ic-rf-feather" min="0" max="40" step="1" value="0" default="0" unit=" px" aria-label="Feather"></ink-slider></label>
     <p class="ic-hint">Shift moves the edge out or in, Smooth rounds off jagged edges, Feather softens it. It shows as you slide.</p></div></details></div>
   <div class="ic-sec" data-for="move">${hint('move')}<p class="ic-readout" data-readout>Nothing to move</p>
+   <div class="ic-seg-label">Dragging</div><div class="ic-seg" data-select="ic-move-shape"></div><select id="ic-move-shape" aria-label="What dragging does"><option value="free">Move and size</option><option value="distort">Distort</option><option value="warp">Warp</option></select><p class="ic-hint" data-shape-hint hidden></p>
    <div class="ic-layer" data-layer hidden><label class="ic-field">Opacity<ink-slider id="ic-layer-opacity" min="0" max="100" step="1" value="100" default="100" unit="%" aria-label="Opacity"></ink-slider></label><label class="ic-field">Blend<select id="ic-layer-blend" class="ic-pick" aria-label="Blend"><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="darken">Darken</option><option value="color-burn">Colour burn</option><option value="screen">Screen</option><option value="lighten">Lighten</option><option value="color-dodge">Colour dodge</option><option value="overlay">Overlay</option><option value="soft-light">Soft light</option><option value="hard-light">Hard light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="hue">Hue</option><option value="saturation">Saturation</option><option value="color">Colour</option><option value="luminosity">Luminosity</option></select></label></div>
    <div class="ic-row"><button type="button" data-action="flipx">Flip across</button><button type="button" data-action="flipy">Flip up and down</button><button type="button" data-action="turn90">Turn 90°</button></div>
+   <div class="ic-row" data-shape-only hidden><button type="button" data-action="unwarp">Reset shape</button></div>
    <div class="ic-row"><button type="button" data-action="duplicate">Duplicate</button><button type="button" data-action="putback">Put it back</button><button type="button" class="ic-danger" data-action="seldelete" data-float-only hidden>Delete it</button><button type="button" class="ic-primary" data-action="place">Place it</button></div>
    <div class="ic-row"><button type="button" data-action="addimage">Add an image</button><button type="button" data-action="pasteimage">Paste a picture</button></div>
    <label class="ic-switch">Snap straight across or up and down<input id="ic-snap" type="checkbox" checked></label>
@@ -383,7 +391,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     (document.querySelector('#viewport') || document.body).append(host);
     const $ = (s) => host.querySelector(s);
     const view = $('canvas'), work = canvasOf(1, 1), original = canvasOf(1, 1), wctx = work.getContext('2d', { willReadFrequently: true });
-    const selOver = $('canvas.ic-sel'), floatView = $('canvas.ic-float'), xbox = $('.ic-xbox');
+    const selOver = $('canvas.ic-sel'), floatView = $('canvas.ic-float'), xbox = $('.ic-xbox'), wdots = $('.ic-wdots'), wgrid = $('.ic-wgrid');
     let sel = null, selVer = 0, float = null, pendingBox = null, ref = { x: 0, y: 0, w: 1, h: 1 }, nudge = null, lookCache = null, selCache = null, infoCache = null; const used = new Set();
     const status = $('.ic-status'), stage = $('.ic-work'), ring = $('.ic-ring'), cropbox = $('.ic-cropbox'), confirmBox = $('.ic-confirm');
     const full = canvasOf(1, 1), baseline = canvasOf(1, 1); let rect = { x: 0, y: 0, w: 1, h: 1 };
@@ -556,10 +564,31 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const selCanvas = () => { if (!sel) return null; if (!selCache || selCache.ver !== selVer) selCache = { ver: selVer, c: maskCanvas(sel, work.width, work.height) }; return selCache.c; };
     const setSel = m => { sel = m && m.length === work.width * work.height && !isEmptyMask(m) ? m : null; selVer++; };
     const maskFrom = (c, w, h) => { const d = c.getContext('2d').getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] >= 128 ? 255 : 0; return m; };
-    const drawPiece = (ctx, src, f, T = f.T) => { ctx.save(); ctx.translate(T.cx, T.cy); ctx.rotate(T.rot); ctx.scale(T.s * T.fx, T.s * T.fy); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, -f.w / 2, -f.h / 2); ctx.restore(); };
+    const drawPiece = (ctx, src, f, T = f.T) => { ctx.save(); ctx.translate(T.cx, T.cy); ctx.rotate(T.rot); ctx.scale(T.s * T.fx, T.s * T.fy); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, -f.w / 2, -f.h / 2, f.w, f.h); ctx.restore(); };
+    // Distort and Warp: the floating piece keeps its lifted pixels and a warp grid W (the Bend and warp grid,
+    // in the piece's own 0..1 frame). shown() is the piece as it looks: the pixels and the mask drawn through
+    // the grid into the grid's box, with the frame moved and sized to that box, so drawing, placing, growing
+    // the picture and the hit test all work on it unchanged. Small while a dot is dragged, full when it lands.
+    let warpQuick = false; const warpMade = new WeakMap();
+    const srcPixels = new WeakMap(), pixelsOf = c => { let d = srcPixels.get(c); if (!d || d.width !== c.width || d.height !== c.height) { d = c.getContext('2d').getImageData(0, 0, c.width, c.height); srcPixels.set(c, d); } return d; };
+    const warpCanvas = (c, W, box, OW, OH) => { const out = canvasOf(OW, OH), d = renderWarp(pixelsOf(c), W, { width: OW, height: OH }, box); out.getContext('2d').putImageData(new ImageData(d, OW, OH), 0, 0); return out; };
+    const reshaped = f => !!(f && f.W && !isIdentity(f.W));
+    const shown = f => {
+      if (!reshaped(f)) return f;
+      const key = warpKey(f.W) + (warpQuick ? ':q' : ''); let c = warpMade.get(f.src);
+      if (!c || c.key !== key) {
+        const box = warpBounds(f.W), bw = (box[2] - box[0]) * f.w, bh = (box[3] - box[1]) * f.h, k = Math.min(1, (warpQuick ? 480 : 1600) / Math.max(1, bw, bh));
+        const OW = Math.max(1, Math.round(bw * k)), OH = Math.max(1, Math.round(bh * k));
+        if (c) { c.src.width = c.src.height = 0; if (c.mask) c.mask.width = c.mask.height = 0; }
+        c = { key, box, src: warpCanvas(f.src, f.W, box, OW, OH), mask: f.mask ? warpCanvas(f.mask, f.W, box, OW, OH) : null }; warpMade.set(f.src, c);
+      }
+      const fr = warpedFrame(f.T, f.w, f.h, c.box);
+      return { ...f, src: c.src, mask: c.mask, w: fr.w, h: fr.h, T: fr.T };
+    };
+    const shapeMode = () => mode === 'move' ? $('#ic-move-shape').value : 'free';
     const workPt = (x, y) => { const r = view.getBoundingClientRect(); return { x: (x - r.left) * work.width / r.width, y: (y - r.top) * work.height / r.height }; };
     const onPiece = e => {
-      const f = float || pendingBox; if (!f) return false;
+      const f = shown(float) || pendingBox; if (!f) return false;
       const p = workPt(e.clientX, e.clientY), l = pieceToLocal(f.T, f.w, f.h, p.x, p.y), slop = 16 * work.width / Math.max(1, view.getBoundingClientRect().width) / f.T.s;
       return l.x >= -slop && l.y >= -slop && l.x <= f.w + slop && l.y <= f.h + slop;
     };
@@ -581,26 +610,44 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       g.clearRect(0, 0, selOver.width, selOver.height); if (sel) g.drawImage(selLook(t), 0, 0);
       if (preview) {
         g.save(); g.lineWidth = t * 1.5; g.strokeStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = t * 2; g.setLineDash([t * 6, t * 4]); g.beginPath();
-        if (preview.box) g.rect(preview.box.x, preview.box.y, preview.box.w, preview.box.h); else { preview.path.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath(); }
+        if (preview.oval) { const b = preview.box; g.ellipse(b.x + b.w / 2, b.y + b.h / 2, Math.abs(b.w / 2), Math.abs(b.h / 2), 0, 0, Math.PI * 2); } else if (preview.box) g.rect(preview.box.x, preview.box.y, preview.box.w, preview.box.h); else { preview.path.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath(); }
         g.stroke(); g.restore();
       }
+    };
+    // The shape points: the four corners for Distort, the whole 4 by 4 grid for Warp, with the grid's lines
+    // drawn through the piece. Each point is where that corner or crossing of the picture now sits.
+    const placeDots = f => {
+      const kind = f ? shapeMode() : 'free';
+      if (kind === 'free') { wdots.style.display = wgrid.style.display = 'none'; wdots.innerHTML = ''; wdots._sig = ''; return; }
+      const W = f.W || identityWarp(4), n = W.n, idx = kind === 'distort' ? cornerIndexes(n) : [...Array(n * n).keys()];
+      const spot = (u, v) => { const q = placePoint(f.T, f.w, f.h, u * f.w, v * f.h); return workToStage(q.x, q.y); };
+      const sig = kind + ':' + n; if (wdots._sig !== sig) { wdots.innerHTML = idx.map((k, i) => `<span data-wdot="${kind === 'distort' ? i : k}" role="button" aria-label="${kind === 'distort' ? ['Top left', 'Top right', 'Bottom right', 'Bottom left'][i] + ' corner' : 'Warp point ' + (i + 1)}"></span>`).join(''); wdots._sig = sig; }
+      [...wdots.children].forEach((d, i) => { const k = idx[i], q = spot(W.p[k * 2], W.p[k * 2 + 1]); d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; });
+      const fn = warpFn(W), G = 16, lines = [], line = pts => lines.push('M' + pts.map(q => q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join('L'));
+      const at = (s, t) => { const [u, v] = fn(s, t); return spot(u, v); };
+      const cuts = kind === 'distort' ? [0, 1] : [...Array(n).keys()].map(i => i / (n - 1));
+      for (const c of cuts) { line([...Array(G + 1).keys()].map(j => at(j / G, c))); line([...Array(G + 1).keys()].map(j => at(c, j / G))); }
+      wgrid.firstChild.setAttribute('d', lines.join(''));
+      wdots.style.display = wgrid.style.display = 'block';
     };
     const placeMoving = () => {
       const r = view.getBoundingClientRect(), k = r.width / work.width / hostK();
       const at = f => workToStage(f.T.cx, f.T.cy);
       if (!float || comparing) floatView.style.display = 'none';
       else {
-        if (floatView._src !== float.src) { floatView.width = float.w; floatView.height = float.h; const g = floatView.getContext('2d'); g.clearRect(0, 0, float.w, float.h); g.drawImage(float.src, 0, 0); floatView._src = float.src; }
-        const p = at(float), w = float.w * k, h = float.h * k, T = float.T;
+        const sh = shown(float);
+        if (floatView._src !== sh.src) { floatView.width = sh.src.width; floatView.height = sh.src.height; const g = floatView.getContext('2d'); g.clearRect(0, 0, sh.src.width, sh.src.height); g.drawImage(sh.src, 0, 0); floatView._src = sh.src; }
+        const p = at(sh), w = sh.w * k, h = sh.h * k, T = sh.T;
         Object.assign(floatView.style, { display: 'block', width: w + 'px', height: h + 'px', opacity: String(float.opacity ?? 1), mixBlendMode: !float.blend || float.blend === 'source-over' ? 'normal' : float.blend, transform: `translate(${p.x - w / 2}px,${p.y - h / 2}px) rotate(${T.rot}rad) scale(${T.s * T.fx},${T.s * T.fy})` });
       }
       const f = mode === 'move' && !comparing ? (float || pendingBox) : null;
-      if (!f) { xbox.style.display = 'none'; return; }
-      const p = at(f), w = f.w * f.T.s * k, h = f.h * f.T.s * k;
-      Object.assign(xbox.style, { display: 'block', width: w + 'px', height: h + 'px', transform: `translate(${p.x - w / 2}px,${p.y - h / 2}px) rotate(${f.T.rot}rad)` });
+      placeDots(f);
+      if (!f || shapeMode() !== 'free') { xbox.style.display = 'none'; return; }
+      const g = f === float ? shown(f) : f, p = at(g), w = g.w * g.T.s * k, h = g.h * g.T.s * k;
+      Object.assign(xbox.style, { display: 'block', width: w + 'px', height: h + 'px', transform: `translate(${p.x - w / 2}px,${p.y - h / 2}px) rotate(${g.T.rot}rad)` });
     };
     const inches = (px, digits = 2) => (px / ppi()).toFixed(digits) + ' in';
-    const readoutText = () => float ? (float.placed ? 'The added picture · ' + moveWords(float.T0, float.T, float.w, float.h, ppi()).replace(/^Not moved · /, '') : moveWords(float.T0, float.T, float.w, float.h, ppi())) + ((float.opacity ?? 1) < 1 ? ` · ${Math.round((float.opacity ?? 1) * 100)}% opacity` : '')
+    const readoutText = () => float ? (float.placed ? 'The added picture · ' + moveWords(float.T0, float.T, float.w, float.h, ppi()).replace(/^Not moved · /, '') : moveWords(float.T0, float.T, float.w, float.h, ppi())) + ((float.opacity ?? 1) < 1 ? ` · ${Math.round((float.opacity ?? 1) * 100)}% opacity` : '') + (reshaped(float) ? ' · Reshaped' : '')
       : pendingBox ? `${sel ? 'The selection' : 'The whole picture'}, ${ppi() ? `${inches(pendingBox.w)} × ${inches(pendingBox.h)}` : `${pendingBox.w} × ${pendingBox.h} px`}. Drag it to move it.` : sel ? 'There is no ink in the selection.' : 'Nothing to move.';
     const readouts = () => {
       const r = $('[data-readout]'); if (r) r.textContent = readoutText();
@@ -613,6 +660,8 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       set('#ic-ms', T ? Math.round(T.s * 100) : 100); set('#ic-mr', T ? Math.round(T.rot * 180 / Math.PI) : 0);
       $('[data-layer]').hidden = !float;
       $('[data-float-only]').hidden = !float;
+      $('[data-shape-only]').hidden = !reshaped(float);
+      { const k = $('#ic-move-shape').value, h = $('[data-shape-hint]'); h.hidden = k === 'free'; h.textContent = k === 'distort' ? 'Drag a corner to pull the piece into perspective. Drag inside to move it.' : k === 'warp' ? 'Drag any point to bend the piece. Drag inside to move it.' : ''; }
       if (float) { set('#ic-layer-opacity', Math.round((float.opacity ?? 1) * 100)); set('#ic-layer-blend', float.blend || 'source-over'); }
     };
     const showMoving = (live = false) => { placeMoving(); readouts(); if (live) say(readoutText(), true); };
@@ -629,7 +678,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       float = { src, mask, w: b.w, h: b.h, T: identityFor(b), T0: identityFor(b), copy };
       used.add('move'); pendingBox = null; draw(); return true;
     };
-    const startStep = () => float ? (snapshot('Move'), true) : liftPiece();
+    const startStep = (label = 'Move') => float ? (snapshot(label), true) : liftPiece();
     const loadRect = () => { work.width = original.width = rect.w; work.height = original.height = rect.h; wctx.drawImage(full, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h); original.getContext('2d').drawImage(baseline, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h); };
     const resizeCanvas = (c, w, h, draw) => { const n = canvasOf(w, h), g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; draw(g, c); c.width = w; c.height = h; c.getContext('2d').drawImage(n, 0, 0); };
     // Grow evenly: the uncropped picture and the restore picture get the same transparent margin.
@@ -670,7 +719,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     };
     // Place the floating piece. No undo step of its own: the picture looks the same before and after.
     const commitFloat = () => {
-      if (!float) return false; const f = float; float = null; nudge = null;
+      if (!float) return false; warpQuick = false; const f = shown(float); float = null; nudge = null;
       const { px, py } = growPads(f.T, f.w, f.h, work.width, work.height);
       if (px || py) growPicture(px, py);
       const T = { ...f.T, cx: f.T.cx + px, cy: f.T.cy + py };
@@ -733,10 +782,10 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (!m) { if (op === 'new' && sel) { changeSel(null, 'new'); say('Selection cleared.'); } else say('No ink there. Tap a piece of the design.'); return; }
       changeSel(m, op); say(op === 'subtract' ? 'Taken out of the selection.' : op === 'add' ? 'Added to the selection.' : 'Piece selected. Tap Move it to drag it, or pick Adds and tap more pieces.');
     };
-    const previewOf = s => { const a = s.path[0], b = s.path.at(-1); return $('#ic-sel-shape').value === 'box' ? { box: { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y } } : { path: s.path }; };
+    const previewOf = s => { const a = s.path[0], b = s.path.at(-1), shape = $('#ic-sel-shape').value; return shape === 'box' || shape === 'oval' ? { box: { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }, oval: shape === 'oval' } : { path: s.path }; };
     const finishSelDraw = (s, e) => {
-      const pv = previewOf(s), m = pv.box ? rectMask(work.width, work.height, pv.box) : lassoMask(work.width, work.height, pv.path);
-      if (isEmptyMask(m)) { say('That was too small to select anything.'); drawOverlay(); return; }
+      const pv = previewOf(s), m = pv.oval ? ellipseMask(work.width, work.height, pv.box) : pv.box ? rectMask(work.width, work.height, pv.box) : lassoMask(work.width, work.height, pv.path);
+      if (isEmptyMask(m)) { say('That was too small to select anything.'); drawOverlay(); return; } if (pv.oval) used.add('oval');
       const op = selOpNow(e); changeSel(m, op); say(op === 'subtract' ? 'Taken out of the selection.' : 'Selected. Tap Move it to drag it.');
     };
     const nudgeBy = (dx, dy) => {
@@ -826,6 +875,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || select.value === b.dataset.value) return; select.value = b.dataset.value; select.dispatchEvent(new Event('change', { bubbles: true })); });
       select.addEventListener('change', paint); paint();
     });
+    $('#ic-move-shape').addEventListener('change', () => { showMoving(); const k = $('#ic-move-shape').value; if (k !== 'free') say(k === 'distort' ? 'Drag a corner to pull it into perspective.' : 'Drag a point to bend it.'); });
     $('#ic-paper-scope').addEventListener('change', () => { if (live?.kind === 'paper' || live?.kind === 'bg') runLive(live.kind); });
     $('#ic-bg-range').addEventListener('input', () => { if (live?.kind === 'bg' || startBackground()) scheduleLive('bg'); });
     for (const [kind, ids] of Object.entries({ light: ['#ic-bright', '#ic-con'], levels: ['#ic-lv-black', '#ic-lv-gamma', '#ic-lv-white'], threshold: ['#ic-th-level', '#ic-th-soft'], sharpen: ['#ic-sh-amount', '#ic-sh-radius'], blur: ['#ic-bl-radius'] }))
@@ -979,11 +1029,17 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     // A drag in a tap tool (Cut out, Background, Lines) moves the picture instead.
     const startMove = st => {
       st.future = future; st.undoTo = history.length;
-      if (!startStep()) { st.kind = 'pan'; return false; }
-      st.started = true; st.T0 = { ...float.T }; return true;
+      if (!startStep(st.kind === 'wdot' ? (st.shape === 'distort' ? 'Distort' : 'Warp') : 'Move')) { st.kind = 'pan'; return false; }
+      st.started = true; st.T0 = { ...float.T };
+      if (st.kind === 'wdot') {
+        st.W0 = float.W || identityWarp(4); const k = st.shape === 'distort' ? cornerIndexes(st.W0.n)[st.dot] : st.dot;
+        const g0 = workPt(st.start.x, st.start.y), l = pieceToLocal(float.T, float.w, float.h, g0.x, g0.y);
+        st.grab = { u: st.W0.p[k * 2] - l.x / float.w, v: st.W0.p[k * 2 + 1] - l.y / float.h }; used.add('reshape');
+      }
+      return true;
     };
     const stagePoint = (x, y) => { const q = toStage(x, y); return { x: q.x - stage.clientWidth / 2, y: q.y - stage.clientHeight / 2 }; };
-    const cancelStroke = () => { if (stroke?.hold) clearInterval(stroke.hold); if (stroke && stage.hasPointerCapture?.(stroke.id)) { try { stage.releasePointerCapture(stroke.id); } catch (_) { /* gone */ } } stroke = null; };
+    const cancelStroke = () => { warpQuick = false; if (stroke?.hold) clearInterval(stroke.hold); if (stroke && stage.hasPointerCapture?.(stroke.id)) { try { stage.releasePointerCapture(stroke.id); } catch (_) { /* gone */ } } stroke = null; };
     const takeBackStroke = () => {
       if (!stroke) return;
       if ((stroke.kind === 'brush' || MOVE_KINDS.includes(stroke.kind)) && stroke.undoTo != null) { while (history.length > stroke.undoTo) restoreEntry(history.pop()); future = stroke.future; }
@@ -1031,10 +1087,11 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       else if (brushMode()) { if (stylusOnly) { kind = 'pan'; say('Only the Pencil draws. Fingers move the picture.'); } else if (insidePicture(e)) kind = 'brush'; }
       else if (mode === 'cutout' || mode === 'color' || mode === 'wand') kind = insidePicture(e) ? 'tap' : 'pan';
       else if (mode === 'select') kind = 'seltap';
-      else if (mode === 'move') { const h = e.target.closest?.('[data-handle]'); kind = h ? h.dataset.handle : onPiece(e) ? 'move' : 'pan'; }
+      else if (mode === 'move') { const d = e.target.closest?.('[data-wdot]'), h = e.target.closest?.('[data-handle]'); kind = d ? 'wdot' : h ? h.dataset.handle : onPiece(e) ? 'move' : 'pan'; }
       stroke = { id: e.pointerId, type: e.pointerType, kind, start, pan0: { x: panX, y: panY }, moved: false, last: null };
       if (kind === 'seltap') stroke.path = [workPt(e.clientX, e.clientY)];
-      if (kind === 'scale' || kind === 'turn') startMove(stroke);
+      if (kind === 'wdot') { stroke.dot = Number(e.target.closest('[data-wdot]').dataset.wdot); stroke.shape = shapeMode(); }
+      if (kind === 'scale' || kind === 'turn' || kind === 'wdot') startMove(stroke);
       if (kind === 'brush') { endLive(); cut = null; stroke.future = future; stroke.undoTo = history.length; snapshot(mode === 'clone' ? ($('#ic-clone-kind').value === 'heal' ? 'Heal' : 'Clone') : mode === 'liquify' ? ($('#ic-liq-kind').selectedOptions[0]?.textContent || 'Liquify') : mode === 'erase' ? 'Erase' : 'Restore'); stroke.last = pos(e); startBrush(stroke, stroke.last); brush(stroke, stroke.last, stroke.last); used.add(mode); showRing(e, true); draw(); }
       else if (kind === 'crop') { endLive(); stroke.cropBefore = crop; const p = pos(e); crop = { x: p.x, y: p.y, w: 0, h: 0 }; draw(); }
       else if (kind === 'cropmove' || kind === 'cropedge') { endLive(); const g = cropGrab(e); stroke.cropBefore = crop; stroke.box0 = g.box; stroke.edges = g.edges; stroke.p0 = workAt(e); }
@@ -1057,6 +1114,10 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (MOVE_KINDS.includes(stroke.kind)) {
         if (!stroke.moved && Math.hypot(e.clientX - stroke.start.x, e.clientY - stroke.start.y) > 4) stroke.moved = true;
         if (!stroke.moved || (!stroke.started && !startMove(stroke))) return;
+        if (stroke.kind === 'wdot') {
+          const q = workPt(e.clientX, e.clientY), l = pieceToLocal(float.T, float.w, float.h, q.x, q.y), u = l.x / float.w + stroke.grab.u, v = l.y / float.h + stroke.grab.v;
+          warpQuick = true; float.W = stroke.shape === 'distort' ? distortCorner(stroke.W0, stroke.dot, u, v) : movePoint(stroke.W0, stroke.dot, u, v); showMoving(true); return;
+        }
         const r = view.getBoundingClientRect(), k = work.width / r.width, T0 = stroke.T0, snap = $('#ic-snap').checked;
         if (stroke.kind === 'move') { const d = snap ? snapStraight((e.clientX - stroke.start.x) * k, (e.clientY - stroke.start.y) * k, 7, e.shiftKey) : { dx: (e.clientX - stroke.start.x) * k, dy: (e.clientY - stroke.start.y) * k }; float.T = { ...T0, cx: T0.cx + d.dx, cy: T0.cy + d.dy }; }
         else {
@@ -1089,7 +1150,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (!stroke || e.pointerId !== stroke.id) return;
       if (MOVE_KINDS.includes(stroke.kind)) {
         if (cancelled) { takeBackStroke(); return; }
-        const s = stroke; cancelStroke(); if (s.started) { say(readoutText()); draw(); } return;
+        const s = stroke; cancelStroke(); if (s.started) { if (s.kind === 'wdot') showMoving(); say(readoutText()); draw(); } return;
       }
       if (stroke.kind === 'sel' || stroke.kind === 'seltap') {
         const s = stroke; cancelStroke(); if (cancelled) { drawOverlay(); return; }
@@ -1164,7 +1225,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
 
     const VIEW_ONLY = ['fit', 'zoomin', 'zoomout', 'compare', 'cancel', 'apply', 'undo', 'backdrop', 'discard', 'keep', 'history', 'setsource'];
     // actions that leave a floating piece up (the rest place it first)
-    const FLOAT_KEEP = ['fit', 'zoomin', 'zoomout', 'compare', 'cancel', 'discard', 'keep', 'backdrop', 'undo', 'redo', 'flipx', 'flipy', 'turn90', 'putback', 'duplicate', 'exactmove', 'seldelete', 'tomove', 'history', 'setsource'];
+    const FLOAT_KEEP = ['fit', 'zoomin', 'zoomout', 'compare', 'cancel', 'discard', 'keep', 'backdrop', 'undo', 'redo', 'flipx', 'flipy', 'turn90', 'putback', 'unwarp', 'duplicate', 'exactmove', 'seldelete', 'tomove', 'history', 'setsource'];
     const pieceStep = change => { if (!startStep()) return true; float.T = change({ ...float.T }); showMoving(); say(readoutText()); return true; };
     const selectAction = action => {
       if (action === 'selall') { changeSel(rectMask(work.width, work.height, { x: 0, y: 0, w: work.width, h: work.height }), 'new'); say('Everything is selected.'); return true; }
@@ -1179,7 +1240,8 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (action === 'flipx') return pieceStep(T => ({ ...T, fx: -T.fx }));
       if (action === 'flipy') return pieceStep(T => ({ ...T, fy: -T.fy }));
       if (action === 'turn90') return pieceStep(T => ({ ...T, rot: snapTurn(T.rot + Math.PI / 2, 0.001) }));
-      if (action === 'putback') { if (!float) { say('Nothing has been moved yet.'); return true; } return pieceStep(() => ({ ...float.T0 })); }
+      if (action === 'putback') { if (!float) { say('Nothing has been moved yet.'); return true; } float.W = null; return pieceStep(() => ({ ...float.T0 })); }
+      if (action === 'unwarp') { if (!reshaped(float)) { say('The shape has not been changed.'); return true; } snapshot('Reset shape'); float.W = null; showMoving(); say('Back to its own shape.'); return true; }
       if (action === 'place') { if (commitFloat()) say('Placed.'); else say('Nothing to place.'); return true; }
       if (action === 'duplicate') {
         commitFloat(); if (!liftPiece(true)) return true;
