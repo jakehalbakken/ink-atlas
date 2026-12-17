@@ -48,7 +48,8 @@ export function stretchText(results) {
   const pct = (v) => Math.round(v * 100);
   const most = (k) => list.reduce((m, r) => (r[k] > m[k] ? r : m), list[0]);
   const s = most('stretch'), q = most('squeeze'), worst = s.stretch >= q.squeeze ? s : q, top = Math.max(s.stretch, q.squeeze);
-  if (top < 0.06) return { text: 'The skin here hardly moves: under 6% stretch in the poses that move it most.', key: worst.key, top };
+  // squeezing counts too, so the line names both (QA batch 185)
+  if (top < 0.06) return { text: 'The skin here hardly moves: it stretches or squeezes less than 6% in the poses that move it most.', key: worst.key, top };
   const parts = [], both = pct(s.stretch) >= 3 && pct(q.squeeze) >= 3, same = both && s.key === q.key;
   if (pct(s.stretch) >= 3) parts.push(`stretches up to ${pct(s.stretch)}%` + (same ? '' : ` (${s.label})`));
   if (pct(q.squeeze) >= 3) parts.push(`squeezes up to ${pct(q.squeeze)}% (${q.label})`);

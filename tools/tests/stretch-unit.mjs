@@ -38,6 +38,8 @@ let t = stretchText([{ key: 'a', label: 'Left arm overhead', stretch: 0.14, sque
 assert.equal(t.key, 'a'); assert.match(t.text, /stretches up to 14% \(Left arm overhead\) and squeezes up to 9% \(Left elbow bent\)/); assert.match(t.text, /A little warping/);
 t = stretchText([{ key: 'a', label: 'Turn left', stretch: 0.16, squeeze: 0.14 }]); assert.match(t.text, /stretches up to 16% and squeezes up to 14% \(Turn left\)\./);
 t = stretchText([{ key: 'a', label: 'X', stretch: 0.02, squeeze: 0.03 }]); assert.match(t.text, /hardly moves/);
+// a spot that only squeezes a little must not be called stretch alone (QA batch 185)
+assert.equal(t.text, 'The skin here hardly moves: it stretches or squeezes less than 6% in the poses that move it most.');
 t = stretchText([{ key: 'a', label: 'X', stretch: 0.31, squeeze: 0.01 }]); assert.match(t.text, /bold lines/); assert.doesNotMatch(t.text, /squeezes/);
 
 // the real body: skin round the inside of the elbow moves much more in a bent elbow than the middle of the forearm
