@@ -335,3 +335,31 @@ export function autoLevels(bins) {
   s = 0; for (; hi > 0; hi--) { s += bins[hi]; if (s > total * 0.005) break; }
   return hi - lo < 8 ? { inBlack: 0, inWhite: 255 } : { inBlack: lo, inWhite: hi };
 }
+
+// Crop: what a touch at (x, y) takes hold of on a crop box drawn at screen box b = { l, t, r, b }, with a
+// reach of tol screen pixels. A corner first (both its edges), then an edge, then the inside to move the
+// whole box; null outside it, where a new box starts. A box too small to hold leaves its corners first.
+// (QA batch 187)
+export function cropHit(b, x, y, tol) {
+  if (!b || !(b.r > b.l) || !(b.b > b.t)) return null;
+  if (x < b.l - tol || x > b.r + tol || y < b.t - tol || y > b.b + tol) return null;
+  const nl = Math.abs(x - b.l) <= tol, nr = Math.abs(x - b.r) <= tol, nt = Math.abs(y - b.t) <= tol, nb = Math.abs(y - b.b) <= tol;
+  // on a narrow box both edges are in reach: take the nearer one
+  const l = nl && (!nr || Math.abs(x - b.l) <= Math.abs(x - b.r)), r = nr && !l, t = nt && (!nb || Math.abs(y - b.t) <= Math.abs(y - b.b)), bt = nb && !t;
+  if ((l || r) && (t || bt)) return { l, r, t, b: bt };
+  const inX = x > b.l && x < b.r, inY = y > b.t && y < b.b;
+  if ((l || r) && inY) return { l, r, t: false, b: false };
+  if ((t || bt) && inX) return { l: false, r: false, t, b: bt };
+  return inX && inY ? 'move' : null;
+}
+// Crop: the box after a drag of (dx, dy) picture pixels from box0 = { x, y, w, h }. With edges, those edges
+// follow the finger and the others stay, never closer than 2 pixels or past the picture; without, the whole
+// box moves and stops at the picture's edges.
+export function dragCrop(box0, edges, dx, dy, W, H) {
+  const MIN = 2, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  if (!edges) { const w = Math.min(box0.w, W), h = Math.min(box0.h, H); return { x: cl(box0.x + dx, 0, W - w), y: cl(box0.y + dy, 0, H - h), w, h }; }
+  let l = box0.x, t = box0.y, r = box0.x + box0.w, b = box0.y + box0.h;
+  if (edges.l) l = cl(l + dx, 0, r - MIN); if (edges.r) r = cl(r + dx, l + MIN, W);
+  if (edges.t) t = cl(t + dy, 0, b - MIN); if (edges.b) b = cl(b + dy, t + MIN, H);
+  return { x: l, y: t, w: r - l, h: b - t };
+}

@@ -1,6 +1,6 @@
 // Unit checks for the Clean up toolbox maths (src/cleanup-tools.js). Run: node tools/tests/cleanup-tools-unit.mjs
 import assert from 'node:assert/strict';
-import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, blurMask, wandMask, growSimilar, selectSimilar, shiftEdge, smoothMask, refineMask, softInvert, borderColor, removeBackground, brightnessContrastLut, levelsLut, curveLut, threshold, sharpen, applyMasked, histogram, autoLevels, meanColor } from '../../src/cleanup-tools.js';
+import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, blurMask, wandMask, growSimilar, selectSimilar, shiftEdge, smoothMask, refineMask, softInvert, borderColor, removeBackground, brightnessContrastLut, levelsLut, curveLut, threshold, sharpen, applyMasked, histogram, autoLevels, meanColor , cropHit, dragCrop } from '../../src/cleanup-tools.js';
 
 const pic = (w, h, f) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(f(x, y), (y * w + x) * 4); return d; };
 const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
@@ -111,4 +111,24 @@ const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
   console.log(`1600x1200: blur ${tb.toFixed(0)} ms, wand ${tw.toFixed(0)} ms, shift edge ${ts.toFixed(0)} ms`);
   assert(tb < 3000 && tw < 1000 && ts < 2000);
 }
-console.log('PASS cleanup tools: brushes (opacity per stroke, selection, restore, clone, heal), blur, wand, grow, similar, shift edge, smooth, refine, background, adjustments, histogram');
+// crop: a touch takes hold of a corner, an edge, the inside or nothing (QA batch 187)
+{
+  const b = { l: 100, t: 100, r: 300, b: 250 };
+  assert.deepEqual(cropHit(b, 104, 96, 20), { l: true, r: false, t: true, b: false }, 'top left corner');
+  assert.deepEqual(cropHit(b, 296, 255, 20), { l: false, r: true, t: false, b: true }, 'bottom right corner, just outside');
+  assert.deepEqual(cropHit(b, 90, 170, 20), { l: true, r: false, t: false, b: false }, 'left edge');
+  assert.deepEqual(cropHit(b, 200, 248, 20), { l: false, r: false, t: false, b: true }, 'bottom edge');
+  assert.equal(cropHit(b, 200, 170, 20), 'move', 'the inside moves it');
+  assert.equal(cropHit(b, 60, 170, 20), null, 'outside starts a new box');
+  assert.equal(cropHit(b, 200, 60, 20), null, 'above it too');
+  // a narrow box: the nearer edge wins, never both
+  assert.deepEqual(cropHit({ l: 100, t: 100, r: 110, b: 300 }, 108, 200, 20), { l: false, r: true, t: false, b: false });
+  assert.equal(cropHit({ l: 5, t: 5, r: 5, b: 9 }, 5, 6, 20), null, 'no box, no hold');
+  // dragging: edges follow, the others stay, held to the picture and at least 2 px
+  assert.deepEqual(dragCrop({ x: 50, y: 40, w: 100, h: 80 }, null, 30, -10, 400, 300), { x: 80, y: 30, w: 100, h: 80 }, 'moves whole');
+  assert.deepEqual(dragCrop({ x: 50, y: 40, w: 100, h: 80 }, null, 900, 900, 400, 300), { x: 300, y: 220, w: 100, h: 80 }, 'stops at the edge, same size');
+  assert.deepEqual(dragCrop({ x: 50, y: 40, w: 100, h: 80 }, { l: true, t: true }, -60, -60, 400, 300), { x: 0, y: 0, w: 150, h: 120 }, 'a corner, held to the picture');
+  assert.deepEqual(dragCrop({ x: 50, y: 40, w: 100, h: 80 }, { r: true }, -500, 0, 400, 300), { x: 50, y: 40, w: 2, h: 80 }, 'never thinner than 2 px');
+  assert.deepEqual(dragCrop({ x: 50, y: 40, w: 100, h: 80 }, { b: true }, 0, 30, 400, 300), { x: 50, y: 40, w: 100, h: 110 }, 'one edge');
+}
+console.log('PASS cleanup tools: brushes (opacity per stroke, selection, restore, clone, heal), blur, wand, grow, similar, shift edge, smooth, refine, background, adjustments, histogram, crop holds');

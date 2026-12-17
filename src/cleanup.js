@@ -1,6 +1,6 @@
 // Local-only artwork editor. The caller retains the untouched source artwork.
 import { cutText } from './text-fit.js';
-import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, wandMask, growSimilar, selectSimilar, refineMask, borderColor, removeBackground, brightnessContrast, levels, curveLut, threshold, sharpen, blur, applyMasked, histogram, autoLevels } from './cleanup-tools.js';
+import { dabCoverage, strokeCoverage, compositeBrush, blurRGBA, wandMask, growSimilar, selectSimilar, refineMask, borderColor, removeBackground, brightnessContrast, levels, curveLut, threshold, sharpen, blur, applyMasked, histogram, autoLevels , cropHit, dragCrop } from './cleanup-tools.js';
 import { createMultiTap } from './multi-tap.js';
 import { rectMask, lassoMask, pieceMask, combineMasks, invertMask, isEmptyMask, maskBounds, inkBounds, identityFor, pieceToLocal, growPads, snapStraight, snapTurn, twoFingerTransform, moveWords } from './cleanup-select.js';
 import { trimStack, reuseRead } from './cleanup-memory.js';
@@ -147,7 +147,7 @@ const TOOLS = [
   ['select', 'Select', 'Tap a piece of the design to select it, or drag a box or a loop round what you want.'],
   ['wand', 'Magic wand', 'Tap a colour to select it. Tolerance sets how close a colour has to be. Shift adds, Alt takes away.'],
   ['move', 'Move', 'Drag the selection to move it. The corners size it, the dot above turns it, and two fingers on it do both. With nothing selected, the whole picture moves.'],
-  ['crop', 'Crop', 'Drag a box round what to keep, then Crop.'],
+  ['crop', 'Crop', 'Drag a box round what to keep, starting anywhere. Drag inside it to move it, or a corner or edge to resize it, then Crop.'],
   ['cutout', 'Cut out', 'Tap the design to keep it and lose everything round it. Tap more parts to add them.'],
   ['color', 'Background', 'Remove background takes away the colour round the edge in one tap, and the slider shows the result as you slide. Or tap a colour on the picture to remove just that.'],
   ['erase', 'Erase', 'Drag over anything you don’t want. Pinch to get closer.'],
@@ -161,6 +161,7 @@ const BRUSH_TOOLS = ['erase', 'restore', 'clone'];
 const TOOL_KEYS = { m: 'select', w: 'wand', v: 'move', c: 'crop', u: 'cutout', b: 'color', e: 'erase', r: 'restore', s: 'clone', a: 'adjust', l: 'adjust' };
 const ADJUSTS = [['lines', 'Darker lines'], ['light', 'Light'], ['levels', 'Levels'], ['curves', 'Curves'], ['threshold', 'Threshold'], ['sharpen', 'Sharpen'], ['blur', 'Blur']];
 const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2'];
+const CROP_KINDS = ['crop', 'cropmove', 'cropedge'];
 
 const STYLE = `
 #ink-cleanup{--ic-bg:var(--bg,#121318);--ic-text:var(--text,#f1f2f6);--ic-muted:var(--muted,#a0a5b3);--ic-card:var(--surface-raised,#23252e);--ic-fill:var(--fill,rgba(255,255,255,.07));--ic-fill2:var(--fill-strong,rgba(255,255,255,.12));--ic-line:var(--line,rgba(255,255,255,.12));--ic-accent:var(--stencil,#8474ff);--ic-on:var(--seg-on,#4b4e5a);--ic-danger:var(--danger,#ff8f86);
@@ -195,7 +196,7 @@ const STYLE = `
 #ink-cleanup .ic-status{position:absolute;left:50%;top:12px;transform:translate(-50%,-6px);max-width:min(560px,calc(100% - 24px));margin:0;padding:8px 14px;border-radius:99px;background:rgba(20,21,26,.78);color:#f4f5f8;font-size:13px;line-height:1.3;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #ink-cleanup .ic-status.on{opacity:1;transform:translate(-50%,0)}
 #ink-cleanup .ic-ring{position:absolute;left:0;top:0;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.35);pointer-events:none;display:none}
-#ink-cleanup .ic-cropbox{position:absolute;pointer-events:none;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(10,10,14,.45);display:none}
+#ink-cleanup .ic-cropbox{position:absolute;pointer-events:none;border:2px solid #fff;background:linear-gradient(#fff,#fff) -2px -2px/20px 5px no-repeat,linear-gradient(#fff,#fff) -2px -2px/5px 20px no-repeat,linear-gradient(#fff,#fff) calc(100% + 2px) -2px/20px 5px no-repeat,linear-gradient(#fff,#fff) calc(100% + 2px) -2px/5px 20px no-repeat,linear-gradient(#fff,#fff) -2px calc(100% + 2px)/20px 5px no-repeat,linear-gradient(#fff,#fff) -2px calc(100% + 2px)/5px 20px no-repeat,linear-gradient(#fff,#fff) calc(100% + 2px) calc(100% + 2px)/20px 5px no-repeat,linear-gradient(#fff,#fff) calc(100% + 2px) calc(100% + 2px)/5px 20px no-repeat;box-shadow:0 0 0 9999px rgba(10,10,14,.45);display:none}
 #ink-cleanup .ic-view{position:absolute;left:10px;bottom:10px;display:flex;gap:2px;padding:3px;border-radius:14px;background:rgba(20,21,26,.7);color:#f4f5f8;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #ink-cleanup .ic-view button{background:transparent;border-radius:10px}
 #ink-cleanup .ic-view output{font-size:13px;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
@@ -447,6 +448,17 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     };
     const pos = event => { const r = view.getBoundingClientRect(); return { pressure: brushPressureScale(event.pointerType, event.pressure, $('#ic-pressure').checked), x: Math.max(0, Math.min(work.width, (event.clientX - r.left) * work.width / r.width)), y: Math.max(0, Math.min(work.height, (event.clientY - r.top) * work.height / r.height)) }; };
     const insidePicture = e => { const b = view.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; };
+    // the picture point under a pointer, not held to the picture (for drags measured from where they began)
+    const workAt = e => { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left) * work.width / r.width, y: (e.clientY - r.top) * work.height / r.height }; };
+    // what a touch in Crop takes hold of: a corner or edge of the box there is, the box itself, or a new box
+    const cropGrab = e => {
+      if (!crop || Math.abs(crop.w) < 2 || Math.abs(crop.h) < 2) return { kind: 'crop' };
+      const r = view.getBoundingClientRect(), kx = r.width / work.width, ky = r.height / work.height, hk = hostK();
+      const box = { x: Math.min(crop.x, crop.x + crop.w), y: Math.min(crop.y, crop.y + crop.h), w: Math.abs(crop.w), h: Math.abs(crop.h) };
+      const sb = { l: r.left + box.x * kx, t: r.top + box.y * ky, r: r.left + (box.x + box.w) * kx, b: r.top + (box.y + box.h) * ky };
+      const hit = cropHit(sb, e.clientX, e.clientY, (e.pointerType === 'pen' || e.pointerType === 'mouse' ? 14 : 24) * hk);
+      return hit ? { kind: hit === 'move' ? 'cropmove' : 'cropedge', box, edges: hit === 'move' ? null : hit } : { kind: 'crop' };
+    };
     // Brushes (Erase, Restore, Clone, Heal) work on a coverage mask for the whole stroke: the picture is
     // worked out again from the picture before the stroke, so Strength caps what one stroke can do,
     // however often it goes over a spot, and a selection limits it, soft edges and all.
@@ -932,7 +944,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (!stroke) return;
       if ((stroke.kind === 'brush' || MOVE_KINDS.includes(stroke.kind)) && stroke.undoTo != null) { while (history.length > stroke.undoTo) restoreEntry(history.pop()); future = stroke.future; }
       if (stroke.kind === 'sel') drawOverlay();
-      if (stroke.kind === 'crop') crop = stroke.cropBefore;
+      if (CROP_KINDS.includes(stroke.kind)) crop = stroke.cropBefore;
       cancelStroke(); draw();
     };
     stage.addEventListener('pointerdown', e => {
@@ -951,7 +963,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
         }
       }
       if (touches.length === 2 && (!stroke || stroke.type === 'touch')) {
-        if (stroke && (stroke.moved || stroke.kind === 'brush' || stroke.kind === 'crop' || (MOVE_KINDS.includes(stroke.kind) && stroke.started))) takeBackStroke(); else cancelStroke();
+        if (stroke && (stroke.moved || stroke.kind === 'brush' || CROP_KINDS.includes(stroke.kind) || (MOVE_KINDS.includes(stroke.kind) && stroke.started))) takeBackStroke(); else cancelStroke();
         const [a, b] = touches, mid = stagePoint((a.x + b.x) / 2, (a.y + b.y) / 2);
         pinch = { d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom0: zoom, mid0: mid, pan0: { x: panX, y: panY } }; ring.style.display = 'none'; e.preventDefault(); return;
       }
@@ -966,7 +978,10 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       let kind = 'pan';
       if (comparing) kind = 'pan';
       else if (mode === 'clone' && (pickingSource || !cloneSrc || e.altKey)) kind = insidePicture(e) ? 'srcpick' : 'pan';
-      else if (brushMode() || mode === 'crop') { if (stylusOnly) { kind = 'pan'; say('Only the Pencil draws. Fingers move the picture.'); } else if (insidePicture(e)) kind = brushMode() ? 'brush' : 'crop'; }
+      // a crop box starts anywhere on the stage, outside the picture too (it is held to the picture), and a
+      // finger crops even when only the Pencil draws: a crop paints nothing (QA batch 187)
+      else if (mode === 'crop') kind = cropGrab(e).kind;
+      else if (brushMode()) { if (stylusOnly) { kind = 'pan'; say('Only the Pencil draws. Fingers move the picture.'); } else if (insidePicture(e)) kind = 'brush'; }
       else if (mode === 'cutout' || mode === 'color' || mode === 'wand') kind = insidePicture(e) ? 'tap' : 'pan';
       else if (mode === 'select') kind = 'seltap';
       else if (mode === 'move') { const h = e.target.closest?.('[data-handle]'); kind = h ? h.dataset.handle : onPiece(e) ? 'move' : 'pan'; }
@@ -975,6 +990,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (kind === 'scale' || kind === 'turn') startMove(stroke);
       if (kind === 'brush') { endLive(); cut = null; stroke.future = future; stroke.undoTo = history.length; snapshot(mode === 'clone' ? ($('#ic-clone-kind').value === 'heal' ? 'Heal' : 'Clone') : mode === 'erase' ? 'Erase' : 'Restore'); stroke.last = pos(e); startBrush(stroke, stroke.last); brush(stroke, stroke.last, stroke.last); used.add(mode); showRing(e, true); draw(); }
       else if (kind === 'crop') { endLive(); stroke.cropBefore = crop; const p = pos(e); crop = { x: p.x, y: p.y, w: 0, h: 0 }; draw(); }
+      else if (kind === 'cropmove' || kind === 'cropedge') { endLive(); const g = cropGrab(e); stroke.cropBefore = crop; stroke.box0 = g.box; stroke.edges = g.edges; stroke.p0 = workAt(e); }
     });
     stage.addEventListener('pointermove', e => {
       if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
@@ -1012,6 +1028,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if ((stroke.kind === 'tap' || stroke.kind === 'srcpick') && stroke.moved) stroke.kind = 'pan';
       if (stroke.kind === 'pan') { const k = hostK(); panX = stroke.pan0.x + (e.clientX - stroke.start.x) / k; panY = stroke.pan0.y + (e.clientY - stroke.start.y) / k; layout(); return; }
       if (stroke.kind === 'crop') { const p = pos(e); crop.w = p.x - crop.x; crop.h = p.y - crop.y; draw(); return; }
+      if (stroke.kind === 'cropmove' || stroke.kind === 'cropedge') { const q = workAt(e); crop = dragCrop(stroke.box0, stroke.kind === 'cropmove' ? null : stroke.edges, q.x - stroke.p0.x, q.y - stroke.p0.y, work.width, work.height); draw(); return; }
       if (stroke.kind === 'brush') { const p = pos(e); brush(stroke, stroke.last, p); stroke.last = p; showRing(e, true); if (mode === 'clone') placeSource({ x: p.x - stroke.offset.x, y: p.y - stroke.offset.y }); draw(); }
     });
     const endPointer = (e, cancelled) => {
@@ -1034,6 +1051,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       const s = stroke; cancelStroke(); if (e.pointerType !== 'pen') showRing(e, false);
       if (s.kind === 'tap' && !cancelled) { const p = pos(e); if (mode === 'cutout') runCutout(p); else if (mode === 'wand') wandAt(p, e); else removeColourAt(p); }
       if (s.kind === 'srcpick' && !cancelled && !s.moved) setSource(pos(e));
+      if (s.kind === 'cropmove' || s.kind === 'cropedge') { if (!cancelled && crop) { const b = boxOf(crop); $('#ic-x').value = b.x; $('#ic-y').value = b.y; $('#ic-w').value = b.w; $('#ic-h').value = b.h; say('Tap Crop to keep what is inside the box.'); } draw(); }
       if (s.kind === 'crop') { if (!crop || Math.abs(crop.w) < 2 || Math.abs(crop.h) < 2) crop = null; else { const b = boxOf(crop); $('#ic-x').value = b.x; $('#ic-y').value = b.y; $('#ic-w').value = b.w; $('#ic-h').value = b.h; say('Tap Crop to keep what is inside the box.'); } draw(); }
     };
     stage.addEventListener('pointerup', e => endPointer(e, false));
