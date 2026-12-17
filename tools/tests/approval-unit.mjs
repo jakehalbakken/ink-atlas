@@ -41,12 +41,15 @@ const checked = { v1: 'yes', v2: 'change' }, notes = { t1: '', t2: 'a  little\ns
 let shared = null; const listeners = {};
 const doc = {
   querySelector: (q) => { let m = q.match(/name="(v\d)"\]:checked/); if (m) return checked[m[1]] ? field(checked[m[1]]) : null; m = q.match(/name="(t\d)"/); if (m) return field(notes[m[1]] || ''); return null; },
-  getElementById: (id) => ({ by: field('Sam'), also: field('Love the layout'), send: { addEventListener: (e, f) => { listeners.send = f; } }, out: { style: {}, textContent: '' }, done: { textContent: '' } })[id],
+  getElementById: (id) => els[id],
 };
+const els = { by: field('Sam'), also: field('Love the layout'), send: { addEventListener: (e, f) => { listeners.send = f; } }, out: { style: {}, textContent: '' }, done: { textContent: '' } };
 const script = html.slice(html.indexOf('<script>') + 8, html.indexOf('</script>'));
 vm.runInNewContext(script, { document: doc, navigator: { share: (d) => { shared = d.text; return { then: (a) => a() }; } } });
 listeners.send();
 assert.ok(shared, 'Send my answers shares text');
+// the share sheet finishing means it was shared, not that it reached anyone (QA batch 186)
+assert.equal(els.done.textContent, 'Shared. Thank you!', 'never claims it was sent');
 assert.equal(shared.split('\n')[0], `Tattoo plan answers (ref ${ref})`);
 assert.equal(shared.split('\n')[2], '2 Sprig <b>"x"</b>: change: a little smaller');
 const tattoos = [{ id: 'a', name: 'Sunburst' }, { id: 'b', name: 'Sprig <b>"x"</b>' }, { id: 'c', name: 'Rose' }];

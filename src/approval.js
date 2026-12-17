@@ -92,7 +92,7 @@ ${general ? `<section class="general">${general}</section>` : ''}
   document.getElementById('send').addEventListener('click',function(){
     var t=text(), out=document.getElementById('out'), done=document.getElementById('done');
     out.style.display='block'; out.textContent=t;
-    if(navigator.share){navigator.share({text:t}).then(function(){done.textContent='Sent. Thank you!';},function(){done.textContent='Copy the text above and send it back.';});return;}
+    if(navigator.share){navigator.share({text:t}).then(function(){done.textContent='Shared. Thank you!';},function(){done.textContent='Copy the text above and send it back.';});return;}
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){done.textContent='Copied. Paste it in a message back to whoever sent you this.';},function(){done.textContent='Copy the text above and send it back.';});return;}
     done.textContent='Copy the text above and send it back.';
   });
