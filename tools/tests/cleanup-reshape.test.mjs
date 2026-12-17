@@ -1,5 +1,5 @@
 // Distort and Warp on a piece in Clean up, and the Oval selection (2026-12-17, Jake: "Transform and select a
-// piece to warp with pen to move around"): Move's Dragging switch shows four corner points for Distort and a
+// piece to warp with pen to move around"): Move's switch (Move and size, Distort, Warp) shows four corner points for Distort and a
 // 4 by 4 grid for Warp, every point 44 pt; a drag of a point reshapes the piece as one undo step, the readout
 // says it is reshaped, Reset shape puts it back, Place it draws the reshaped ink into the picture, and Oval
 // draws a round selection. Runs on its own: node tools/tests/cleanup-reshape.test.mjs
@@ -30,7 +30,7 @@ try {
     const readout = () => p.$eval('[data-readout]', (x) => x.textContent);
     const before = await p.evaluate(() => shot()), ink0 = await p.evaluate(() => inkCount());
 
-    // Move with the Dragging switch
+    // Move with its Move and size, Distort and Warp switch
     await p.keyboard.press('v'); await wait();
     const seg = await p.$$eval('[data-select=ic-move-shape] button', (bs) => bs.map((x) => { const r = x.getBoundingClientRect(); return [x.textContent, r.width >= 44 && r.height >= 44]; }));
     assert.deepEqual(seg.map((s) => s[0]), ['Move and size', 'Distort', 'Warp']); assert.ok(seg.every((s) => s[1]), 'the switch is 44 pt: ' + JSON.stringify(seg));
