@@ -153,7 +153,7 @@ export function createWarpPanel(api) {
   }
   function close() {
     if (!open) return;
-    open = false; finishDrag(); liqEnd(false);
+    open = false; finishDrag(); liqEnd(false); if (ring) { ring.hidden = true; ring.classList.remove('preview'); }
     if (arcSnap) { arcSnap = false; api.draft(false); api.end(); }
     bar.hidden = true; host.hidden = true; pts.textContent = ''; svg.innerHTML = ''; dots = [];
     document.body.classList.remove('warping', 'warp-dragging');
@@ -261,9 +261,19 @@ export function createWarpPanel(api) {
     for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o === b));
   });
   const sizeEl = $('#warpLiqSize'), strEl = $('#warpLiqStr');
-  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; });
+  // the ring shows the brush's size on the middle of the tattoo for a moment while the size changes,
+  // Procreate's way, so a new size is seen before the next stroke (QA batch 191)
+  let ringT = 0;
+  const previewRing = () => {
+    if (!open || mode !== 'liquify' || stroke || !ring) return;
+    const t = api.get(); if (!t) return;
+    const [x, y] = warpAt(curWarp(t), 0.5, 0.5), q = api.spot(t, x, y); if (!q || !q.ok) return;
+    showRing(q.x, q.y); ring.classList.add('preview');
+    clearTimeout(ringT); ringT = setTimeout(() => { ring.classList.remove('preview'); if (!stroke) ring.hidden = true; }, 900);
+  };
+  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; previewRing(); });
   // [ and ] size the brush with a keyboard, as they do in Clean up and when drawing on the skin (QA batch 190)
-  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; return liqSize; };
+  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; previewRing(); return liqSize; };
   if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
 
   for (const b of bar.querySelectorAll('[data-pick]')) b.addEventListener('click', () => {
