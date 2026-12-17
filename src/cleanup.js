@@ -147,7 +147,7 @@ const TOOLS = [
   ['select', 'Select', 'Tap a piece of the design to select it, or drag a box or a loop round what you want.'],
   ['wand', 'Magic wand', 'Tap a colour to select it. Tolerance sets how close a colour has to be. Shift adds, Alt takes away.'],
   ['move', 'Move', 'Drag the selection to move it. The corners size it, the dot above turns it, and two fingers on it do both. With nothing selected, the whole picture moves.'],
-  ['crop', 'Crop', 'Drag a box round what to keep, starting anywhere. Drag inside it to move it, or a corner or edge to resize it, then Crop.'],
+  ['crop', 'Crop', 'Drag a box round what to keep, starting anywhere. Drag inside it to move it, or a corner or edge to resize it, then Crop. With a keyboard, Return crops and Escape clears the box.'],
   ['cutout', 'Cut out', 'Tap the design to keep it and lose everything round it. Tap more parts to add them.'],
   ['color', 'Background', 'Remove background takes away the colour round the edge in one tap, and the slider shows the result as you slide. Or tap a colour on the picture to remove just that.'],
   ['erase', 'Erase', 'Drag over anything you don’t want. Pinch to get closer.'],
@@ -950,6 +950,9 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     stage.addEventListener('pointerdown', e => {
       if (cutting || settled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (e.target.closest('.ic-view')) return;
+      // a touch on the picture takes focus off the bar (Cancel has it when the workspace opens), so Return
+      // after drawing a crop box crops instead of pressing Cancel
+      { const f = document.activeElement; if (f instanceof HTMLElement && f !== document.body && host.contains(f) && !stage.contains(f)) f.blur(); }
       hideConfirm();
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       const touches = [...pts.values()].filter(p => p.type === 'touch');
@@ -1075,8 +1078,10 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (settled) return;
       const typing = e.target instanceof HTMLInputElement && e.target.type === 'number';
       e.stopPropagation(); // keys stay in the workspace: nothing reaches the body behind it
-      if (e.key === 'Escape') { e.preventDefault(); if (!confirmBox.hidden) hideConfirm(); else askCancel(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); if (!confirmBox.hidden) hideConfirm(); else if (mode === 'crop' && crop && !stroke) { crop = null; draw(); say('Crop box cleared.'); } else askCancel(); return; }
       if (e.key === 'Tab') { const els = [...host.querySelectorAll('button:not(:disabled),input,summary,ink-slider')].filter(n => n.offsetParent); const first = els[0], end = els.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); end.focus(); } else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); } return; }
+      // Enter in the exact size boxes crops to them, the way a typed size is usually kept
+      if (typing && e.key === 'Enter' && /^ic-[xywh]$/.test(e.target.id)) { e.preventDefault(); e.target.blur(); act('exactcrop'); return; }
       if (typing) return;
       const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       if (cmd && k === 'z') { e.preventDefault(); act(e.shiftKey ? 'redo' : 'undo'); return; }
@@ -1088,6 +1093,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (arrows && mode === 'move' && !cmd && !(e.target instanceof HTMLElement && e.target.closest('ink-slider'))) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; nudgeBy(arrows[0] * n, arrows[1] * n); return; }
       if (e.key === 'Enter' && mode === 'move' && float && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); act('place'); return; }
+      if (e.key === 'Enter' && mode === 'crop' && crop && !stroke && !(e.target instanceof HTMLButtonElement) && !button('crop').disabled) { e.preventDefault(); act('crop'); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || float)) { e.preventDefault(); act('seldelete'); return; }
       if (cmd || e.altKey) return;
       if (k === 'i') { e.preventDefault(); act('addimage'); return; }
