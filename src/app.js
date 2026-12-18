@@ -587,12 +587,20 @@ let inkPixels=new WeakMap();
 // what a tap reads to tell ink from bare paper: a small copy of the texture is plenty (a finger
 // covers far more than one texel) and keeps a full-size copy per tattoo out of memory
 function pickPixels(c){const k=Math.min(1,384/Math.max(c.width,c.height)),w=Math.max(1,Math.round(c.width*k)),h=Math.max(1,Math.round(c.height*k));if(k===1)return c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h);const m=document.createElement('canvas');m.width=w;m.height=h;const g=m.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(c,0,0,w,h);const d=g.getImageData(0,0,w,h);m.width=m.height=0;return d;}
+function visibleAtHit(tex, uv) {
+  if (!tex || !uv) return false;
+  try {
+    let pixels = inkPixels.get(tex);
+    if (!pixels) { pixels = pickPixels(tex.image); inkPixels.set(tex, pixels); }
+    return visibleInkAt(pixels, uv.x, uv.y, tex.flipY);
+  } catch { return false; }
+}
 function inkIdsAt(x,y,bodyHit=hitBody(x,y)) {
  if(!bodyHit)return [];
  ray.setFromCamera(ndc(x,y),camera);
  const entries=state.tattoos.map((t,order)=>({t,order,d:decals[t.id]})).filter(e=>!e.t.hidden&&e.d?.mesh.visible&&e.d.tex);
  const hits=[];for(const e of entries)for(const h of poseView.withPosed(()=>ray.intersectObject(e.d.mesh,false),[e.d.mesh]))if(h.uv)hits.push({id:e.t.id,order:e.order,distance:h.distance,uv:h.uv,tex:e.d.tex});
- return rankedInkHits(hits,bodyHit.distance,h=>{try{let pixels=inkPixels.get(h.tex);if(!pixels){pixels=pickPixels(h.tex.image);inkPixels.set(h.tex,pixels);}return visibleInkAt(pixels,h.uv.x,h.uv.y,h.tex.flipY);}catch{return false;}});
+ return rankedInkHits(hits,bodyHit.distance,h=>visibleAtHit(h.tex,h.uv));
 }
 let lastInkTap=null;
 
@@ -1617,17 +1625,19 @@ function setCommentOnly(on) {
   renderUI();
 }
 function screenOf(v) { const p = v.clone().project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
-// Whether the finger is on the selected tattoo's own decal (any part of its artwork, clear parts
-// too), on the skin it lies on, not through the limb from behind.
-function onSelectedDecal(x, y, h) {
+// Only the decal on this side of the limb counts. Bend and warp also checks the pixel.
+function onSelectedDecal(x, y, h, inkOnly = false) {
   const t = sel(), d = t && decals[t.id]; if (!d || !d.mesh.visible || !h) return false;
   ray.setFromCamera(ndc(x, y), camera);
   const hits = poseView.withPosed(() => ray.intersectObject(d.mesh, false), [d.mesh]);
-  return hits.some((q) => Math.abs(q.distance - h.distance) < 0.012);
+  return hits.some((q) => Math.abs(q.distance - h.distance) < 0.012 && (!inkOnly || visibleAtHit(d.tex, q.uv)));
 }
-function onSelectedInk(x, y, slop = 0) {
+function onSelectedInk(x, y, slop = 0, inkOnly = false) {
   const t = sel(); if (cannotMove(t) || tapPlaceId || !t || t.locked || t.status === 'existing' || t.hidden) return false;
-  const h = hitBody(x, y), wrap = isWrap(t);
+  const h = hitBody(x, y);
+  // In the warp grid bare skin inside the picture must still turn the view.
+  if (inkOnly) return onSelectedDecal(x, y, h, true);
+  const wrap = isWrap(t);
   // a piece that goes round an arm or leg is grabbed anywhere on it, front, side or back; the flat
   // box round its middle would reach onto the body beside the limb, so it is only for other pieces
   if (!wrap && h && h.normal.dot(new V3(...t.normal)) > 0 && insideTattoo(h.point, t)) { if (warpOf(t)) markTried('grabBent'); return true; }
@@ -1666,8 +1676,21 @@ function followSkin(t, delta) {
   return h ? { pos: h.point.toArray(), normal: h.normal.clone().normalize().toArray() } : null;
 }
 function two() { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; }
-canvas.addEventListener('pointerdown', (e) => {
+function startPointer(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const shaping = warpPanel?.isOpen();
+  if (shaping && e.pointerType === 'touch') {
+    if (gest?.type === 'pen' || warpPanel.dotType() === 'pen') return;
+    // A pinch can start on a dot. Transfer that finger to the canvas too.
+    const dot = warpPanel.takeFinger();
+    if (dot) {
+      try { canvas.setPointerCapture(dot.id); } catch { /* already lifted */ }
+      pts.set(dot.id, { x: dot.x, y: dot.y });
+      gest = { mode: 'cam', type: 'touch', moved: true, t0: performance.now() };
+      fingerTaps.down({ pointerId: dot.id, pointerType: 'touch', clientX: dot.x, clientY: dot.y });
+      if (dot.moved) fingerTaps.spoil();
+    }
+  }
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   clearLiveGuides(); if (!$('#lookMenu').hidden) showLook(false);
   if (followId) stopFollow();
@@ -1676,7 +1699,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pts.size === 1) {
     if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { gest = { mode: 'self', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, type: e.pointerType }; return; }
     const t = sel();
-    const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10);
+    const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10, shaping);
     const sc = t ? screenOf(new V3(...viewSpot(t).pos)) : { x: 0, y: 0 };
     if (onInk && poseView.motion.playing) poseView.pause(); // hold the pose still while the ink moves
     // Bend and warp > Select: the Pencil or a finger on the body draws a loop round a part to lift
@@ -1700,12 +1723,14 @@ canvas.addEventListener('pointerdown', (e) => {
     // Fingers that land together arrive in no fixed order, so "two fingers starting on it"
     // must not depend on which one the browser reports first: if the first finger has not
     // moved yet and the second one lands on the selected tattoo, it is a resize/turn of it.
-    if (gest.mode === 'cam' && !gest.moved && performance.now() - gest.t0 < 350 && onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10)) gest.mode = 'ink';
+    if (shaping && gest.mode === 'ink') gest.mode = 'cam';
+    if (!shaping && gest.mode === 'cam' && !gest.moved && performance.now() - gest.t0 < 350 && onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10)) gest.mode = 'ink';
     gest.moved = true; gest.hadTwo = true; handsOn(true); gest.intent = null; gest.pd = s.d; gest.pa = s.ang; gest.pcx = s.cx; gest.pcy = s.cy;
     // the undo step waits for the fingers to move, so a two-finger tap (undo) leaves nothing behind
     const t = sel(); if (gest.mode === 'ink' && t) { gest.w0 = t.width; gest.r0 = t.rot; gest.d0 = s.d; gest.a0 = s.ang; }
   }
-});
+}
+canvas.addEventListener('pointerdown', startPointer);
 canvas.addEventListener('pointermove', (e) => {
   const p = pts.get(e.pointerId); if (!p || !gest) return;
   p.x = e.clientX; p.y = e.clientY;
@@ -1718,6 +1743,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (gest.mode === 'paint') { gest.stroked = gest.stroked || Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 12; paintAt(e.clientX, e.clientY, gest.stroked ? null : gest.dab); return; }
     if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < (gest.type === 'mouse' ? 4 : 9)) return;
     if (!gest.moved && !(viewLocked && gest.mode === 'cam')) handsOn(true);
+    if (!gest.moved && gest.mode === 'cam' && warpPanel?.isOpen() && !viewLocked) markTried('warpTouch');
     gest.moved = true;
     if (gest.mode === 'self') { selfDrag(dx, dy); return; }
     if (gest.mode === 'cam' && viewLocked) lockNote();
@@ -1802,6 +1828,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cance
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { selfPinch(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))); return; } if (viewLocked) { lockNote(); return; } glide = false; goal.r = THREE.MathUtils.clamp(goal.r * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), 0.22, 7); needsRender = true; }, { passive: false });
 function tap(x, y) {
   if (skinDraw) return; // while drawing, a tap neither picks a tattoo nor leaves the drawing
+  if (warpPanel?.isOpen()) return; // a stray tap must not swap or drop the piece being shaped
   if (selfV.mode) { selfTap(x, y); return; }
   if (wrapStudio && wrapStudio.isOpen() && wrapStudio.tapBody(hitBody(x, y))) return;
   if (pointing.on) { pointTap(x, y); return; }
@@ -7055,6 +7082,13 @@ $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.
 // is t.warp, live while a finger moves (small pictures), one undo step a drag or slider pull
 let warpRedo=null;
 warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,inches:inchesOf,
+  joinView: (e) => {
+    if (!pts.size && !warpPanel.dotType()) return false;
+    if (gest?.type === 'pen' || warpPanel.dotType() === 'pen') return true;
+    startPointer(e);
+    fingerTaps.down(e);
+    return true;
+  },
   canChange:t=>!!t&&!cannotMove(t)&&!t.hidden,
   begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();inkDirty=true;needsRender=true;/* and laid once more on the next frame, at full size, once every finger is off (QA batch on the pro tools: a read straight after a drag found the old ink) */},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},
