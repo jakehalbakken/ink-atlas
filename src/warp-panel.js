@@ -120,6 +120,7 @@ export function createWarpPanel(api) {
   function place() {
     if (!open) return;
     const t = api.get(); if (!t) { close(); return; }
+    if (mode === 'liquify') showSizeIn(t);
     const w = curWarp(t), vp = api.vp(), N = w.n, S = 14;
     const lines = [];
     const run = (fn) => { let d = '', pen = false; for (let s = 0; s <= S; s++) { const [x, y] = fn(s / S), q = api.spot(t, x, y); if (!q || !q.ok) { pen = false; continue; } const X = ((q.x - vp.left) / vp.k).toFixed(1), Y = ((q.y - vp.top) / vp.k).toFixed(1); d += (pen ? 'L' : 'M') + X + ' ' + Y; pen = true; } return d; };
@@ -154,7 +155,7 @@ export function createWarpPanel(api) {
   }
   function close() {
     if (!open) return;
-    open = false; finishDrag(); liqEnd(false);
+    open = false; finishDrag(); liqEnd(false); if (ring) { ring.hidden = true; ring.classList.remove('preview'); }
     if (arcSnap) { arcSnap = false; api.draft(false); api.end(); }
     bar.hidden = true; host.hidden = true; pts.textContent = ''; svg.innerHTML = ''; dots = [];
     document.body.classList.remove('warping', 'warp-dragging');
@@ -189,6 +190,19 @@ export function createWarpPanel(api) {
     const det = J[0][0] * J[1][1] - J[0][1] * J[1][0], asp = Math.max(0.05, t.aspect || 1), vp = api.vp();
     const px = Math.sqrt(Math.abs(det) / asp); if (!(px > 1e-6)) return null;
     return { J, r: (liqSize * vp.k / 2) / px, sign: det < 0 ? -1 : 1 };
+  }
+  // the brush's width on the skin at real size, beside Size, so a brush reads as a size on the body and
+  // not a number of screen points; it changes as the view zooms in or out (QA batch 193)
+  const sizeIn = $('#warpLiqIn');
+  function showSizeIn(t) {
+    if (!sizeIn) return;
+    let words = '';
+    const h = t && api.inches ? api.inches(t).h : 0;
+    if (h > 0) {
+      const w = curWarp(t), [x, y] = warpAt(w, 0.5, 0.5), R = reachAt(t, w, [x, y]);
+      if (R && R.r > 0) { const d = 2 * R.r * h; words = (d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) + ' in'; }
+    }
+    if (sizeIn.textContent !== words) sizeIn.textContent = words;
   }
   function showRing(X, Y) {
     if (!ring) return;
@@ -257,15 +271,40 @@ export function createWarpPanel(api) {
     if (takeBack || !keep) { if (takeBack) api.change((tt) => { if (g.w0) put(tt, g.w0); else delete tt.warp; }); }
     api.draft(false); api.end(); if (!takeBack) api.used('liquify', false); sync(); place();
   }
+  // the brush, its size and strength are kept on this device, never in the project, so a reload
+  // or another tattoo picks up the brush as it was left, Procreate's way (QA batch 192)
+  const LIQ_KEEP = 'ia-liq', LIQ_TOOLS = ['push', 'twirlR', 'twirlL', 'pinch', 'expand', 'restore'];
+  const keepLiq = () => { try { localStorage.setItem(LIQ_KEEP, JSON.stringify({ tool: liqTool, size: liqSize, str: Math.round(liqStr * 100) })); } catch (e) {} };
+  const showLiqTool = () => { for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o.dataset.liq === liqTool)); };
   for (const b of bar.querySelectorAll('[data-liq]')) b.addEventListener('click', () => {
-    liqTool = b.dataset.liq;
-    for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o === b));
+    liqTool = b.dataset.liq; showLiqTool(); keepLiq();
   });
   const sizeEl = $('#warpLiqSize'), strEl = $('#warpLiqStr');
-  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; });
+  try {
+    const k = JSON.parse(localStorage.getItem(LIQ_KEEP) || 'null');
+    if (k && typeof k === 'object') {
+      if (LIQ_TOOLS.includes(k.tool)) liqTool = k.tool;
+      if (Number.isFinite(k.size)) liqSize = Math.round(Math.min(240, Math.max(20, k.size)));
+      if (Number.isFinite(k.str)) liqStr = Math.min(100, Math.max(5, Math.round(k.str))) / 100;
+    }
+  } catch (e) {}
+  showLiqTool();
+  if (sizeEl) sizeEl.value = liqSize;
+  if (strEl) strEl.value = Math.round(liqStr * 100);
+  // the ring shows the brush's size on the middle of the tattoo for a moment while the size changes,
+  // Procreate's way, so a new size is seen before the next stroke (QA batch 191)
+  let ringT = 0;
+  const previewRing = () => {
+    if (!open || mode !== 'liquify' || stroke || !ring) return;
+    const t = api.get(); if (!t) return;
+    const [x, y] = warpAt(curWarp(t), 0.5, 0.5), q = api.spot(t, x, y); if (!q || !q.ok) return;
+    showRing(q.x, q.y); ring.classList.add('preview');
+    clearTimeout(ringT); ringT = setTimeout(() => { ring.classList.remove('preview'); if (!stroke) ring.hidden = true; }, 900);
+  };
+  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; previewRing(); keepLiq(); showSizeIn(api.get()); });
   // [ and ] size the brush with a keyboard, as they do in Clean up and when drawing on the skin (QA batch 190)
-  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; return liqSize; };
-  if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
+  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; previewRing(); keepLiq(); showSizeIn(api.get()); return liqSize; };
+  if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; keepLiq(); });
 
   for (const b of bar.querySelectorAll('[data-pick]')) b.addEventListener('click', () => {
     pickHow = b.dataset.pick;
