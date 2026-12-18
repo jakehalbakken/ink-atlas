@@ -315,6 +315,26 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 .modal{width:min(720px,100%);max-height:100%;overflow-x:hidden;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;background:var(--panel-solid);touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .modal header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .modal h2{font-size:22px}
+#shareReview .modal{width:min(540px,100%);overflow:hidden;background:var(--panel-solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+#shareReview h2{font:700 24px/1.15 var(--display)}
+#shareReview h3,#shareReview p{margin:0;overflow-wrap:anywhere}
+#shareReview h3{font-size:16px;margin-bottom:8px}
+#shareReview p,#shareReview small{display:block;font-size:14px;color:var(--muted);line-height:1.35}
+#shareReview .review-body{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#shareReview .review-group{background:var(--fill-soft);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+#shareReview label{display:flex;align-items:center;gap:12px;padding:8px 12px;min-height:52px;font-size:15px;cursor:pointer;overflow-wrap:anywhere}
+#shareReview label+label{border-top:1px solid var(--line)}
+#shareReview input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--accent-fill)}
+#shareReview label:has(:checked){background:var(--stencil-soft)}
+#shareReview img{width:44px;height:44px;object-fit:contain;border-radius:var(--r-sm)}
+#shareReview footer{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+#reviewCount{margin-right:auto;font-weight:600;font-size:15px}
+#shareReview #reviewOmitted{margin-top:10px}
+@media (orientation:landscape) and (min-width:760px){
+  #shareReview .modal{width:min(790px,100%)}
+  #shareReview .review-body{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+}
+@media (max-width:480px){#shareReview footer{flex-wrap:wrap}#reviewCount{width:100%}#reviewSend{flex:1}}
 .modal header{position:sticky;top:-20px;margin:-20px -22px 0;padding:14px 14px 14px 22px;background:var(--surface-solid);border-bottom:1px solid var(--line);z-index:1}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .card{min-height:84px;text-align:left;padding:14px 16px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--fill-soft);display:flex;flex-direction:column;justify-content:flex-start;gap:4px;transition:background .15s ease,border-color .15s ease}
@@ -921,20 +941,49 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 <button class="card i-check" id="checkVersion" type="button"><b>Which version this is</b><span id="versionWord">Tap to look for a newer one.</span></button>
 </div>
 </div></div>
+<div id="shareReview" class="scrim" hidden>
+  <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="reviewTitle" aria-describedby="reviewDetails">
+    <div><h2 id="reviewTitle">Review what you’re sharing</h2><p id="reviewDetails"></p></div>
+    <div class="review-body" data-scroll>
+      <section>
+        <h3 id="reviewKind"></h3>
+        <div id="reviewPieces" class="review-group"></div>
+        <p id="reviewOmitted"></p>
+      </section>
+      <section>
+        <h3>Include in the file</h3>
+        <div class="review-group" id="reviewExtras">
+          <label><input type="checkbox" id="reviewCloseUps">Close-ups on the body</label>
+          <label><input type="checkbox" id="reviewOriginals"><span>Original pictures<small>These can show more than the finished tattoo.</small></span></label>
+          <label><input type="checkbox" id="reviewNotes"><span>Notes and artist details<small>Includes body pins and comments on these tattoos.</small></span></label>
+          <label><input type="checkbox" id="reviewDrawings"><span>Freehand drawings<small>Includes drawings for the whole plan.</small></span></label>
+          <label><input type="checkbox" id="reviewComments"><span>Open comments and replies<small>For the tattoos you checked.</small></span></label>
+          <label><input type="checkbox" id="reviewRefs"><span>Reference pictures and captions<small>Up to 6 per tattoo.</small></span></label>
+          <label hidden><input type="checkbox" id="reviewPlan"><span>Also include items for the whole plan<small>These can mention tattoos you didn’t check.</small></span></label>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <span id="reviewCount" role="status"></span>
+      <button id="reviewCancel" type="button" class="btn">Cancel</button>
+      <button id="reviewSend" type="button" class="btn primary">Create file</button>
+    </footer>
+  </div>
+</div>
 <div id="share" class="scrim" hidden>
   <div class="modal glass" role="dialog" aria-labelledby="shTitle">
     <header><h2 id="shTitle">Share</h2><button class="btn" type="button" data-close="share">Done</button></header>
     <div class="cards" id="linkCards"><button class="card i-link" id="cLink" type="button" hidden><b>Send to someone</b><span>A link to a copy they can keep in their own account.</span></button></div>
     <h3 class="shHead">Ask and agree</h3>
     <div class="cards">
-      <button class="card i-approve" id="cApprove" type="button"><b>Ask for approval</b><span>A page your artist or client opens to say yes or ask for a change.</span></button>
+      <button class="card i-approve" id="cApprove" type="button"><b>Ask for approval</b><span>Choose up to 20 planned tattoos for someone to approve or ask you to change.</span></button>
       <button class="card i-inbox" id="cAnswers" type="button"><b>Bring in answers</b><span>Paste the reply you got back onto each tattoo.</span></button>
       <button class="card i-text" id="cMessage" type="button"><b>Plan as a message</b><span>Every planned tattoo in a few lines, to paste into a text.</span></button>
     </div>
     <h3 class="shHead">For your artist</h3>
     <div class="cards">
       <button class="card i-person" id="cShop" type="button"><b>At the shop</b><span>Hold up your iPad and go through each planned piece with your artist: on the body, real size and the stencil.</span></button>
-      <button class="card i-doc" id="cPacket" type="button"><b>Full artist packet</b><span>Front, back and side views with every size. Prints well.</span></button>
+      <button class="card i-doc" id="cPacket" type="button"><b>Full artist packet</b><span>Choose tattoos for a printable page with four body views, artwork and sizes.</span></button>
       <button class="card i-note" id="cSheet" type="button"><b>Artist sheet</b><span>This view and up to seven tattoos on one page.</span></button>
       <button class="card i-tag" id="cLabels" type="button"><b>Picture with sizes</b><span>This view with each tattoo’s name and size beside it.</span></button>
       <button class="card i-print" id="cPrint" type="button"><b>Print at real size</b><span>Each tattoo at true size to cut out and hold on your skin.</span></button>

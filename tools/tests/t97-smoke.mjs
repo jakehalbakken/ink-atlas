@@ -14,7 +14,9 @@ export default async function (p) {
     const there = await p.evaluate((id) => { const b = document.getElementById(id); if (!b || b.hidden || getComputedStyle(b).display === 'none') return false; document.querySelector('#share').hidden = false; return true; }, id);
     if (!there) continue;
     const before = errors.length;
-    await p.evaluate((id) => document.getElementById(id).click(), id); await wait(1500);
+    await p.evaluate((id) => document.getElementById(id).click(), id);
+    if (id === 'cPacket' || id === 'cApprove') await p.locator('#reviewSend').click();
+    await wait(1500);
     if (errors.length > before) errors[errors.length - 1] += ` (after ${id})`;
     done.push(id); await close();
   }

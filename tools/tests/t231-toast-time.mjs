@@ -24,6 +24,8 @@ export default async function (p) {
   await p.evaluate(() => { for (const t of window.__ink.state().tattoos) { t.status = 'planned'; t.hidden = false; } window.__ink.commitTest(); }); await wait(300);
   await p.click('#shareBtn'); await wait(300);
   await p.click('#cApprove');
+  await p.evaluate(() => { HTMLAnchorElement.prototype.click = () => {}; });
+  await p.locator('#reviewSend').click();
   await p.waitForFunction(() => !document.querySelector('#toast').hidden && /Bring in answers/.test(document.querySelector('#toast').textContent), { timeout: 60000 });
   const t0 = Date.now();
   const words = await p.$eval('#toast', (e) => e.textContent.trim().split(/\s+/).length);

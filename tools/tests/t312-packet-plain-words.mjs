@@ -10,13 +10,15 @@ export default async function (p) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.evaluate(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false }); const old = URL.createObjectURL; URL.createObjectURL = function (blob) { window.packetPromise = blob.text(); return old.call(this, blob); }; });
   await p.click('#shareBtn'); await p.click('#cPacket');
+  await p.evaluate(() => { HTMLAnchorElement.prototype.click = () => {}; });
+  await p.locator('#reviewSend').click();
   await new Promise(r => setTimeout(r, 600));
   const html = await p.evaluate(() => window.packetPromise);
   assert(html && html.includes('<!doctype html>'), 'packet made');
   const text = textOf(html);
   for (const s of ['for your artist', 'A guide to talk over, not a stencil', 'Check the final artwork, size and spot with your artist', 'Everything is inside this one file', 'use Print in your browser'])
     assert(text.includes(s), 'packet says: ' + s);
-  assert(/Original picture|original picture was not kept/.test(text), 'names the original picture plainly');
+  assert(text.includes('Original pictures are left out.'), 'says plainly that originals are off by default');
   const bad = text.match(jargon); assert(!bad, 'no jargon in the packet: ' + (bad && bad[0]));
   // Pins and drawings section, built straight from the same maker with one pin and one drawing.
   const bodySurface = { positions: [-.2, 0, 0, .2, 0, 0, 0, 1.75, 0], index: [0, 1, 2] };

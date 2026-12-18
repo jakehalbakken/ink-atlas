@@ -39,6 +39,7 @@ import { duplicateTattoo, copyName, sideCopyName, mergePlan, applyMerge, affineF
 import { createInkLook } from './ink-look-panel.js';
 import { warpOf, warpKey, warpBounds, renderWarp, warpCanvasSize, identityWarp, hasWarp, describeWarp, reframeWarp } from './ink-warp.js';
 import { createWarpPanel } from './warp-panel.js';
+import { reviewFile } from './share-review.js';
 import { makeArtistPacket } from './artist-packet.js';
 import { cleanState, imageKeysFor, REACTIONS, SUGGEST_KEYS, waitingOf } from './project.js';
 import { openStore } from './store.js';
@@ -587,12 +588,20 @@ let inkPixels=new WeakMap();
 // what a tap reads to tell ink from bare paper: a small copy of the texture is plenty (a finger
 // covers far more than one texel) and keeps a full-size copy per tattoo out of memory
 function pickPixels(c){const k=Math.min(1,384/Math.max(c.width,c.height)),w=Math.max(1,Math.round(c.width*k)),h=Math.max(1,Math.round(c.height*k));if(k===1)return c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h);const m=document.createElement('canvas');m.width=w;m.height=h;const g=m.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(c,0,0,w,h);const d=g.getImageData(0,0,w,h);m.width=m.height=0;return d;}
+function visibleAtHit(tex, uv) {
+  if (!tex || !uv) return false;
+  try {
+    let pixels = inkPixels.get(tex);
+    if (!pixels) { pixels = pickPixels(tex.image); inkPixels.set(tex, pixels); }
+    return visibleInkAt(pixels, uv.x, uv.y, tex.flipY);
+  } catch { return false; }
+}
 function inkIdsAt(x,y,bodyHit=hitBody(x,y)) {
  if(!bodyHit)return [];
  ray.setFromCamera(ndc(x,y),camera);
  const entries=state.tattoos.map((t,order)=>({t,order,d:decals[t.id]})).filter(e=>!e.t.hidden&&e.d?.mesh.visible&&e.d.tex);
  const hits=[];for(const e of entries)for(const h of poseView.withPosed(()=>ray.intersectObject(e.d.mesh,false),[e.d.mesh]))if(h.uv)hits.push({id:e.t.id,order:e.order,distance:h.distance,uv:h.uv,tex:e.d.tex});
- return rankedInkHits(hits,bodyHit.distance,h=>{try{let pixels=inkPixels.get(h.tex);if(!pixels){pixels=pickPixels(h.tex.image);inkPixels.set(h.tex,pixels);}return visibleInkAt(pixels,h.uv.x,h.uv.y,h.tex.flipY);}catch{return false;}});
+ return rankedInkHits(hits,bodyHit.distance,h=>visibleAtHit(h.tex,h.uv));
 }
 let lastInkTap=null;
 
@@ -1617,17 +1626,19 @@ function setCommentOnly(on) {
   renderUI();
 }
 function screenOf(v) { const p = v.clone().project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
-// Whether the finger is on the selected tattoo's own decal (any part of its artwork, clear parts
-// too), on the skin it lies on, not through the limb from behind.
-function onSelectedDecal(x, y, h) {
+// Only the decal on this side of the limb counts. Bend and warp also checks the pixel.
+function onSelectedDecal(x, y, h, inkOnly = false) {
   const t = sel(), d = t && decals[t.id]; if (!d || !d.mesh.visible || !h) return false;
   ray.setFromCamera(ndc(x, y), camera);
   const hits = poseView.withPosed(() => ray.intersectObject(d.mesh, false), [d.mesh]);
-  return hits.some((q) => Math.abs(q.distance - h.distance) < 0.012);
+  return hits.some((q) => Math.abs(q.distance - h.distance) < 0.012 && (!inkOnly || visibleAtHit(d.tex, q.uv)));
 }
-function onSelectedInk(x, y, slop = 0) {
+function onSelectedInk(x, y, slop = 0, inkOnly = false) {
   const t = sel(); if (cannotMove(t) || tapPlaceId || !t || t.locked || t.status === 'existing' || t.hidden) return false;
-  const h = hitBody(x, y), wrap = isWrap(t);
+  const h = hitBody(x, y);
+  // In the warp grid bare skin inside the picture must still turn the view.
+  if (inkOnly) return onSelectedDecal(x, y, h, true);
+  const wrap = isWrap(t);
   // a piece that goes round an arm or leg is grabbed anywhere on it, front, side or back; the flat
   // box round its middle would reach onto the body beside the limb, so it is only for other pieces
   if (!wrap && h && h.normal.dot(new V3(...t.normal)) > 0 && insideTattoo(h.point, t)) { if (warpOf(t)) markTried('grabBent'); return true; }
@@ -1666,8 +1677,21 @@ function followSkin(t, delta) {
   return h ? { pos: h.point.toArray(), normal: h.normal.clone().normalize().toArray() } : null;
 }
 function two() { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; }
-canvas.addEventListener('pointerdown', (e) => {
+function startPointer(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const shaping = warpPanel?.isOpen();
+  if (shaping && e.pointerType === 'touch') {
+    if (gest?.type === 'pen' || warpPanel.dotType() === 'pen') return;
+    // A pinch can start on a dot. Transfer that finger to the canvas too.
+    const dot = warpPanel.takeFinger();
+    if (dot) {
+      try { canvas.setPointerCapture(dot.id); } catch { /* already lifted */ }
+      pts.set(dot.id, { x: dot.x, y: dot.y });
+      gest = { mode: 'cam', type: 'touch', moved: true, t0: performance.now() };
+      fingerTaps.down({ pointerId: dot.id, pointerType: 'touch', clientX: dot.x, clientY: dot.y });
+      if (dot.moved) fingerTaps.spoil();
+    }
+  }
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   clearLiveGuides(); if (!$('#lookMenu').hidden) showLook(false);
   if (followId) stopFollow();
@@ -1676,7 +1700,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pts.size === 1) {
     if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { gest = { mode: 'self', sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, snap: false, type: e.pointerType }; return; }
     const t = sel();
-    const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10);
+    const onInk = onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10, shaping);
     const sc = t ? screenOf(new V3(...viewSpot(t).pos)) : { x: 0, y: 0 };
     if (onInk && poseView.motion.playing) poseView.pause(); // hold the pose still while the ink moves
     // Bend and warp > Select: the Pencil or a finger on the body draws a loop round a part to lift
@@ -1700,12 +1724,14 @@ canvas.addEventListener('pointerdown', (e) => {
     // Fingers that land together arrive in no fixed order, so "two fingers starting on it"
     // must not depend on which one the browser reports first: if the first finger has not
     // moved yet and the second one lands on the selected tattoo, it is a resize/turn of it.
-    if (gest.mode === 'cam' && !gest.moved && performance.now() - gest.t0 < 350 && onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10)) gest.mode = 'ink';
+    if (shaping && gest.mode === 'ink') gest.mode = 'cam';
+    if (!shaping && gest.mode === 'cam' && !gest.moved && performance.now() - gest.t0 < 350 && onSelectedInk(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10)) gest.mode = 'ink';
     gest.moved = true; gest.hadTwo = true; handsOn(true); gest.intent = null; gest.pd = s.d; gest.pa = s.ang; gest.pcx = s.cx; gest.pcy = s.cy;
     // the undo step waits for the fingers to move, so a two-finger tap (undo) leaves nothing behind
     const t = sel(); if (gest.mode === 'ink' && t) { gest.w0 = t.width; gest.r0 = t.rot; gest.d0 = s.d; gest.a0 = s.ang; }
   }
-});
+}
+canvas.addEventListener('pointerdown', startPointer);
 canvas.addEventListener('pointermove', (e) => {
   const p = pts.get(e.pointerId); if (!p || !gest) return;
   p.x = e.clientX; p.y = e.clientY;
@@ -1718,6 +1744,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (gest.mode === 'paint') { gest.stroked = gest.stroked || Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 12; paintAt(e.clientX, e.clientY, gest.stroked ? null : gest.dab); return; }
     if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < (gest.type === 'mouse' ? 4 : 9)) return;
     if (!gest.moved && !(viewLocked && gest.mode === 'cam')) handsOn(true);
+    if (!gest.moved && gest.mode === 'cam' && warpPanel?.isOpen() && !viewLocked) markTried('warpTouch');
     gest.moved = true;
     if (gest.mode === 'self') { selfDrag(dx, dy); return; }
     if (gest.mode === 'cam' && viewLocked) lockNote();
@@ -1802,6 +1829,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cance
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (selfV.mode === 'eyes' || selfV.mode === 'mirror') { selfPinch(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))); return; } if (viewLocked) { lockNote(); return; } glide = false; goal.r = THREE.MathUtils.clamp(goal.r * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), 0.22, 7); needsRender = true; }, { passive: false });
 function tap(x, y) {
   if (skinDraw) return; // while drawing, a tap neither picks a tattoo nor leaves the drawing
+  if (warpPanel?.isOpen()) return; // a stray tap must not swap or drop the piece being shaped
   if (selfV.mode) { selfTap(x, y); return; }
   if (wrapStudio && wrapStudio.isOpen() && wrapStudio.tapBody(hitBody(x, y))) return;
   if (pointing.on) { pointTap(x, y); return; }
@@ -3533,8 +3561,14 @@ function afterPoseChange() { spotCache.clear(); const t = sel(); if (t && !gest)
 $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); toggle('#lightPop', false); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#posePop'); renderPose(); });
 // poses that bend an elbow or a knee well past straight, for New to try
 const BENT_JOINT = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'squat', 'seated', 'kneeLeft', 'kneeRight']);
-$('#poseList').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
-$('#motionKind').addEventListener('change', () => { poseView.scrub(0, $('#motionKind').value); if ($('#motionPlay').getAttribute('aria-pressed') === 'true') poseView.play(); renderPose(); });
+$('#poseList').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
+$('#motionKind').addEventListener('change', () => {
+  const kind = $('#motionKind').value;
+  if (['jacks', 'press', 'stretch'].includes(kind)) markTried('armLift');
+  poseView.scrub(0, kind);
+  if ($('#motionPlay').getAttribute('aria-pressed') === 'true') poseView.play();
+  renderPose();
+});
 $('#motionPlay').addEventListener('click', () => { if (poseView.motion.playing) poseView.pause(); else poseView.play($('#motionKind').value); renderPose(); });
 document.querySelectorAll('#posePop [data-speed]').forEach((b) => b.addEventListener('click', () => { poseView.speed = +b.dataset.speed; renderPose(); }));
 $('#motionScrub').addEventListener('input', () => { scrubbing = true; poseView.scrub($('#motionScrub').value / 100, $('#motionKind').value); scrubbing = false; renderPose(); });
@@ -3768,16 +3802,24 @@ function bmInkRender() {
   $('#bmInkAdd').disabled = !n || bm.busy;
   $('#bmInkAdd').textContent = n ? `Add ${n === 1 ? 'it' : n} to the body as on my skin` : 'Nothing picked';
 }
-// Look for tattoos on the skin of a photo that was read
-async function bmFindInk(res) {
+function bmClearInk() {
+  if (bm.ink?.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0;
   bm.ink = null;
-  const { findInk } = await import('./photo-ink.js');
-  const s = res.lm[11], t = res.lm[12];
-  if (!s || !t || (s.visibility ?? 1) < 0.5 || (t.visibility ?? 1) < 0.5) return;
-  const px = res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data;
-  const found = findInk(px, res.mask, res.w, res.h, res.lm);
-  if (!found.pieces.length) return;
-  bm.ink = { ...found, px, lm: res.lm, w: res.w, h: res.h, view: res.view, on: new Set(found.pieces.map((_, i) => i)), mirror: false };
+}
+// Keep the boxes and picks for this photo when its direction changes. A side
+// view measures depth only. The mirror switch belongs to a front view.
+async function bmFindInk(res) {
+  if (res.view === 'side') return null;
+  if (!res.detectedInk) {
+    const { findInk } = await import('./photo-ink.js');
+    const s = res.lm[11], t = res.lm[12];
+    if (!s || !t || (s.visibility ?? 1) < 0.5 || (t.visibility ?? 1) < 0.5) return null;
+    const px = res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data;
+    const found = findInk(px, res.mask, res.w, res.h, res.lm);
+    if (!found.pieces.length) return null;
+    res.detectedInk = { ...found, px, lm: res.lm, w: res.w, h: res.h, on: new Set(found.pieces.map((_, i) => i)) };
+  }
+  return { ...res.detectedInk, view: res.view, mirror: false };
 }
 // The 3D body's joints, flat, for the photo's landmark numbers
 function bmJoints() {
@@ -3790,11 +3832,16 @@ async function bmInkAdd() {
   const ink = bm.ink; if (!ink || !ink.on.size || bm.busy) return;
   bm.busy = true; bmInkRender();
   try {
-    const { cutPiece, inkMapper, mirrorLandmarks, mirrorArt } = await import('./photo-ink.js');
+    const { cutPiece, inkMapper, mirrorLandmarks, mirrorArt, MIRROR_PAIRS } = await import('./photo-ink.js');
     if (bm.result) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); } else snapshot();
-    const lm = ink.mirror ? mirrorLandmarks(ink.lm) : ink.lm;
-    const map = inkMapper(lm, ink.w, ink.h, bmJoints(), ink.view);
     const back = ink.view === 'back', added = [];
+    const lm = ink.mirror ? mirrorLandmarks(ink.lm) : ink.lm.slice();
+    // If the detector labelled the shoulders the other way round, swap the
+    // joint names for this direction without flipping the artwork or photo.
+    if ((lm[11].x < lm[12].x) !== back) {
+      for (const [a, b] of MIRROR_PAIRS) [lm[a], lm[b]] = [lm[b], lm[a]];
+    }
+    const map = inkMapper(lm, ink.w, ink.h, bmJoints(), ink.view);
     let n = state.tattoos.filter((t) => /^From photo \d+$/.test(t.name || '')).length;
     for (const i of [...ink.on].sort((a, b) => a - b)) {
       let art = cutPiece(ink.px, ink.w, ink.h, ink.pieces[i], ink.ref, ink.sw);
@@ -3812,14 +3859,14 @@ async function bmInkAdd() {
     }
     if (!added.length) { undoStack.pop(); refreshUndo(); bmInkRender(); bmText('Those tattoos are off the edge of the body. Try a photo that shows more of you.'); return; }
     commit(); markTried('photo-ink');
-    bm.result = null; bm.before = null; bm.ink = null;
+    bm.result = null; bm.before = null;
     closeBodyMatch(true);
     Object.assign(goal, { theta: back ? Math.PI : 0 }); glide = true; needsRender = true;
     toast(added.length === 1 ? 'Added the tattoo from your photo, marked On my skin. Undo takes it off.' : `Added ${added.length} tattoos from your photo, marked On my skin. Undo takes them off.`, 'Undo', undo);
   } catch (e) { console.error('photo ink', e); bmText('Those tattoos could not be added. Try another photo.'); } finally { bm.busy = false; if (bm.ink) bmInkRender(); }
 }
 async function bmRun(file) {
-  const token = ++bm.token; bm.busy = true; bm.tone = null; bm.ink = null; bmInkRender(); bmButtons(false); bmText('Finding you in the photo...');
+  const token = ++bm.token; bm.busy = true; bm.tone = null; bmClearInk(); bmInkRender(); bmButtons(false); bmText('Finding you in the photo...');
   let url = null;
   try {
     url = URL.createObjectURL(file);
@@ -3830,7 +3877,8 @@ async function bmRun(file) {
     // a face big enough in the photo to put on the body (straight on, both ears seen)
     const eL = res.lm[7], eR = res.lm[8], fs = eL && eR && (eL.visibility ?? 1) > 0.5 && (eR.visibility ?? 1) > 0.5 && res.view === 'front' ? Math.abs(eL.x - eR.x) * res.w / Math.max(res.w, res.h) : 0;
     if (fs > 0.06 && fs > bm.faceSize) { bm.faceFile = file; bm.faceSize = fs; }
-    if (res.view !== 'side') { try { await bmFindInk(res); } catch { bm.ink = null; } } if (token !== bm.token) return;
+    const ink = await bmFindInk(res).catch(() => null); if (token !== bm.token) return;
+    bm.ink = ink;
     bmDraw(res); bmInkRender();
     bm.ratios = res.ratios; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.lm = res.lm;
     if (res.view !== 'side' && Number.isFinite(res.shape) && bm.frontShape == null) bm.frontShape = res.shape;
@@ -3872,10 +3920,16 @@ async function readBodyPhotoLazy(img, opts) { const { readBodyPhoto } = await im
 // photos before it made
 async function bmSetView(v) {
   const was = bm.last; if (!was || bm.busy || was.view === v) return;
+  const token = bm.token;
   const { measurePhoto } = await import('./body-photo.js'), { fitToPhoto } = await import('./body-match.js');
   const res = { ...was, ...measurePhoto(was.lm, was.mask, was.w, was.h, { view: v }) };
+  const ink = await bmFindInk(res).catch(() => null);
+  if (bm.token !== token || bm.last !== was || bm.busy) return;
+  if (ink || bm.ink) markTried('photoDirection');
+  bmClearInk();
+  bm.ink = ink;
   bm.last = res; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.ratios = res.ratios;
-  bmDraw(res);
+  bmDraw(res); bmInkRender();
   if (res.problems.length) { bmSetShape(bm.lastBase); bm.result = bm.lastBase === bm.before ? null : bm.lastBase; bmButtons(!!bm.result); bmText(res.problems.join(' ')); return; }
   const fit = fitToPhoto(res, bm.lastBase);
   bmSetShape(fit.params); bm.result = fit.params; bmButtons(true); if (v === 'side') markTried('bodyPhotos');
@@ -3902,7 +3956,7 @@ function closeBodyMatch(keep) {
   bm.token++;
   if (bm.result && !keep) bmSetShape(bm.before);
   if (bm.result && keep) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); commit(); toast('Body matched to your photo. Undo puts the old one back.'); }
-  if (bm.ink && bm.ink.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0; bm.ink = null; // the photo's pixels and the marked copy (2026-12-03 audit)
+  bmClearInk();
   bm.result = null; bm.before = null; bm.files = []; bm.faceFile = null; bm.faceSize = 0; bm.last = null; bm.lastBase = null; bm.frontShape = null; bm.batch++;
   const c = $('#bmPic'); c.width = 1; c.height = 1; $('#bodyPhotoFile').value = ''; // drop the photo
   toggle('#bodyMatch', false); fullBody(0);
@@ -4243,6 +4297,7 @@ const SHOW = {
   sketchTheme: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its screens match the app now, light or dark.']; },
   plainLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Its buttons and messages are in everyday words now.']; },
   plainPhotos: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos and add a photo. Its messages are in everyday words now.']; },
+  reviewShare: () => { toggle('#share', true); return ['#cPacket', 'Choose Full artist packet or Ask for approval. Check what goes into your file.']; },
   plainPacket: () => { toggle('#share', true); return ['#cPacket', 'Tap Full artist packet. The page it makes is in everyday words now.']; },
   plainSketch: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its steps, buttons and messages are in everyday words now.']; },
   plainPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Its tips and the measure line are in everyday words now.']; },
@@ -4396,6 +4451,8 @@ const SHOW = {
   barFits: () => ['#shareBtn', 'Share and every button up here stay on screen, even on an iPad mini upright or with Ink Atlas beside another app.'],
   posedShape: () => { toggle('#bodyPop', true); return ['#rWeight', 'Pick a pose under Preview > Pose first, then slide Weight or Muscle here. The posed body follows the slider without stalling between frames.']; },
   bentJoint: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=guard]', 'Tap Boxing guard, or Squat under Legs. The skin over the point of the elbow and the knee cap now stretches evenly across the joint, so ink there bends with it instead of one line turning into a thick smeared bar.']; },
+  seatedHands: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=seated]', 'Tap Seated to see how the hands sit over the thighs.']; },
+  armLift: () => { toggle('#posePop', true); renderPose(); return ['#motionKind', 'Choose Jumping jack arms, Overhead press or Slow stretch, then tap Play.']; },
   straightArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=straightDown]', 'Tap Arms straight down, Arms straight out or Palms forward. The elbows go fully straight and your arm tattoos go with the skin. Standing puts you back.']; },
   drawNew: () => ['#drawNew', 'Tap Procreate, then Draw on a spot you paint.'],
   drawSkin: () => { layersDock.setOpen(true, true); return ['#drawSkin', 'Tap the brush, paint a spot of skin, then tap Draw here.']; },
@@ -5147,13 +5204,15 @@ function closeUpShot(t, size = 720) {
   }
   return out.toDataURL('image/jpeg', 0.82);
 }
-function artThumb(t0, size = 360) {
-  const { t, im } = asDrawn(t0, 1024); if (!im) return null;
+function artThumb(t0, size = 360, transparent = false) {
+  const { t, im } = asDrawn(t0, transparent ? size : 1024); if (!im) return null;
   const k = Math.min(1, size / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height)), w = Math.max(1, Math.round((im.naturalWidth || im.width) * k)), h = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  if (!transparent) { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--on-accent'); g.fillRect(0, 0, w, h); }
   g.save(); g.translate(t.flip ? w : 0, t.imageTopDown === false ? h : 0); g.scale(t.flip ? -1 : 1, t.imageTopDown === false ? -1 : 1); g.drawImage(im, 0, 0, w, h); g.restore();
-  return c.toDataURL('image/jpeg', 0.86);
+  const url = transparent ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
+  c.width = c.height = 0;
+  return url;
 }
 let approvalLast = null;
 // a small JPEG of a reference picture for a page that is sent on
@@ -5165,32 +5224,102 @@ async function refThumb(key, size = 480) {
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.8);
 }
-async function askApproval() {
-  const list = state.tattoos.filter((t) => t.status !== 'existing' && !t.hidden);
-  if (!list.length) { toast(hiddenWhy(true) || 'Mark a tattoo as planned first, then ask about it.'); return; }
-  const shown = list.slice(0, 20), k = state.heightCm / 175;
-  const ref = makeRef(), title = state.projectName || 'My tattoo plan';
-  const items = shown.map((t, i) => {
-    const st = shownSize(t), wIn = st.width * 100 * k / 2.54, hIn = wIn / st.aspect, f = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString());
-    return { n: i + 1, name: t.name || 'Tattoo', size: `${f(wIn)} x ${f(hIn)} in (${Math.round(wIn * 2.54 * 10) / 10} x ${Math.round(hIn * 2.54 * 10) / 10} cm)`, status: 'planned', closeUp: closeUpShot(t), art: artThumb(t) };
-  });
-  // each tattoo's reference pictures and open comments go with it on the page, so the artist sees the whole brief
-  const openNotes = pinNotes().filter((n) => !n.done), noteOut = (n) => ({ text: n.text, by: n.by, replies: (n.replies || []).map((r) => ({ text: r.text, by: r.by })) });
-  for (const it of items) {
-    const t = shown[it.n - 1];
-    it.refs = []; for (const r of refList().filter((x) => x.tattooId === t.id).slice(0, 6)) { const src = await refThumb(r.img); if (src) it.refs.push({ src, note: r.note }); }
-    it.comments = openNotes.filter((n) => n.tattooId === t.id).map(noteOut);
+// Only checked tattoos may appear, including in the background of a close-up. A solo
+// view also keeps the separate body paint out. Restore the scene before any async work.
+function withReviewedInk(pieces, render) {
+  const oldSolo = soloIds, oldPeek = peek;
+  const showFace = face.saved && face.saved.on !== false;
+  try {
+    soloIds = new Set(pieces.map(t => t.id));
+    peek = null;
+    if (showFace) skinFaceOn(false);
+    return render();
+  } finally {
+    soloIds = oldSolo;
+    peek = oldPeek;
+    if (showFace) skinFaceOn(true);
+    syncDecals();
   }
-  const ids = new Set(state.tattoos.map((t) => t.id)), planRefs = [];
-  for (const r of refList().filter((x) => !x.tattooId || !ids.has(x.tattooId)).slice(0, 8)) { const src = await refThumb(r.img); if (src) planRefs.push({ src, note: r.note }); }
-  const planComments = openNotes.filter((n) => !n.tattooId || !shown.some((t) => t.id === n.tattooId)).map(noteOut);
-  const html = approvalHtml({ title, ref, items, refs: planRefs, comments: planComments, date: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) });
-  state.asks = [...(Array.isArray(state.asks) ? state.asks : []), { ref, ids: shown.map((t) => t.id), at: Date.now() }].slice(-10);
-  save(); markTried('approval');
+}
+function reviewShare(approval) {
+  const eligible = () => state.tattoos.filter(t => !approval || t.status !== 'existing');
+  const visible = () => eligible().filter(t => !t.hidden && viewShows(t));
+  const pieces = visible(), project = state;
+  if (!pieces.length) {
+    toast(hiddenWhy(approval) || (approval ? 'Mark a tattoo as planned first, then ask about it.' : 'Add a tattoo first, then try this.'));
+    return;
+  }
+  // A second device can change the project during review or while reading a picture.
+  const signature = () => JSON.stringify([state.projectName, state.heightCm, visible(), state.notes,
+    approval ? state.refs : [state.drawings, state.artworks]]);
+  const opened = signature();
+  const unchanged = () => state === project && signature() === opened;
+  const title = state.projectName || 'My tattoo plan';
+  toggle('#share', false);
+  const general = item => !item?.tattooId && !item?.suggest?.tattooId;
+  reviewFile({
+    planItems: {
+      Comments: pinNotes().some(n => !n.done && general(n)),
+      Refs: refList().some(general),
+      Notes: Array.isArray(state.notes) ? state.notes.some(general) : !!state.notes
+    },
+    approval, title, pieces, omitted: eligible().length - pieces.length, sizeText,
+    thumbnail: t => artThumb(t, 88),
+    cancel: () => { toggle('#share', true); $(approval ? '#cApprove' : '#cPacket').focus(); },
+    async create(selected, extras) {
+      const ids = new Set(selected.map(t => t.id));
+      const allowed = (item, wholePlan = extras.Plan) => general(item) ? wholePlan :
+        (!item.tattooId || ids.has(item.tattooId)) && (!item.suggest?.tattooId || ids.has(item.suggest.tattooId));
+      const changed = () => toast('The plan changed. Open Share and review it again.');
+      if (!unchanged()) return changed();
+      fileWork++;
+      try {
+        for (const t of selected) if (!imgEls[t.img] && !await loadImg(t.img)) throw new Error('Missing artwork');
+        if (!unchanged()) return changed();
+        const page = approval
+          ? await approvalPage(title, selected, extras, allowed)
+          : await artistPacket(title, selected, extras, allowed);
+        if (!unchanged()) return changed();
+        const result = await saveFile(page.filename, new Blob([page.html], { type: 'text/html' }));
+        if (result !== 'shared' && result !== 'downloaded') return;
+        markTried('reviewShare');
+        if (!approval || project !== state) return;
+        state.asks = [...(Array.isArray(state.asks) ? state.asks : []), { ref: page.ref, ids: [...ids], at: Date.now() }].slice(-10);
+        save(); markTried('approval');
+        approvalLast = { ref: page.ref, ids: [...ids], bytes: page.html.length, html: page.html };
+        toast('Send it to your artist or client. When they reply, copy it and tap Bring in answers in Share.');
+      } catch {
+        toast('A picture could not be read. Check the artwork and try again.');
+      } finally {
+        fileWork--;
+        keepDecodedRight();
+      }
+    }
+  });
+}
+async function approvalPage(title, shown, extras, allowed) {
+  const ref = makeRef(), k = state.heightCm / 175;
+  const items = withReviewedInk(shown, () => shown.map((t, i) => {
+    const st = shownSize(t), wIn = st.width * 100 * k / 2.54, hIn = wIn / st.aspect, f = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString());
+    return { n: i + 1, name: t.name || 'Tattoo', size: `${f(wIn)} x ${f(hIn)} in (${Math.round(wIn * 2.54 * 10) / 10} x ${Math.round(hIn * 2.54 * 10) / 10} cm)`, status: 'planned', closeUp: extras.CloseUps ? closeUpShot(t) : null, art: artThumb(t) };
+  }));
+  const comments = extras.Comments ? pinNotes().filter(n => !n.done && allowed(n)) : [];
+  const refs = extras.Refs ? refList().filter(r => allowed(r)) : [];
+  async function discussion(id) {
+    const linked = entry => (entry.tattooId || entry.suggest?.tattooId || undefined) === id;
+    const pictures = [];
+    for (const r of refs.filter(linked).slice(0, id ? 6 : 8)) {
+      const src = await refThumb(r.img);
+      if (src) pictures.push({ src, note: r.note });
+    }
+    return { refs: pictures, comments: comments.filter(linked).map(n => ({
+      text: n.text, by: n.by, replies: (n.replies || []).filter(r => allowed(r, true)).map(r => ({ text: r.text, by: r.by }))
+    })) };
+  }
+  for (const it of items) Object.assign(it, await discussion(shown[it.n - 1].id));
+  const html = approvalHtml({ title, ref, items, ...await discussion(), date: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) });
   const base = title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tattoo-plan';
-  approvalLast = { ref, ids: shown.map((t) => t.id), bytes: html.length, html };
-  await saveFile(base + '-approval.html', new Blob([html], { type: 'text/html' }));
-  toast(`Send it to your artist or client. When they reply, copy it and tap Bring in answers in Share.${list.length > 20 ? ' The first 20 planned tattoos are on it.' : ''}`);
+  return { html, ref, filename: base + '-approval.html' };
 }
 let answersLast = null;
 function bringInAnswers(text) {
@@ -5211,7 +5340,7 @@ function bringInAnswers(text) {
   toast(`${who} ${parts.join(' and ')}.${r.note ? ` "${r.note}"` : ''}${twins}`, 'Show', () => { const t = state.tattoos.find((x) => x.id === first.id); if (t) { select(t.id, true); userFocus(t); } });
   return true;
 }
-$('#cApprove').addEventListener('click', () => { toggle('#share', false); askApproval(); });
+$('#cApprove').addEventListener('click', () => reviewShare(true));
 $('#cAnswers').addEventListener('click', () => { toggle('#share', false); $('#ansNote').textContent = ''; toggle('#answers', true); });
 $('#ansPaste').addEventListener('click', async () => { try { const t = await navigator.clipboard.readText(); if (t) $('#ansText').value = t; else $('#ansNote').textContent = 'Nothing to paste. Copy their reply first.'; } catch (e) { $('#ansNote').textContent = 'Press and hold in the box, then Paste.'; } });
 $('#ansRead').addEventListener('click', () => bringInAnswers($('#ansText').value));
@@ -7055,6 +7184,13 @@ $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.
 // is t.warp, live while a finger moves (small pictures), one undo step a drag or slider pull
 let warpRedo=null;
 warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,inches:inchesOf,
+  joinView: (e) => {
+    if (!pts.size && !warpPanel.dotType()) return false;
+    if (gest?.type === 'pen' || warpPanel.dotType() === 'pen') return true;
+    startPointer(e);
+    fingerTaps.down(e);
+    return true;
+  },
   canChange:t=>!!t&&!cannotMove(t)&&!t.hidden,
   begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();inkDirty=true;needsRender=true;/* and laid once more on the next frame, at full size, once every finger is off (QA batch on the pro tools: a read straight after a drag found the old ink) */},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},
@@ -7110,7 +7246,11 @@ $('#openProjects').addEventListener('click', oneAtATime(async () => {
   commit();fullBody();toast('Project opened. Your previous work is saved in Projects.','Undo',undo);
  } catch(e) { toast(couldNot('open Projects',e)); }
 }));
-$('#shareBtn').addEventListener('click', () => { toggle('#share', true); paletteReady = buildPalette(); });
+$('#shareBtn').addEventListener('click', () => {
+  // An earlier prompt such as Clean it up can otherwise take the tap on a Share card.
+  if (!$('#toast').hidden && $('#toast button')) { $('#toast').hidden = true; markTried('shareTap'); }
+  toggle('#share', true); paletteReady = buildPalette();
+});
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { toggle('#' + b.dataset.close, false); }));
 // Escape with a keyboard, the way Done works (QA batch 38): with a menu or popover open it closes that
 // as before; with none open it closes the tool bar in use (a comment being read, Bend and warp, Tape
@@ -7124,7 +7264,7 @@ const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeB
 // or undid the tattoo hidden behind it, / opened Find out of sight under it, and Escape over the stencil
 // or Ink check let go of the tattoo behind instead of closing them. Now Escape closes the view on top,
 // its own buttons and sliders keep their keys, and nothing else reaches the body behind.
-const COVERS = [['#skinPick', () => closeSkinPick()], ['#tryOn', () => closeTryOn()], ['#realSize', () => showRealSize(false)], ['#stencil', () => showStencil(false)], ['#inkCheck', () => showInkCheck(false)]];
+const COVERS = [['#shareReview', () => $('#reviewCancel').click()], ['#skinPick', () => closeSkinPick()], ['#tryOn', () => closeTryOn()], ['#realSize', () => showRealSize(false)], ['#stencil', () => showStencil(false)], ['#inkCheck', () => showInkCheck(false)]];
 function coverUp() { for (let i = COVERS.length - 1; i >= 0; i--) if (!$(COVERS[i][0]).hidden) return COVERS[i]; return null; }
 window.addEventListener('keydown', (e) => {
   const c = coverUp(); if (!c) return;
@@ -7146,9 +7286,13 @@ document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.meta
 /* ---------- export (share sheet / download → src/share.js) ---------- */
 function shot(hideInk) {
   const inset = curInset; curInset = 0; applyInset(); // exports are always centred, panel open or not
-  exporting = true; decalGroup.visible = !hideInk; syncDecals(); poseView.withPosed(() => renderer.render(scene, camera), posedInk());
-  const url = canvas.toDataURL('image/png');
-  exporting = false; decalGroup.visible = true; syncDecals(); curInset = inset; applyInset(); needsRender = true; return url;
+  exporting = true; decalGroup.visible = !hideInk;
+  try {
+    syncDecals(); poseView.withPosed(() => renderer.render(scene, camera), posedInk());
+    return canvas.toDataURL('image/png');
+  } finally {
+    exporting = false; decalGroup.visible = true; curInset = inset; applyInset(); syncDecals(); needsRender = true;
+  }
 }
 // Before and after as one picture: this view without the planned tattoos, then with them,
 // side by side with a plain label over each. Tattoos already on you show in both.
@@ -7992,21 +8136,34 @@ function posesSheet() {
   return out.toDataURL('image/png');
 }
 let posesLast = null;
-async function artistPacket() {
-  const pics = await usedData(); // every picture as its data URL, written into the page
-  const oldCur = {...cur}, oldGoal = {...goal}, oldGlide = glide, oldSolo = soloIds, oldKinds = {...kindOff};
-  const views = [];
-  try {
-    soloIds = null; kindOff.planned = kindOff.existing = false;
-    for (const [label, theta] of [['Front',0],['Right',Math.PI/2],['Back',Math.PI],['Left',-Math.PI/2]]) {
-      fullBody(theta); Object.assign(cur, goal); applyCam();
-      views.push({label,dataUrl:shot(false)});
+async function artistPacket(name, pieces, extras, allowed) {
+  const oldCur = {...cur}, oldGoal = {...goal}, oldGlide = glide;
+  const views = withReviewedInk(pieces, () => {
+    try {
+      return [['Front',0],['Right',Math.PI/2],['Back',Math.PI],['Left',-Math.PI/2]].map(([label, theta]) => {
+        fullBody(theta); Object.assign(cur, goal); applyCam();
+        return { label, dataUrl: shot(false) };
+      });
+    } finally {
+      Object.assign(cur, oldCur); Object.assign(goal, oldGoal); glide = oldGlide; applyCam();
     }
-    return makeArtistPacket({name:state.projectName || 'My tattoo plan',heightCm:state.heightCm,views,tattoos:state.tattoos,images:pics,artworks:state.artworks || {},notes:state.notes || '',drawings:state.drawings || [],bodySurface:{positions:bodyGeo.attributes.position.array,index:bodyGeo.index.array}});
-  } finally {
-    Object.assign(cur,oldCur); Object.assign(goal,oldGoal); glide=oldGlide; soloIds=oldSolo; Object.assign(kindOff, oldKinds);
-    applyCam(); syncDecals(); needsRender=true;
+  });
+  // Build fresh flat artwork even when the original shares its image key. The writer
+  // never receives the project image library, previous versions or excluded layers.
+  const tattoos = [];
+  for (const t of pieces) {
+    const art = state.artworks?.[t.artworkId];
+    const { width, aspect } = shownSize(t);
+    const piece = { id: t.id, name: t.name, status: t.status, locked: t.locked, width, aspect, current: artThumb(t, 2048, true) };
+    if (extras.Originals) piece.original = await dataOf(images[art?.source] || images[t.sourceImg]);
+    if (extras.Notes) Object.assign(piece, { made: t.made, note: t.note, notes: t.notes, artNotes: art?.notes });
+    tattoos.push(piece);
   }
+  const notes = !extras.Notes ? [] : Array.isArray(state.notes) ? state.notes.filter(n => allowed(n)) : extras.Plan ? state.notes : [];
+  const drawings = extras.Drawings && Array.isArray(state.drawings) ? state.drawings.filter(d => allowed(d, true)) : [];
+  const html = makeArtistPacket({ name, heightCm: state.heightCm, views, tattoos, notes, drawings,
+    includeOriginals: extras.Originals, bodySurface: { positions: bodyGeo.attributes.position.array, index: bodyGeo.index.array } });
+  return { html, filename: 'ink-atlas-artist-packet.html' };
 }
 function planningPreview() {
   shot(false);
@@ -8024,7 +8181,7 @@ async function artistSheet() {
   g.fillStyle = '#17181d'; g.font = '600 46px "Bricolage Grotesque", system-ui, sans-serif'; g.fillText('Ink Atlas placement sheet', 1080, 104);
   g.font = '24px Figtree, system-ui, sans-serif'; g.fillStyle = '#5b6070';
   const inch = state.heightCm / 2.54; g.fillText(`${new Date().toLocaleDateString()}  ·  body height ${Math.floor(inch / 12)} ft ${Math.round(inch % 12)} in`, 1080, 146);
-  let y = 200; const list = state.tattoos.filter((t) => !t.hidden).slice(0, 7);
+  let y = 200; const list = state.tattoos.filter((t) => !t.hidden && viewShows(t)).slice(0, 7);
   for (const t of list) {
     g.fillStyle = '#fff'; g.strokeStyle = '#dcd9d2'; g.lineWidth = 2; g.fillRect(1080, y, 130, 130); g.strokeRect(1080, y, 130, 130);
     // the thumbnail reads as the tattoo does on the body: bent, mirrored and upside down as it is there
@@ -8092,6 +8249,7 @@ async function saveFile(filename, data) {
     if (r === 'shared') toast('Shared ' + name);
     else if (r === 'downloaded') toast('Saved ' + name + ' to your downloads');
     if (r === 'shared' || r === 'downloaded') markTried('fileNames');
+    return r;
   } catch (err) { toast(couldNot('save', err)); }
 }
 $('#pvSave').addEventListener('click', async () => { if (!previewFile) return; const f = previewFile; await saveFile(f.filename, dataUrlBlob(f.url)); if (previewFile === f) $('#pvName').textContent = 'Saves as ' + peekFileName(f.filename); });
@@ -8260,7 +8418,7 @@ $('#cSwatches').addEventListener('click', async () => {
   toggle('#share', false); paletteReady = null;
   await saveFile(p.file, p.blob);
 });
-$('#cPacket').addEventListener('click', async () => { if (!state.tattoos.length) { toast('Add a tattoo first, then try this.'); return; } let html; try { html = await artistPacket(); } catch (e) { toast('The artist page could not be made: a picture could not be read back.'); return; } toggle('#share',false); saveFile('ink-atlas-artist-packet.html',new Blob([html],{type:'text/html'})); });
+$('#cPacket').addEventListener('click', () => reviewShare(false));
 function bodySignature(){return JSON.stringify([state.figure,state.muscle,state.weight,Object.keys(state.fit||{}).sort().map(k=>[k,state.fit[k]]),state.genitals,state.heightCm]);}
 async function sketchPatch() {
   cancelGesture();toggle('#share',false);
