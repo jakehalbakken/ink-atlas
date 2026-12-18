@@ -4381,6 +4381,7 @@ const SHOW = {
   selfEyes: () => { showLook(true); return ['#selfBtn', 'Tap How I see it. My eyes puts you behind your own eyes: drag to turn your head and eyes as far as they really go.']; },
   selfSeen: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then What I can’t see. The darker skin is what you need a mirror for.']; },
   selfMirror: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then Mirror selfie. Drag to turn, pinch to step closer, then Save picture.']; },
+  liqInches: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'Size now says how wide the brush is on the skin in inches, and Strength says its percent. Zoom in and the same brush covers less.']; },
   liqKept: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick a brush and set its Size and Strength once. They stay as you left them on this device.']; },
   liqRing: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'Slide Size, or press [ and ] with a keyboard. A ring on the tattoo shows how big the brush is.']; },
   liqKeys: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'With a keyboard, press ] for a bigger brush and [ for a smaller one.']; },
@@ -7053,7 +7054,7 @@ $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.
 // Bend and warp: a grid on the tattoo on the skin, Distort for the corners, Arc to curve it; the shape
 // is t.warp, live while a finger moves (small pictures), one undo step a drag or slider pull
 let warpRedo=null;
-warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,
+warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,inches:inchesOf,
   canChange:t=>!!t&&!cannotMove(t)&&!t.hidden,
   begin:()=>{warpRedo=redoStack.slice();snapshot();},end:()=>{liftInline(state);/* a pull that came to nothing (taken back for a scroll): no step, Redo kept (QA batch 83) */if(undoStack.length&&undoStack[undoStack.length-1]===JSON.stringify(state)){undoStack.pop();redoStack.length=0;if(warpRedo)redoStack.push(...warpRedo);warpRedo=null;refreshUndo();syncDecals();return;}warpRedo=null;commit();inkDirty=true;needsRender=true;/* and laid once more on the next frame, at full size, once every finger is off (QA batch on the pro tools: a read straight after a drag found the old ink) */},
   change:fn=>{const t=sel();if(!t)return;fn(t);inkDirty=true;needsRender=true;},

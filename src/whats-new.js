@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'liqInches', date: '2026-12-18', show: 'liqInches', title: 'The Liquify brush says its size in inches', how: 'Select a tattoo, tap Bend and warp, then Liquify. Size now says how wide the brush is on your skin at real size, and Strength shows its percent. Zoom in and the same brush covers less skin.' },
   { id: 'liqKept', date: '2026-12-17', show: 'liqKept', title: 'The Liquify brush stays as you left it', how: 'Select a tattoo, tap Bend and warp, then Liquify. Pick a brush such as Pinch and set its Size and Strength. Close the app or open another tattoo and they come back the same on this device, so a brush set up for fine work stays set up.' },
   { id: 'liqRing', date: '2026-12-17', show: 'liqRing', title: 'See the Liquify brush size on the tattoo', how: 'Select a tattoo, tap Bend and warp, then Liquify. Slide Size, or press [ and ] with a keyboard: a ring on the middle of the tattoo shows how big the brush is now, then fades, so you know the size before the next stroke.' },
   { id: 'liqKeys', date: '2026-12-17', show: 'liqKeys', title: 'Size the Liquify brush with [ and ]', how: 'With a keyboard: select a tattoo, tap Bend and warp, then Liquify. Press ] for a bigger brush and [ for a smaller one, as in Clean up. The Size slider follows. With Liquify closed, [ and ] still turn the tattoo.' },
