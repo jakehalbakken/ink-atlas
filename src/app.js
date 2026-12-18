@@ -3795,16 +3795,24 @@ function bmInkRender() {
   $('#bmInkAdd').disabled = !n || bm.busy;
   $('#bmInkAdd').textContent = n ? `Add ${n === 1 ? 'it' : n} to the body as on my skin` : 'Nothing picked';
 }
-// Look for tattoos on the skin of a photo that was read
-async function bmFindInk(res) {
+function bmClearInk() {
+  if (bm.ink?.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0;
   bm.ink = null;
-  const { findInk } = await import('./photo-ink.js');
-  const s = res.lm[11], t = res.lm[12];
-  if (!s || !t || (s.visibility ?? 1) < 0.5 || (t.visibility ?? 1) < 0.5) return;
-  const px = res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data;
-  const found = findInk(px, res.mask, res.w, res.h, res.lm);
-  if (!found.pieces.length) return;
-  bm.ink = { ...found, px, lm: res.lm, w: res.w, h: res.h, view: res.view, on: new Set(found.pieces.map((_, i) => i)), mirror: false };
+}
+// Keep the boxes and picks for this photo when its direction changes. A side
+// view measures depth only. The mirror switch belongs to a front view.
+async function bmFindInk(res) {
+  if (res.view === 'side') return null;
+  if (!res.detectedInk) {
+    const { findInk } = await import('./photo-ink.js');
+    const s = res.lm[11], t = res.lm[12];
+    if (!s || !t || (s.visibility ?? 1) < 0.5 || (t.visibility ?? 1) < 0.5) return null;
+    const px = res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data;
+    const found = findInk(px, res.mask, res.w, res.h, res.lm);
+    if (!found.pieces.length) return null;
+    res.detectedInk = { ...found, px, lm: res.lm, w: res.w, h: res.h, on: new Set(found.pieces.map((_, i) => i)) };
+  }
+  return { ...res.detectedInk, view: res.view, mirror: false };
 }
 // The 3D body's joints, flat, for the photo's landmark numbers
 function bmJoints() {
@@ -3817,11 +3825,16 @@ async function bmInkAdd() {
   const ink = bm.ink; if (!ink || !ink.on.size || bm.busy) return;
   bm.busy = true; bmInkRender();
   try {
-    const { cutPiece, inkMapper, mirrorLandmarks, mirrorArt } = await import('./photo-ink.js');
+    const { cutPiece, inkMapper, mirrorLandmarks, mirrorArt, MIRROR_PAIRS } = await import('./photo-ink.js');
     if (bm.result) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); } else snapshot();
-    const lm = ink.mirror ? mirrorLandmarks(ink.lm) : ink.lm;
-    const map = inkMapper(lm, ink.w, ink.h, bmJoints(), ink.view);
     const back = ink.view === 'back', added = [];
+    const lm = ink.mirror ? mirrorLandmarks(ink.lm) : ink.lm.slice();
+    // If the detector labelled the shoulders the other way round, swap the
+    // joint names for this direction without flipping the artwork or photo.
+    if ((lm[11].x < lm[12].x) !== back) {
+      for (const [a, b] of MIRROR_PAIRS) [lm[a], lm[b]] = [lm[b], lm[a]];
+    }
+    const map = inkMapper(lm, ink.w, ink.h, bmJoints(), ink.view);
     let n = state.tattoos.filter((t) => /^From photo \d+$/.test(t.name || '')).length;
     for (const i of [...ink.on].sort((a, b) => a - b)) {
       let art = cutPiece(ink.px, ink.w, ink.h, ink.pieces[i], ink.ref, ink.sw);
@@ -3839,14 +3852,14 @@ async function bmInkAdd() {
     }
     if (!added.length) { undoStack.pop(); refreshUndo(); bmInkRender(); bmText('Those tattoos are off the edge of the body. Try a photo that shows more of you.'); return; }
     commit(); markTried('photo-ink');
-    bm.result = null; bm.before = null; bm.ink = null;
+    bm.result = null; bm.before = null;
     closeBodyMatch(true);
     Object.assign(goal, { theta: back ? Math.PI : 0 }); glide = true; needsRender = true;
     toast(added.length === 1 ? 'Added the tattoo from your photo, marked On my skin. Undo takes it off.' : `Added ${added.length} tattoos from your photo, marked On my skin. Undo takes them off.`, 'Undo', undo);
   } catch (e) { console.error('photo ink', e); bmText('Those tattoos could not be added. Try another photo.'); } finally { bm.busy = false; if (bm.ink) bmInkRender(); }
 }
 async function bmRun(file) {
-  const token = ++bm.token; bm.busy = true; bm.tone = null; bm.ink = null; bmInkRender(); bmButtons(false); bmText('Finding you in the photo...');
+  const token = ++bm.token; bm.busy = true; bm.tone = null; bmClearInk(); bmInkRender(); bmButtons(false); bmText('Finding you in the photo...');
   let url = null;
   try {
     url = URL.createObjectURL(file);
@@ -3857,7 +3870,8 @@ async function bmRun(file) {
     // a face big enough in the photo to put on the body (straight on, both ears seen)
     const eL = res.lm[7], eR = res.lm[8], fs = eL && eR && (eL.visibility ?? 1) > 0.5 && (eR.visibility ?? 1) > 0.5 && res.view === 'front' ? Math.abs(eL.x - eR.x) * res.w / Math.max(res.w, res.h) : 0;
     if (fs > 0.06 && fs > bm.faceSize) { bm.faceFile = file; bm.faceSize = fs; }
-    if (res.view !== 'side') { try { await bmFindInk(res); } catch { bm.ink = null; } } if (token !== bm.token) return;
+    const ink = await bmFindInk(res).catch(() => null); if (token !== bm.token) return;
+    bm.ink = ink;
     bmDraw(res); bmInkRender();
     bm.ratios = res.ratios; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.lm = res.lm;
     if (res.view !== 'side' && Number.isFinite(res.shape) && bm.frontShape == null) bm.frontShape = res.shape;
@@ -3899,10 +3913,16 @@ async function readBodyPhotoLazy(img, opts) { const { readBodyPhoto } = await im
 // photos before it made
 async function bmSetView(v) {
   const was = bm.last; if (!was || bm.busy || was.view === v) return;
+  const token = bm.token;
   const { measurePhoto } = await import('./body-photo.js'), { fitToPhoto } = await import('./body-match.js');
   const res = { ...was, ...measurePhoto(was.lm, was.mask, was.w, was.h, { view: v }) };
+  const ink = await bmFindInk(res).catch(() => null);
+  if (bm.token !== token || bm.last !== was || bm.busy) return;
+  if (ink || bm.ink) markTried('photoDirection');
+  bmClearInk();
+  bm.ink = ink;
   bm.last = res; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.ratios = res.ratios;
-  bmDraw(res);
+  bmDraw(res); bmInkRender();
   if (res.problems.length) { bmSetShape(bm.lastBase); bm.result = bm.lastBase === bm.before ? null : bm.lastBase; bmButtons(!!bm.result); bmText(res.problems.join(' ')); return; }
   const fit = fitToPhoto(res, bm.lastBase);
   bmSetShape(fit.params); bm.result = fit.params; bmButtons(true); if (v === 'side') markTried('bodyPhotos');
@@ -3929,7 +3949,7 @@ function closeBodyMatch(keep) {
   bm.token++;
   if (bm.result && !keep) bmSetShape(bm.before);
   if (bm.result && keep) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); commit(); toast('Body matched to your photo. Undo puts the old one back.'); }
-  if (bm.ink && bm.ink.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0; bm.ink = null; // the photo's pixels and the marked copy (2026-12-03 audit)
+  bmClearInk();
   bm.result = null; bm.before = null; bm.files = []; bm.faceFile = null; bm.faceSize = 0; bm.last = null; bm.lastBase = null; bm.frontShape = null; bm.batch++;
   const c = $('#bmPic'); c.width = 1; c.height = 1; $('#bodyPhotoFile').value = ''; // drop the photo
   toggle('#bodyMatch', false); fullBody(0);
