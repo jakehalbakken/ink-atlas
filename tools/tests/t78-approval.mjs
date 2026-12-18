@@ -15,6 +15,8 @@ export default async function(p){
  for(const id of ['#cApprove','#cAnswers'])assert.ok(await p.$eval(id,e=>e.getBoundingClientRect().height>=44),id+' big enough');
  const goal0=await p.evaluate(()=>JSON.stringify(window.__ink.goal));
  await p.click('#cApprove');
+ await p.evaluate(() => { HTMLAnchorElement.prototype.click = () => {}; });
+ await p.locator('#reviewSend').click();
  await p.waitForFunction(()=>Object.keys(window.saved).some(k=>/-approval\.html$/.test(k)),{timeout:60000});
  const html=await p.evaluate(async()=>{const k=Object.keys(window.saved).find(k=>/-approval\.html$/.test(k));return await window.saved[k];});
  const ap=await p.evaluate(()=>({ref:window.__ink.approval().ref,ids:window.__ink.approval().ids,asks:JSON.parse(JSON.stringify(window.__ink.state().asks))}));

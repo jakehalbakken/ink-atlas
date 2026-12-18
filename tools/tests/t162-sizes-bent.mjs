@@ -47,6 +47,8 @@ export default async function (p) {
 
   // the page for approval
   await p.click('#shareBtn'); await wait(300); await p.click('#cApprove');
+  await p.evaluate(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false }); HTMLAnchorElement.prototype.click = () => {}; });
+  await p.locator('#reviewSend').click();
   await p.waitForFunction(() => window.__ink.approval() && window.__ink.approval().html, { timeout: 30000 });
   const html = await p.evaluate(() => window.__ink.approval().html);
   const f = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString());

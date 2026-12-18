@@ -5,6 +5,8 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'shareTap', date: '2026-12-17', show: 'sizesSheet', title: 'Share buttons stay clear', how: 'Add a picture with a background. While Clean it up is showing, open Share and tap Three sizes. The picture opens without the old prompt getting in the way.' },
+  { id: 'reviewShare', date: '2026-12-17', show: 'reviewShare', title: 'Choose what your artist sees', how: 'Open Share and tap Full artist packet or Ask for approval. Check the tattoos and sizes, choose any extras, then tap Create file. Hidden tattoos stay out. The packet keeps your warp, and the artist sheet follows the tattoos showing in Layers.' },
   { id: 'seatedHands', date: '2026-12-17', title: 'Hands stay above the thighs when seated', how: 'Open Preview, then Pose. Under Legs, tap Seated. Turn the view to the side to see how the elbows bend to fit the body and the palms face down over the legs.', show: 'seatedHands' },
   { id: 'armLift', date: '2026-12-17', title: 'Smoother movement at the shoulders', how: 'Open Preview, then Pose. Choose Jumping jack arms, Overhead press or Slow stretch and tap Play. Watch the ink on the shoulder as the arm rises and falls.', show: 'armLift' },
   { id: 'photoDirection', date: '2026-12-17', title: 'Place tattoos on the front or back from a photo', how: 'Open Body, tap Match photos of me and choose a picture with a tattoo. Tap Front or Back under the picture before adding the ink. Side measures body depth and hides the tattoo boxes. Switch back to see your picks again.', show: 'photoInk' },

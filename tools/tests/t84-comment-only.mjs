@@ -298,6 +298,10 @@ export default async function (p) {
     assert.equal((st2.refs || []).length, 1, 'the board keeps its picture');
     // the page for the artist carries each tattoo's reference pictures and open comments
     await p.evaluate(() => document.querySelector('#cApprove').click());
+    await p.locator('#reviewComments').click();
+    await p.locator('#reviewRefs').click();
+    await p.evaluate(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false }); HTMLAnchorElement.prototype.click = () => {}; });
+    await p.locator('#reviewSend').click();
     await until(p, () => window.__ink.approval() && window.__ink.approval().html, null, 'the approval page');
     const page = await p.evaluate(() => window.__ink.approval().html);
     assert.ok(page.includes('<figure>') && page.includes('This line weight'), 'her reference picture is on the page');
