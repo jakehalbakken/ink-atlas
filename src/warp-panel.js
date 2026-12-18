@@ -256,11 +256,26 @@ export function createWarpPanel(api) {
     if (takeBack || !keep) { if (takeBack) api.change((tt) => { if (g.w0) put(tt, g.w0); else delete tt.warp; }); }
     api.draft(false); api.end(); if (!takeBack) api.used('liquify', false); sync(); place();
   }
+  // the brush, its size and strength are kept on this device, never in the project, so a reload
+  // or another tattoo picks up the brush as it was left, Procreate's way (QA batch 192)
+  const LIQ_KEEP = 'ia-liq', LIQ_TOOLS = ['push', 'twirlR', 'twirlL', 'pinch', 'expand', 'restore'];
+  const keepLiq = () => { try { localStorage.setItem(LIQ_KEEP, JSON.stringify({ tool: liqTool, size: liqSize, str: Math.round(liqStr * 100) })); } catch (e) {} };
+  const showLiqTool = () => { for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o.dataset.liq === liqTool)); };
   for (const b of bar.querySelectorAll('[data-liq]')) b.addEventListener('click', () => {
-    liqTool = b.dataset.liq;
-    for (const o of bar.querySelectorAll('[data-liq]')) o.setAttribute('aria-pressed', String(o === b));
+    liqTool = b.dataset.liq; showLiqTool(); keepLiq();
   });
   const sizeEl = $('#warpLiqSize'), strEl = $('#warpLiqStr');
+  try {
+    const k = JSON.parse(localStorage.getItem(LIQ_KEEP) || 'null');
+    if (k && typeof k === 'object') {
+      if (LIQ_TOOLS.includes(k.tool)) liqTool = k.tool;
+      if (Number.isFinite(k.size)) liqSize = Math.round(Math.min(240, Math.max(20, k.size)));
+      if (Number.isFinite(k.str)) liqStr = Math.min(100, Math.max(5, Math.round(k.str))) / 100;
+    }
+  } catch (e) {}
+  showLiqTool();
+  if (sizeEl) sizeEl.value = liqSize;
+  if (strEl) strEl.value = Math.round(liqStr * 100);
   // the ring shows the brush's size on the middle of the tattoo for a moment while the size changes,
   // Procreate's way, so a new size is seen before the next stroke (QA batch 191)
   let ringT = 0;
@@ -271,10 +286,10 @@ export function createWarpPanel(api) {
     showRing(q.x, q.y); ring.classList.add('preview');
     clearTimeout(ringT); ringT = setTimeout(() => { ring.classList.remove('preview'); if (!stroke) ring.hidden = true; }, 900);
   };
-  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; previewRing(); });
+  if (sizeEl) sizeEl.addEventListener('input', () => { liqSize = +sizeEl.value || 90; previewRing(); keepLiq(); });
   // [ and ] size the brush with a keyboard, as they do in Clean up and when drawing on the skin (QA batch 190)
-  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; previewRing(); return liqSize; };
-  if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; });
+  const liqSizeStep = (up) => { liqSize = Math.round(Math.min(240, Math.max(20, liqSize * (up ? 1.25 : 1 / 1.25)))); if (sizeEl) sizeEl.value = liqSize; previewRing(); keepLiq(); return liqSize; };
+  if (strEl) strEl.addEventListener('input', () => { liqStr = (+strEl.value || 50) / 100; keepLiq(); });
 
   for (const b of bar.querySelectorAll('[data-pick]')) b.addEventListener('click', () => {
     pickHow = b.dataset.pick;
