@@ -2,7 +2,9 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    # preview: a copy to try at /ink-atlas/preview/ before it goes live. A push there rebuilds the
+    # live site from main too, byte for byte the same, so the live app sees no update.
+    branches: [main, preview]
   workflow_dispatch:
 
 permissions:
@@ -19,10 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
+      - run: echo "BUILD_TIME=$(git log -1 --format=%cI)" >> "$GITHUB_ENV"
       - run: npm run build
         env:
           # Accounts (Supabase). Set both in the repository's Settings > Secrets and variables > Actions.
@@ -31,6 +36,24 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           # Optional repository variable: 1 once the Supabase project has its own email sender (see docs/accounts-setup.md).
           VITE_SUPABASE_EMAIL_CODES: ${{ vars.SUPABASE_EMAIL_CODES }}
+      # The preview copy: built from the preview branch when there is one, with no account
+      # settings, its own storage (src/preview.js) and its own address, /ink-atlas/preview/.
+      # A branch without src/preview.js would share the live app's saves, so it is not built.
+      - id: pv
+        run: |
+          if git ls-remote --exit-code --heads origin preview >/dev/null; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.pv.outputs.has == '1'
+        uses: actions/checkout@v4
+        with:
+          ref: preview
+          path: preview-src
+      - if: steps.pv.outputs.has == '1'
+        working-directory: preview-src
+        run: |
+          test -f src/preview.js || { echo "The preview branch has no src/preview.js, so it is not published."; exit 0; }
+          npm ci
+          BUILD_TIME="$(git log -1 --format=%cI)" VITE_PREVIEW=1 npx vite build --base /ink-atlas/preview/
+          mkdir -p ../dist/preview && cp -R dist/. ../dist/preview/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

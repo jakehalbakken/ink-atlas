@@ -56,7 +56,7 @@ export async function scanDevice(keys) {
   const done = () => [...want].every((k) => out[k]);
   let dbs = [];
   try { if (indexedDB.databases) dbs = await indexedDB.databases(); } catch (e) { dbs = []; }
-  const names = new Set(dbs.map((d) => d && d.name).filter(Boolean));
+  const names = new Set(dbs.map((d) => d && d.name).filter((n) => n && !n.startsWith('preview:'))); // a preview copy's saves are its own
   for (const n of ['ink-atlas-proto', 'ink-atlas-project-shelf', 'ink-atlas-scan']) names.add(n);
   for (const name of names) {
     if (done()) break;
@@ -67,7 +67,8 @@ export async function scanDevice(keys) {
   }
   try {
     for (let i = 0; i < localStorage.length && !done(); i++) {
-      const k = localStorage.key(i), v = localStorage.getItem(k);
+      const k = localStorage.key(i); if (k && k.startsWith('preview:')) continue; // a preview copy's settings are its own
+      const v = localStorage.getItem(k);
       if (typeof v !== 'string' || !v.includes('data:image/')) continue;
       const own = pictureForRecord(k, v, want); if (own) { out[own] = v; continue; }
       try { picturesIn(JSON.parse(v), want, out); } catch (e) { /* not JSON */ }
