@@ -125,12 +125,18 @@ function fitSeated(rig){
  for(let v=0;v<fore.length;v++){if(fore[v]>.5)armSkin.push(3*v);if(leg[v]>.5)thigh.push(3*v);}
  // Both sides use the same bend. Check the height of the skin underneath
  // the hand and forearm within one mesh spacing, leaving 3 mm of clearance.
- const clear=elbow=>{
-  const P=skinPose(rig,pack(seatedAngles(rig,elbow))).positions;
-  thigh.sort((a,b)=>P[b+1]-P[a+1]);
-  for(const i of armSkin)for(const j of thigh){
-   if(P[i+1]>=P[j+1]+.003)break;
-   const x=P[i]-P[j],z=P[i+2]-P[j+2];if(x*x+z*z<.016*.016)return false;
+ // The thigh skin goes into 16 mm cells across the floor plan, so each arm vertex looks only at
+ // its own and the eight next cells (the whole fit was up to a third of a second a shape, which
+ // stalled the Weight slider while seated).
+ const C=.016,clear=elbow=>{
+  const P=skinPose(rig,pack(seatedAngles(rig,elbow))).positions,grid=new Map(),cell=(x,z)=>(Math.floor(x/C)+4096)*8192+Math.floor(z/C)+4096;
+  for(const j of thigh){const k=cell(P[j],P[j+2]);let b=grid.get(k);if(!b)grid.set(k,b=[]);b.push(j);}
+  for(const i of armSkin){
+   const k=cell(P[i],P[i+2]);
+   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+    const b=grid.get(k+dx*8192+dz);if(!b)continue;
+    for(const j of b){if(P[i+1]>=P[j+1]+.003)continue;const x=P[i]-P[j],z=P[i+2]-P[j+2];if(x*x+z*z<C*C)return false;}
+   }
   }
   return true;
  };

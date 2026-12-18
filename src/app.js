@@ -5209,7 +5209,7 @@ function artThumb(t0, size = 360, transparent = false) {
   const { t, im } = asDrawn(t0, transparent ? size : 1024); if (!im) return null;
   const k = Math.min(1, size / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height)), w = Math.max(1, Math.round((im.naturalWidth || im.width) * k)), h = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  if (!transparent) { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--on-accent'); g.fillRect(0, 0, w, h); }
+  if (!transparent) { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); } // a file's own paper, whatever the app's look
   g.save(); g.translate(t.flip ? w : 0, t.imageTopDown === false ? h : 0); g.scale(t.flip ? -1 : 1, t.imageTopDown === false ? -1 : 1); g.drawImage(im, 0, 0, w, h); g.restore();
   const url = transparent ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
   c.width = c.height = 0;
@@ -5300,7 +5300,10 @@ function reviewShare(approval) {
 }
 async function approvalPage(title, shown, extras, allowed) {
   const ref = makeRef(), k = state.heightCm / 175;
-  const items = withReviewedInk(shown, () => shown.map((t, i) => {
+  // Ink already on the skin that shows in Layers stays in the close-ups, so the artist sees what a
+  // planned piece sits beside. Hidden or filtered ink and unchecked planned pieces stay out.
+  const context = state.tattoos.filter((t) => t.status === 'existing' && !t.hidden && viewShows(t));
+  const items = withReviewedInk([...shown, ...context], () => shown.map((t, i) => {
     const st = shownSize(t), wIn = st.width * 100 * k / 2.54, hIn = wIn / st.aspect, f = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString());
     return { n: i + 1, name: t.name || 'Tattoo', size: `${f(wIn)} x ${f(hIn)} in (${Math.round(wIn * 2.54 * 10) / 10} x ${Math.round(hIn * 2.54 * 10) / 10} cm)`, status: 'planned', closeUp: extras.CloseUps ? closeUpShot(t) : null, art: artThumb(t) };
   }));
