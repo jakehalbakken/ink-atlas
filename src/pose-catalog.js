@@ -53,10 +53,10 @@ const smooth01=x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t);};
 // hang: bring the arm in to the side first (1 = straight down), so a reach goes forward
 // rather than forward and out. palm: turn the palm up/forward (radians). fist: 0..1.
 // straight: 0..1 of the rest skeleton's own elbow bend taken out, so 1 is a fully straight arm.
-const arm=(side,{lift=0,reach=0,elbow=0,curl=0,hang=0,palm=0,fist=0,straight=0,smoothLift=false,rig}={},out={})=>{
+const arm=(side,{lift=0,reach=0,elbow=0,curl=0,hang=0,palm=0,fist=0,inward=0,straight=0,smoothLift=false,rig}={},out={})=>{
  const s=side==='L'?1:-1,A=armAxes(side,rig);lift-=.75*hang;
  // outward turn of the upper arm first (rest frame), split over its two bones
- const outward=-s*(Math.PI/2)*smooth01(curl/.5);
+ const outward=s*(inward-(Math.PI/2)*smooth01(curl/.5));
  add(out,'upperarm01.'+side,A.upper,outward*.6);add(out,'upperarm02.'+side,A.upper,outward*.4);
  const share=(bone,f)=>{add(out,bone,'z',s*lift*f);add(out,bone,'x',-reach*f);};
  // Ease the shoulder into an overhead lift from the start of a press (0.82)
@@ -112,6 +112,32 @@ export function relaxedLift(rig){
  else{for(let i=0;i<6;i++){const m=(lo+hi)/2;if(relaxedGap(rig,m)>=RELAXED_GAP)hi=m;else lo=m;}out=hi;}
  LIFTS.set(key,out);return out;
 }
+// Rest the hands over the thighs. The upper arms turn inward and the forearms
+// turn the palms down. Adjust elbow flexion for this body's arm and leg sizes.
+function seatedAngles(rig,elbow){
+ const arms=both({hang:.48,reach:.17,elbow,inward:.48,palm:-1.3,fist:.06,rig});
+ return merge(leg('L',1.5,1.5),leg('R',1.5,1.5),spine({},{bend:.16}),arms,{'wrist.L':[['x',-.22]],'wrist.R':[['x',-.22]]});
+}
+const SEATED=new WeakMap();
+function fitSeated(rig){
+ const key=rig.joints;if(SEATED.has(key))return SEATED.get(key);
+ const {fore}=foreSets(),leg=boneWeightSum(['upperleg01.L','upperleg02.L']),armSkin=[],thigh=[];
+ for(let v=0;v<fore.length;v++){if(fore[v]>.5)armSkin.push(3*v);if(leg[v]>.5)thigh.push(3*v);}
+ // Both sides use the same bend. Check the height of the skin underneath
+ // the hand and forearm within one mesh spacing, leaving 3 mm of clearance.
+ const clear=elbow=>{
+  const P=skinPose(rig,pack(seatedAngles(rig,elbow))).positions;
+  thigh.sort((a,b)=>P[b+1]-P[a+1]);
+  for(const i of armSkin)for(const j of thigh){
+   if(P[i+1]>=P[j+1]+.003)break;
+   const x=P[i]-P[j],z=P[i+2]-P[j+2];if(x*x+z*z<.016*.016)return false;
+  }
+  return true;
+ };
+ let lo=.25,hi=1.25;
+ for(let i=0;i<7;i++){const mid=(lo+hi)/2;if(clear(mid))hi=mid;else lo=mid;}
+ const angles=seatedAngles(rig,hi);SEATED.set(key,angles);return angles;
+}
 export const POSE_GROUPS=Object.freeze(['Standing','Straight arms','Arms','One arm','Torso','Legs']);
 export const POSE_CATALOG=Object.freeze({
  neutral:still('Standing','Standing',{}),
@@ -147,7 +173,7 @@ export const POSE_CATALOG=Object.freeze({
  kneeLeft:still('Legs','Left knee up',leg('L',1.2,1.4)),
  kneeRight:still('Legs','Right knee up',leg('R',1.2,1.4)),
  squat:still('Legs','Squat',merge(leg('L',1.45,1.8),leg('R',1.45,1.8),spine({},{bend:.62}),both({hang:1,reach:1.05,elbow:.15}))),
- seated:still('Legs','Seated',merge(leg('L',1.5,1.5),leg('R',1.5,1.5),spine({},{bend:.16}),both({hang:1.1,reach:.1,elbow:.5}),{'wrist.L':[['x',.15]],'wrist.R':[['x',.15]]})), // hands resting on the thighs
+ seated:still('Legs','Seated',seatedAngles(restRig(),.62),fitSeated),
  stride:still('Legs','Stride',merge(leg('L',.42,.15),leg('R',-.3,.35))),
 });
 // rig: the rest rig of the body on screen, so a fitted pose (straight arms) is exact for that shape
