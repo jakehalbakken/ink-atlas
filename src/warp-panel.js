@@ -10,7 +10,7 @@ import { LIQ_M, gridBase, skinDab, liquifyFn, dabsAlong } from './liquify.js';
 // a shape is kept as it is saved (rounded), and a flat one not at all
 const put = (t, w) => { const c = cleanWarp(w); if (c) t.warp = c; else delete t.warp; };
 const TIPS = {
-  warp: 'Drag a dot to bend that part of the tattoo. Drag the tattoo itself to move it.',
+  warp: 'Drag a dot to bend the ink. Drag ink to move it, or bare skin to turn the view. Pinch to zoom.',
   distort: 'Drag a corner to stretch it in perspective. Straight lines stay straight.',
   arc: 'Slide to curve it up or down. Drag a dot in Warp to fine-tune.',
   liquify: 'Paint over the tattoo with the Pencil or a finger to push its lines around. Off the tattoo, a finger still turns the view.',
@@ -76,10 +76,11 @@ export function createWarpPanel(api) {
     return [(d * dx - b * dy) / det, (-c * dx + a * dy) / det];
   }
   function down(e) {
+    if (e.pointerType === 'touch' && api.joinView(e)) return;
     const t = api.get(); if (!t || drag || !api.canChange(t)) return;
     e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     const k = +e.currentTarget.dataset.k, w = curWarp(t), [ox, oy] = lift(w, k);
-    drag = { id: e.pointerId, el: e.currentTarget, k, i: +e.currentTarget.dataset.i, base: w, px: w.p[k * 2], py: w.p[k * 2 + 1], ox, oy, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    drag = { id: e.pointerId, type: e.pointerType, el: e.currentTarget, k, i: +e.currentTarget.dataset.i, base: w, px: w.p[k * 2], py: w.p[k * 2 + 1], ox, oy, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     e.currentTarget.classList.add('on');
   }
   function move(e) {
@@ -304,6 +305,13 @@ export function createWarpPanel(api) {
     if (t.id !== forId || (arcBase && warpKey(warpOf(t)) !== arcKey)) { arcBase = null; arcKey = ''; $('#warpArc').value = 0; }
     forId = t.id; const w = warpOf(t); n = w ? w.n : n; sync(); build(); place();
   }, mode: () => mode,
+  dotType: () => drag?.type,
+  takeFinger: () => {
+    if (drag?.type !== 'touch') return null;
+    const { id, x, y, moved } = drag;
+    finishDrag(false);
+    return { id, x, y, moved };
+  },
   pickOn: () => open && mode === 'select' && !drag && !stroke, pickHow: () => pickHow, setMode: (m) => { if (open && TIPS[m]) setMode(m); },
   liqOn: () => open && mode === 'liquify' && !drag, liqSizeStep, liqReach: () => liqSize / 2, liqDown, liqMove, liqEnd, liqBusy: () => !!stroke,
   liquify: () => ({ tool: liqTool, size: liqSize, strength: liqStr, stroke: stroke ? { r: stroke.r, c: stroke.c.slice(), sign: stroke.sign } : null }) };
