@@ -3561,7 +3561,13 @@ $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPo
 // poses that bend an elbow or a knee well past straight, for New to try
 const BENT_JOINT = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'squat', 'seated', 'kneeLeft', 'kneeRight']);
 $('#poseList').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
-$('#motionKind').addEventListener('change', () => { poseView.scrub(0, $('#motionKind').value); if ($('#motionPlay').getAttribute('aria-pressed') === 'true') poseView.play(); renderPose(); });
+$('#motionKind').addEventListener('change', () => {
+  const kind = $('#motionKind').value;
+  if (['jacks', 'press', 'stretch'].includes(kind)) markTried('armLift');
+  poseView.scrub(0, kind);
+  if ($('#motionPlay').getAttribute('aria-pressed') === 'true') poseView.play();
+  renderPose();
+});
 $('#motionPlay').addEventListener('click', () => { if (poseView.motion.playing) poseView.pause(); else poseView.play($('#motionKind').value); renderPose(); });
 document.querySelectorAll('#posePop [data-speed]').forEach((b) => b.addEventListener('click', () => { poseView.speed = +b.dataset.speed; renderPose(); }));
 $('#motionScrub').addEventListener('input', () => { scrubbing = true; poseView.scrub($('#motionScrub').value / 100, $('#motionKind').value); scrubbing = false; renderPose(); });
@@ -4440,6 +4446,7 @@ const SHOW = {
   barFits: () => ['#shareBtn', 'Share and every button up here stay on screen, even on an iPad mini upright or with Ink Atlas beside another app.'],
   posedShape: () => { toggle('#bodyPop', true); return ['#rWeight', 'Pick a pose under Preview > Pose first, then slide Weight or Muscle here. The posed body follows the slider without stalling between frames.']; },
   bentJoint: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=guard]', 'Tap Boxing guard, or Squat under Legs. The skin over the point of the elbow and the knee cap now stretches evenly across the joint, so ink there bends with it instead of one line turning into a thick smeared bar.']; },
+  armLift: () => { toggle('#posePop', true); renderPose(); return ['#motionKind', 'Choose Jumping jack arms, Overhead press or Slow stretch, then tap Play.']; },
   straightArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=straightDown]', 'Tap Arms straight down, Arms straight out or Palms forward. The elbows go fully straight and your arm tattoos go with the skin. Standing puts you back.']; },
   drawNew: () => ['#drawNew', 'Tap Procreate, then Draw on a spot you paint.'],
   drawSkin: () => { layersDock.setOpen(true, true); return ['#drawSkin', 'Tap the brush, paint a spot of skin, then tap Draw here.']; },

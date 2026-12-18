@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'armLift', date: '2026-12-17', title: 'Smoother movement at the shoulders', how: 'Open Preview, then Pose. Choose Jumping jack arms, Overhead press or Slow stretch and tap Play. Watch the ink on the shoulder as the arm rises and falls.', show: 'armLift' },
   { id: 'photoDirection', date: '2026-12-17', title: 'Place tattoos on the front or back from a photo', how: 'Open Body, tap Match photos of me and choose a picture with a tattoo. Tap Front or Back under the picture before adding the ink. Side measures body depth and hides the tattoo boxes. Switch back to see your picks again.', show: 'photoInk' },
   { id: 'warpTouch', date: '2026-12-17', show: 'warpInk', title: 'Turn the view through gaps in a tattoo', how: 'Open Bend and warp. Drag bare skin between the lines to turn the view. Drag a dot to bend the ink or drag the ink itself to move the tattoo. Use two fingers to zoom and pan, even over the grid.' },
   { id: 'liqKeys', date: '2026-12-17', show: 'liqKeys', title: 'Size the Liquify brush with [ and ]', how: 'With a keyboard: select a tattoo, tap Bend and warp, then Liquify. Press ] for a bigger brush and [ for a smaller one, as in Clean up. The Size slider follows. With Liquify closed, [ and ] still turn the tattoo.' },

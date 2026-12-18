@@ -53,13 +53,16 @@ const smooth01=x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t);};
 // hang: bring the arm in to the side first (1 = straight down), so a reach goes forward
 // rather than forward and out. palm: turn the palm up/forward (radians). fist: 0..1.
 // straight: 0..1 of the rest skeleton's own elbow bend taken out, so 1 is a fully straight arm.
-const arm=(side,{lift=0,reach=0,elbow=0,curl=0,hang=0,palm=0,fist=0,straight=0,rig}={},out={})=>{
+const arm=(side,{lift=0,reach=0,elbow=0,curl=0,hang=0,palm=0,fist=0,straight=0,smoothLift=false,rig}={},out={})=>{
  const s=side==='L'?1:-1,A=armAxes(side,rig);lift-=.75*hang;
  // outward turn of the upper arm first (rest frame), split over its two bones
  const outward=-s*(Math.PI/2)*smooth01(curl/.5);
  add(out,'upperarm01.'+side,A.upper,outward*.6);add(out,'upperarm02.'+side,A.upper,outward*.4);
  const share=(bone,f)=>{add(out,bone,'z',s*lift*f);add(out,bone,'x',-reach*f);};
- share('clavicle.'+side,lift>.9?.12:0);share('shoulder01.'+side,lift>.9?.16:.08);share('upperarm01.'+side,lift>.9?.72:.92);
+ // Ease the shoulder into an overhead lift from the start of a press (0.82)
+ // to 1.1 radians. Stills keep their original split. The shares add to one.
+ const high=smoothLift?smooth01((lift-.82)/.28):lift>.9?1:0,low=1-high;
+ share('clavicle.'+side,.12*high);share('shoulder01.'+side,.08*low+.16*high);share('upperarm01.'+side,.92*low+.72*high);
  add(out,'lowerarm01.'+side,A.hinge,elbow+curl-A.bend*straight);
  add(out,'lowerarm02.'+side,A.fore,A.sup*palm);
  if(fist){
@@ -166,19 +169,19 @@ export function catalogMotionRotations(kind,phase){
   case'reach':a=both({hang:cycle,reach:1.05*cycle,elbow:.1*cycle});break;
   case'turn':a=spine({},{turn:.5*wave});break;
   case'lateral':a=both({lift:.78*cycle});break;
-  case'press':a=both({lift:.82+1.3*cycle,curl:1.45*(1-cycle)});break;
+  case'press':a=both({lift:.82+1.3*cycle,curl:1.45*(1-cycle),smoothLift:true});break;
   case'wave':a=arm('L',{lift:.82,curl:1.2+.45*wave});break;
   case'warmup':a=both({lift:.78*cycle,curl:1.2*cycle});break;
   case'swing':a=merge(arm('L',{hang:.7,reach:.6*wave}),arm('R',{hang:.7,reach:-.6*wave}));break;
   case'chest':a=both({lift:.35*cycle,reach:-.55*cycle});break;
   case'punches':a=merge(arm('L',{hang:.85+.15*pos,reach:.5+.55*pos,elbow:1.55*(1-pos),palm:-.3-.9*pos,fist:1}),arm('R',{hang:.85+.15*neg,reach:.5+.55*neg,elbow:1.55*(1-neg),palm:-.3-.9*neg,fist:1}));break;
-  case'jacks':a=both({lift:2.15*cycle});break;
+  case'jacks':a=both({lift:2.15*cycle,smoothLift:true});break;
   case'hinge':a=spine({},{bend:.65*cycle});break;
   case'squat':a=merge(leg('L',1.45*cycle,1.8*cycle),leg('R',1.45*cycle,1.8*cycle),spine({},{bend:.62*cycle}),both({hang:1,reach:1.05*cycle,elbow:.15*cycle}));break;
   case'sitStand':a=merge(leg('L',1.5*cycle,1.5*cycle),leg('R',1.5*cycle,1.5*cycle),spine({},{bend:.08*cycle}),both({hang:cycle,reach:.25*cycle,elbow:.9*cycle}));break;
   case'march':a=merge(leg('L',1.1*pos,1.3*pos),leg('R',1.1*neg,1.3*neg),arm('L',{hang:.7,reach:-.45*wave}),arm('R',{hang:.7,reach:.45*wave}));break;
   case'walk':a=merge(leg('L',.42*wave,.2+.35*neg),leg('R',-.42*wave,.2+.35*pos),arm('L',{hang:.7,reach:-.4*wave}),arm('R',{hang:.7,reach:.4*wave}));break;
-  case'stretch':a=p<.5?both({lift:2.15*cycle}):merge(both({lift:2.15*cycle}),spine({},{side:.3*Math.sin((p-.5)*Math.PI*4)}));break;
+  case'stretch':a=p<.5?both({lift:2.15*cycle,smoothLift:true}):merge(both({lift:2.15*cycle,smoothLift:true}),spine({},{side:.3*Math.sin((p-.5)*Math.PI*4)}));break;
  }
  return pack(a);
 }
