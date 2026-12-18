@@ -4408,6 +4408,9 @@ const SHOW = {
   selfEyes: () => { showLook(true); return ['#selfBtn', 'Tap How I see it. My eyes puts you behind your own eyes: drag to turn your head and eyes as far as they really go.']; },
   selfSeen: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then What I can’t see. The darker skin is what you need a mirror for.']; },
   selfMirror: () => { showLook(true); return ['#selfBtn', 'Tap How I see it, then Mirror selfie. Drag to turn, pinch to step closer, then Save picture.']; },
+  liqInches: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'Size now says how wide the brush is on the skin in inches, and Strength says its percent. Zoom in and the same brush covers less.']; },
+  liqKept: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick a brush and set its Size and Strength once. They stay as you left them on this device.']; },
+  liqRing: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'Slide Size, or press [ and ] with a keyboard. A ring on the tattoo shows how big the brush is.']; },
   liqKeys: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqSize', 'With a keyboard, press ] for a bigger brush and [ for a smaller one.']; },
   liftPiece: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('select')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpPickHow', 'Draw a loop round part of the tattoo with the Pencil or a finger.']; },
   liquifySkin: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick Push, Twirl, Pinch, Expand or Put back, then paint over the tattoo with the Pencil or a finger.']; },
@@ -7078,7 +7081,7 @@ $('#bLook').addEventListener('click',()=>{const t=sel();if(!t)return;if(inkLook.
 // Bend and warp: a grid on the tattoo on the skin, Distort for the corners, Arc to curve it; the shape
 // is t.warp, live while a finger moves (small pictures), one undo step a drag or slider pull
 let warpRedo=null;
-warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,
+warpPanel=createWarpPanel({get:()=>sel(),spot:warpSpot,jac:warpJac,vp:viewportBox,inches:inchesOf,
   joinView: (e) => {
     if (!pts.size && !warpPanel.dotType()) return false;
     if (gest?.type === 'pen' || warpPanel.dotType() === 'pen') return true;
