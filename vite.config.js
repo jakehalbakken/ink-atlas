@@ -28,11 +28,15 @@ const projectRoot = import.meta.dirname;
 
 // Source lives in src/ ; static assets (icons, manifest sources) in public/ ;
 // the built site goes to dist/ . base is the GitHub Pages project path.
+// VITE_PREVIEW=1 builds the preview copy (see src/preview.js and the deploy workflow)
+const PREVIEW = process.env.VITE_PREVIEW === '1';
 export default defineConfig({
   root: 'src',
   base: '/ink-atlas/',
   // when this copy was built, shown at the foot of New to try so a stale copy is easy to spot
-  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
+  // BUILD_TIME (the commit's own time, set by the deploy) keeps a rebuild of the same commit byte for byte
+  // the same, so publishing a preview never makes the live app think it has an update.
+  define: { __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()) },
   publicDir: resolve(projectRoot, 'public'),
   build: {
     outDir: resolve(projectRoot, 'dist'),
@@ -55,8 +59,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png', 'maskable-512.png'],
       manifest: {
-        name: 'Ink Atlas',
-        short_name: 'Ink Atlas',
+        name: PREVIEW ? 'Ink Atlas Preview' : 'Ink Atlas',
+        short_name: PREVIEW ? 'Ink Preview' : 'Ink Atlas',
         description: 'iPad-first 3D tattoo placement studio.',
         theme_color: '#17181d',
         background_color: '#17181d',
@@ -77,6 +81,8 @@ export default defineConfig({
         globIgnores: ['vision/**', 'assets/draco_*', 'assets/scan-worker-*'],
         runtimeCaching: [{ urlPattern: /\/vision\/[^/]+\.(?:js|wasm|tflite|task)$/, handler: 'CacheFirst', options: { cacheName: 'ink-atlas-vision', expiration: { maxEntries: 12 } } }],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // the preview copy at /ink-atlas/preview/ is its own app: the live one must not answer for it
+        navigateFallbackDenylist: PREVIEW ? [] : [/\/preview\//],
       },
     }),
   ],
