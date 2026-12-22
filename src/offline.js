@@ -89,7 +89,10 @@ export function startOffline({ toast, busy, onWords }) {
       st.phase = navigator.onLine === false ? 'idle' : 'failed'; say();
     } finally { running = false; }
   }
-  async function check() { await coreReady(); say(); if (st.core) await getVision(); }
+  // The scripted checks run hundreds of fresh browsers: they skip the 50 MB fetch unless a check asks
+  // for it (t366), so they test the app and not the network. A person's browser is never automated.
+  const quiet = () => { try { return navigator.webdriver && !localStorage.getItem('ia-offline-fetch'); } catch (e) { return false; } };
+  async function check() { await coreReady(); say(); if (st.core && !quiet()) await getVision(); }
 
   let toldOff = false;
   addEventListener('offline', () => {

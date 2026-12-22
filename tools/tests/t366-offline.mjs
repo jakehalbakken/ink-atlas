@@ -7,6 +7,7 @@ export default async function(p){
  const wait=(n=400)=>new Promise(r=>setTimeout(r,n));
  const offsite=[];p.on('request',(r)=>{const u=r.url();if(!/^http:\/\/127\.0\.0\.1/.test(u)&&!/^(data|blob):/.test(u))offsite.push(u);});
  // 1. the service worker takes the page and the photo tools are fetched in the background
+ await p.evaluate(()=>localStorage.setItem('ia-offline-fetch','1'));await p.reload({waitUntil:'load'});
  await p.waitForFunction(()=>navigator.serviceWorker&&navigator.serviceWorker.controller,{timeout:60000}).catch(async()=>{await p.reload({waitUntil:'load'});await p.waitForFunction(()=>navigator.serviceWorker.controller,{timeout:60000});});
  await p.waitForFunction(()=>/^Ready\./.test(document.querySelector('#offlineWord')?.textContent||''),{timeout:180000});
  const caches=await p.evaluate(async()=>{const out={};for(const k of await caches.keys()){const c=await caches.open(k);out[k]=(await c.keys()).map(r=>new URL(r.url).pathname);}return out;});
