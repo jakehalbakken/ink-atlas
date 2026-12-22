@@ -110,6 +110,7 @@ import { createMultiTap } from './multi-tap.js';
 import { mentionsMe, pieces as mentionPieces, typingMention, offer as mentionOffer, insertMention } from './mention.js';
 import { fitText, cutText, firstLetter, fitInto } from './text-fit.js';
 import { plainWhy, couldNot as couldNotText, WHY, oldBackupWhy, oldCopyWhy } from './plain-why.js';
+import { startOffline } from './offline.js';
 seedSeen(ALL_FEATURES); const newSeen = readSeen();
 // Each instruction on screen shows until it has been followed once on this device, then gets out of the way.
 const TAUGHT_KEY = 'ia-taught', taught = (() => { try { return new Set(JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]')); } catch (_) { return new Set(); } })();
@@ -4307,6 +4308,7 @@ const SHOW = {
   fittedName: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos, change the height and tap Save as a new project. Do it again on that copy: its name keeps one fitted copy ending.']; },
   bodyPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Tap Save notes and drawing without changing anything: Undo stays as it was.']; },
   artLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Every picture in the project shows on its card, and Show original sources shows what you first added.']; },
+  offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink Atlas is ready to open and work here with no internet. Tap it for what works offline.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
   dblFull: () => { toggle('#planMenu', true); return ['#dblFull', dblFull ? 'Double-tap for the full body is on. Tap it here to turn it off, so a stray double tap never moves the view. Full body at the top always works.' : 'Double-tap for the full body is off, so a stray double tap never moves the view. Tap it here to turn it back on. Full body at the top always works.']; },
   viewLock: () => ['#viewLock', 'Tap the lock to keep this view. Dragging, pinching, double-tap and the view buttons leave the camera where it is until you tap the lock again. Taps still pick tattoos.'],
@@ -7042,6 +7044,17 @@ if ('serviceWorker' in navigator) {
   setInterval(checkForUpdate, 15 * 60 * 1000);
 }
 $('#projectsBtn').addEventListener('click', () => {cancelGesture();toggle('#planMenu',true);});
+// Offline mode (2026-12-22, Jake: "I need an offline mode"; offline.js): the app is kept on the device by
+// the service worker, the photo tools are fetched in the background, and Plan > On this device says
+// how ready it is. Going offline says once that everything keeps working and saving here.
+const offline = startOffline({ toast: (t) => toast(t), busy: () => busyEditing(), onWords: (w, s) => { const e = $('#offlineWord'); if (e) e.textContent = w; if (!s.online) markTried('offline'); } });
+$('#offlineCard').addEventListener('click', () => {
+  markTried('offline'); const s = offline.state();
+  if (s.core && s.phase !== 'ready' && s.phase !== 'getting' && s.online) offline.check();
+  toast(!s.sw ? offline.words() : s.online
+    ? 'With no internet, Ink Atlas still opens here, and every tattoo, edit and save works and stays on this device. Your account, sending links and invites wait until you are back online.'
+    : "You're offline now. Everything you do keeps saving on this device. Your account, sending links and invites wait until you're back online.", null, null, 9000);
+});
 $('#dblFull').addEventListener('click', () => { dblFull = !dblFull; try { localStorage.setItem('ia-dbl-full', dblFull ? 'on' : 'off'); } catch {} lastTap.t = 0; showDblFull(); markTried('dblFull'); toast(dblFull ? 'Double-tap empty space for the full body is on.' : 'Double-tap for the full body is off. Full body at the top still works.'); });
 showDblFull();
 function previewInput() {return {THREE,state:JSON.parse(JSON.stringify(state)),bodyGeometry:bodyGeo,bodyMaterial:skinMat,decals:state.tattoos.filter(t=>!t.hidden&&decals[t.id]&&decals[t.id].tex).map(t=>({geometry:decals[t.id].mesh.geometry,material:exportMaterial(t,'raw')}))};}
@@ -9344,6 +9357,7 @@ wrapStudio = initWrapStudio({
 $('#openWrap').addEventListener('click', () => { toggle('#planMenu', false); wrapStudio.open(); });
 
 window.__ink = {
+  cutoutReady: async () => { const m = await import('./auto-cutout.js'); await m.loadSegmenter(); m.releaseSegmenter(); return true; }, offline: () => offline.state(),
   toastTime: (msg, action, ms) => toastTime(msg, action, ms),
   psd: () => import('./psd.js'), sleeveCanvas: () => window.__lastSleeve || null, sleeveBack: () => window.__lastSleeveBack || null,
   bvh: (on) => { noBvh = !on; }, follow: (on) => { noFollow = !on; },

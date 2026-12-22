@@ -91,6 +91,10 @@ export function createAccount(api) {
     if (was !== stuckOn) renderBtn();
   };
   const STUCK = 'Saved on this device. Tap to put it in your account';
+  // Offline mode (2026-12-22): with no internet the account simply waits. The line says so calmly, with no
+  // ! and nothing to tap, and the send goes as soon as the iPad is back online (the 'online' listener).
+  const OFFLINE = "Saved on this device. Your account catches up when you're back online";
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
   async function openFix() { try { await ready(); } catch (e) { api.toast(plainError(e)); return; } open(); show(user() ? 'fix' : 'signin'); }
 
   function ready() {
@@ -184,6 +188,7 @@ export function createAccount(api) {
     if (api.holding && api.holding()) { clearTimeout(retry); retry = setTimeout(push, 1500); return; } // trying something out on this screen: nothing goes up until it is done
     if (!myBind() && !following()) return;
     if (myBind() && myBind().sig === currentSig()) { status('Saved to your account'); maybeBackup(); return; }
+    if (offline()) { clearTimeout(retry); retry = 0; status(OFFLINE); return; }
     if (myBind() && blankOverReal()) { status(api.looksBlank(api.snapshot().state) ? 'Not sent: only samples here, so your account copy is kept. Tap to open it' : 'Not sent, so your account copy is kept. Tap to choose', true, true); return; }
     pushing = true; status('Saving to your account');
     let gone = false;
@@ -237,6 +242,7 @@ export function createAccount(api) {
       if (!gone) status(myBind() && myBind().sig === currentSig() ? 'Saved to your account' : 'Saving to your account');
       if (!gone && myBind() && myBind().sig === currentSig()) maybeBackup();
     } catch (e) {
+      if (offline()) { status(OFFLINE); clearTimeout(retry); retry = 0; return; }
       stuck = await whyNot(e);
       status(STUCK, true, true);
       clearTimeout(retry); retry = setTimeout(push, 30000);
@@ -439,7 +445,8 @@ export function createAccount(api) {
   function peersAhead() { const b = myBind(); if (b && liveOthers.some((o) => o.rev > (b.rev || 0))) pull(); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) liveLeave(); else liveSync(); });
   if (hereBtn) hereBtn.addEventListener('click', async () => { try { await ready(); } catch (e) { return; } open(); show('home'); const box = document.getElementById('acctHereNow'); if (box) box.scrollIntoView({ block: 'center' }); });
-  window.addEventListener('online', () => { if (user()) { if (myBind() || following()) push(); } });
+  window.addEventListener('online', () => { if (user()) { if (myBind() || following()) push(); } else if (waitingForLine) { waitingForLine = false; connectSaved(); } });
+  window.addEventListener('offline', () => { if (user() && (myBind() || following()) && !pushing) status(OFFLINE); });
 
   // Replacing the project on screen another way (Projects on this device, a backup file,
   // a new project): it is no longer the one in the account.
@@ -1011,6 +1018,20 @@ export function createAccount(api) {
         h('button', { class: 'btn', type: 'button', text: 'Not now', onclick: () => close() })));
   }
 
+  // A session saved on this device: reach the account and pick up where it left off. Opened with no
+  // internet, this waits for the 'online' event instead of saying the account did not answer.
+  let waitingForLine = false;
+  async function connectSaved(fromLink) {
+    try { await ready(); } catch (e) {
+      if (fromLink) api.toast(plainError(e));
+      else if (offline()) { waitingForLine = true; status(OFFLINE); }
+      else { stuck = plainError(e); status('Saved on this device. Your account did not answer. Tap to try again', true, true); }
+      return false;
+    }
+    if (user()) afterSignIn('INITIAL');
+    else if (pendingJoin) { open(); mode = 'create'; show('signin', 'Someone invited you to work on their tattoo project with them. Make a free account, or sign in, to join it.'); }
+    return true;
+  }
   async function start() {
     btn.addEventListener('click', async () => {
       // the panel opens at once; reaching the account can take a moment, and at worst says it could not
@@ -1024,10 +1045,9 @@ export function createAccount(api) {
     // otherwise it waits until it is needed, so signed-out use stays as fast as before
     let hasSession = false; try { hasSession = !!localStorage.getItem('ia-auth') || /access_token=|token_hash=|type=(signup|magiclink|recovery)/.test(location.hash + location.search); } catch (e) { /* no storage */ }
     if (joinId && !shareId) pendingJoin = joinId;
-    if (hasSession || shareId || joinId) {
-      try { await ready(); } catch (e) { if (shareId || joinId) api.toast(plainError(e)); else { stuck = plainError(e); status('Saved on this device. Your account did not answer. Tap to try again', true, true); } return; }
-      if (user()) afterSignIn('INITIAL');
-      else if (pendingJoin) { open(); mode = 'create'; show('signin', 'Someone invited you to work on their tattoo project with them. Make a free account, or sign in, to join it.'); }
+    if (hasSession && !shareId && !joinId && offline()) { waitingForLine = true; status(OFFLINE); }
+    else if (hasSession || shareId || joinId) {
+      if (await connectSaved(shareId || joinId) === false) return;
     }
     if (shareId) {
       open(); view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), h('p', { text: 'Opening the link…' }));

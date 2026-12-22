@@ -4,6 +4,7 @@
 import { shapePositions, COUNTS } from './mesh.js';
 import { createRestRig, POSE_BONES, boneWeightSum } from './pose.js';
 import { measurePhoto, measureBody, fitBody, relativeTo, searchFor, KEYS } from './body-photo.js';
+import { toolError } from './offline.js';
 
 // The landmarker puts its shoulder and hip points a little differently from the body's own
 // joints, and the outline of a photo is a little wider than the 3D mesh. These factors were
@@ -25,7 +26,7 @@ export function loadPoseFinder() {
         baseOptions: { modelAssetPath: new URL(base() + 'vision/pose_landmarker_full.task', location.href).href, delegate: 'CPU' },
         runningMode: 'IMAGE', numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: 0.4,
       });
-    })();
+    })().catch((e) => { throw toolError(e); }); // with no internet and the model not kept yet, say so plainly
     ready.catch(() => { ready = null; });
   }
   return ready;
