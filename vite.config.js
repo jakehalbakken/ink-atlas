@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { resolve, basename } from 'node:path';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 // MediaPipe's runtime (automatic cutout) is served from this site, never a CDN.
 // It is copied out of node_modules at build time and served from there in dev.
@@ -26,17 +27,29 @@ function visionRuntime() {
 
 const projectRoot = import.meta.dirname;
 
+// Offline mode (2026-12-22, Jake: "I need an offline mode"). The photo tools' runtime and models in vision/
+// keep the same names from one version to the next, so the cache that keeps them for offline use is named
+// after their contents: a new MediaPipe runtime or model gets a fresh cache instead of an old file kept
+// forever. The preview copy has its own cache name, since caches are shared by the whole site.
+function visionVersion() {
+  const h = createHash('sha256');
+  const dirs = [resolve(projectRoot, 'public/vision'), VISION_WASM];
+  for (const d of dirs) for (const f of readdirSync(d).sort()) { h.update(f); h.update(readFileSync(resolve(d, f))); }
+  return h.digest('hex').slice(0, 10);
+}
+
 // Source lives in src/ ; static assets (icons, manifest sources) in public/ ;
 // the built site goes to dist/ . base is the GitHub Pages project path.
 // VITE_PREVIEW=1 builds the preview copy (see src/preview.js and the deploy workflow)
 const PREVIEW = process.env.VITE_PREVIEW === '1';
+const VISION_CACHE = (PREVIEW ? 'ink-atlas-preview-vision-' : 'ink-atlas-vision-') + visionVersion();
 export default defineConfig({
   root: 'src',
   base: '/ink-atlas/',
   // when this copy was built, shown at the foot of New to try so a stale copy is easy to spot
   // BUILD_TIME (the commit's own time, set by the deploy) keeps a rebuild of the same commit byte for byte
   // the same, so publishing a preview never makes the live app think it has an update.
-  define: { __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()) },
+  define: { __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()), __VISION_CACHE__: JSON.stringify(VISION_CACHE) },
   publicDir: resolve(projectRoot, 'public'),
   build: {
     outDir: resolve(projectRoot, 'dist'),
@@ -75,11 +88,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
-        // The cutout runtime and model are big and only needed when someone uses
-        // automatic cutout: fetch them then, and keep them for offline use after.
-        globIgnores: ['vision/**', 'assets/draco_*', 'assets/scan-worker-*'],
-        runtimeCaching: [{ urlPattern: /\/vision\/[^/]+\.(?:js|wasm|tflite|task)$/, handler: 'CacheFirst', options: { cacheName: 'ink-atlas-vision', expiration: { maxEntries: 12 } } }],
+        // Everything the app needs to open and work with no internet is kept on the device at the first
+        // visit: the app, three.js, the body, the fonts, the 3D scan reader and its Draco decoder.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,wasm}'],
+        // The photo tools' runtime and models (about 50 MB) are fetched in the background after the app
+        // opens (offline.js) into this cache, which is also where they are read from when a tool loads them.
+        globIgnores: ['vision/**'],
+        runtimeCaching: [{ urlPattern: /\/vision\/[^/?]+\.(?:js|wasm|tflite|task)$/, handler: 'CacheFirst', options: { cacheName: VISION_CACHE } }],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // the preview copy at /ink-atlas/preview/ is its own app: the live one must not answer for it
         navigateFallbackDenylist: PREVIEW ? [] : [/\/preview\//],

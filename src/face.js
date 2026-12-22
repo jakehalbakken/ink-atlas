@@ -3,6 +3,7 @@
 // works out the texture and where each head vertex takes its colour from.
 import { faceCrop, detailTexture, IRIS, FACE_OVAL } from './face-fit.js';
 import { nearestTone, toneColour } from './skin-tone.js';
+import { toolError } from './offline.js';
 
 let ready = null, dropTimer = 0;
 const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -16,7 +17,7 @@ export function loadFaceFinder() {
         baseOptions: { modelAssetPath: new URL(base() + 'vision/face_landmarker.task', location.href).href, delegate: 'CPU' },
         runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.4,
       });
-    })();
+    })().catch((e) => { throw toolError(e); }); // with no internet and the model not kept yet, say so plainly
     ready.catch(() => { ready = null; });
   }
   return ready;
@@ -123,7 +124,7 @@ function loadHairFinder() {
         baseOptions: { modelAssetPath: new URL(base() + 'vision/hair_segmenter.tflite', location.href).href, delegate: 'CPU' },
         runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true,
       });
-    })();
+    })().catch((e) => { throw toolError(e); }); // with no internet and the model not kept yet, say so plainly
     hairReady.catch(() => { hairReady = null; });
   }
   return hairReady;

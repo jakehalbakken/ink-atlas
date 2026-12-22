@@ -9,6 +9,7 @@ import { loadPoseFinder, releasePoseFinder } from './body-match.js';
 import { fitPhoto, mirrorPoints, turnPoints, exifFocal35 } from './photo-pose.js';
 import { still, moved, layerMatrix, corners, pick, groupCentre, moveOne, moveAll, twoFinger, MIN_S, MAX_S } from './photo-layers.js';
 import { fitInto } from './text-fit.js';
+import { toolError } from './offline.js';
 
 const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/';
 const MAX = 2048; // the longest side a photo is worked at
@@ -24,7 +25,7 @@ function loadSkinFinder() {
         baseOptions: { modelAssetPath: new URL(base() + 'vision/selfie_multiclass_256x256.tflite', location.href).href, delegate: 'CPU' },
         runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true,
       });
-    })();
+    })().catch((e) => { throw toolError(e); }); // with no internet and the model not kept yet, say so plainly
     skinReady.catch(() => { skinReady = null; });
   }
   return skinReady;

@@ -1,3 +1,4 @@
+import { toolError } from './offline.js';
 // Automatic cutout. The person taps the tattoo (or the subject of any picture) and
 // Google's MediaPipe interactive segmenter, running on the device, finds the shape
 // under the finger. Nothing is uploaded: the model and its runtime are served from
@@ -144,7 +145,7 @@ export function loadSegmenter() {
         baseOptions: { modelAssetPath: new URL(base() + 'vision/magic_touch.tflite', location.href).href, delegate: 'CPU' },
         outputCategoryMask: false, outputConfidenceMasks: true,
       });
-    })();
+    })().catch((e) => { throw toolError(e); }); // with no internet and the model not kept yet, say so plainly
     ready.catch(() => { ready = null; });
   }
   return ready;

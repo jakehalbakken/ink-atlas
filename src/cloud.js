@@ -42,6 +42,8 @@ const plain = (e) => {
   if (/rate limit|too many|security purposes/i.test(m)) return 'Too many tries for now. Wait a minute and try again.';
   if (/token has expired|otp.*(expired|invalid)|invalid.*token/i.test(m)) return 'That code did not work or has expired. Ask for a new one.';
   if (/error sending|smtp|sending.*email/i.test(m)) return 'The email could not be sent. Use a password instead.';
+  // Offline mode: with no internet every account step says so plainly instead of a vague failure
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && /did not answer|failed to fetch|network|load failed|fetch|connection|offline/i.test(m)) return "You're offline. Your work is still saved on this device. Try this again once you're back online.";
   if (/did not answer in time/i.test(m)) return 'Your account took too long to answer. Your work is still saved on this device.';
   if (/failed to fetch|network|load failed/i.test(m)) return 'No connection to your account right now. Your work is still saved on this device.';
   if (/unable to validate email|invalid email/i.test(m)) return 'That email address does not look right.';
