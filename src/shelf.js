@@ -32,7 +32,7 @@ export async function openProjectShelf() {
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, {keyPath: 'id'});
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Project storage is unavailable.'));
-    request.onblocked = () => reject(new Error('Close other Ink Atlas tabs, then try again.'));
+    request.onblocked = () => reject(new Error('Close other Ink It Through tabs, then try again.'));
   });
   db.onversionchange = () => db.close();
   function transaction(mode, operation) {

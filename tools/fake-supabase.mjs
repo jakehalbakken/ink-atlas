@@ -114,7 +114,7 @@ export async function startFakeSupabase({ extraSql = [], functions = {}, realtim
       if (path === '/auth/v1/logout') return send(204);
 
       /* ---------- REST (only the shapes the app uses) ---------- */
-      const fn = /^\/rest\/v1\/rpc\/(get_share|accept_invite|set_member_role|my_plan|plan_link|plan_record)$/.exec(path);
+      const fn = /^\/rest\/v1\/rpc\/(get_share|accept_invite|set_member_role|my_plan|plan_link|plan_record|delete_my_account)$/.exec(path);
       if (fn) {
         const b = json(), names = Object.keys(b).filter((k) => /^[a-z_]+$/.test(k));
         // one value back (not a table) goes out bare, as PostgREST does

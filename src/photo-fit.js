@@ -1,9 +1,8 @@
 // Manual local photo-reference fitting. No analysis, upload or photo persistence.
 import {shapePositions,INDEX} from './mesh.js';
 import {createSkin,updateSkin} from './skin.js';
-import {FIT_GROUPS} from './fit.js';
+import {FIT_KEYS} from './fit.js';
 import { plainWhy } from './plain-why.js';
-const FIT_KEYS=new Set(FIT_GROUPS.flatMap(g=>g.items.map(i=>i.key)));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function photoFitPayload(input){
  const figure=input.figure??'male';if(!['male','female','neutral'].includes(figure))throw new Error('Invalid figure');

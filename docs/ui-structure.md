@@ -17,6 +17,17 @@ A panel opened from the top bar (Body, Preview and its panels, New to try, Go ba
 
 Nothing else floats on the left any more. Panels open from the button that owns them and sit under the top bar at the right (Body, Preview's panels, New to try, Go back to), except Match a photo of me and Try other spots, which stay at the left so the body stays clear beside them. Bars for a mode (How I see it, tape measure, pain map, open skin, comments, follow, tap to place, paint, Procreate) sit centred under the top bar.
 
+## The simple screen and the guided start (2026-12-24)
+
+Jake: "fix those 3 things". The screen a person sees is one path: add art, place it, Compare, Share.
+
+- Top row: Undo, Redo, Body, Compare, More, Share, the account. Compare holds Before and after, Try other spots, Three sizes, How it ages, On a photo of me and Other layouts. More holds Preview, Plan, Procreate, Draw on the skin, Paste a picture, Find a tool, New to try, Show me how it works, Privacy and your data, and Show every tool.
+- Layers shows Add tattoo and, on each line, its eye and its options. The edit sheet shows Tap to place, Clean up and Lock in place; opening More controls brings the rest back. Body and Share start with a short list and a button for the rest (`.adv`).
+- Nothing was removed. `src/simple.js` only hides by region, and `reveal()` shows a hidden control when Show me or Find a tool points at it. Show every tool (or Plan > Simple screen) puts the full screen back, kept per device in `ia-simple`. Someone who can only comment never gets it.
+- A new tool goes on the full screen as before. Decide whether it belongs to the one path; if not, add it to the lists in `simple.js` so it stays tucked away.
+- `src/guide.js` is the four-tap start for someone with no save: body, design, spot, the three moves. Skip is on every step but the last.
+- `src/your-data.js` is Privacy and your data, with the draft policy (`public/privacy.html`) and the licences page made at build time.
+
 ## Where every tool lives, by step of the work
 
 | Step | Place | What is in it |

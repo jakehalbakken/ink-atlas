@@ -48,7 +48,8 @@ To undo it at once: `select public.plan_switch(false);` opens everything for eve
 
 ## With other work
 
-- Deleting an account: the database refuses to delete someone whose plan would still renew, so nobody is charged for an account that is gone. Call the function with `{ do: 'cancel', now: true }` first.
+- Deleting an account stops the plan at Stripe before anything goes (`deleteAccount` in `src/cloud.js`). If Stripe does not answer, nothing is deleted. The database also refuses to delete someone whose plan would still renew.
+- The privacy policy has to say that Stripe takes the payment, in the same deploy that switches this on.
 - Renaming the app: `APP_NAME` in `src/plan-config.js` and `PRODUCT` at the top of the function. Renaming or moving a paid control: its id is in `GATES`.
 - The preview copy has no accounts, so the plan can be looked at there with `?paywall=try`: a pretend account, and nothing is charged.
 
@@ -56,4 +57,4 @@ To undo it at once: `select public.plan_switch(false);` opens everything for eve
 
 - `plan-unit.mjs`: the rules, that the prices agree, and that nothing is left in a build with the switch off.
 - `plan-server-unit.mjs`: the SQL and the function against a real PostgreSQL and a Stripe stand-in (`tools/fake-plan.mjs`, `tools/fake-stripe.mjs`).
-- `t380-paywall.mjs`: the whole way through on screen (`npm run build:paywall-test`, `INK_DIST=dist-paywall`). `t381-paywall-look.mjs`: the sheet at every screen size, dark and light. `t382-paywall-free-limit.mjs`: a second device on the free plan keeps its own project, the same project changed on two devices is still kept twice, and a link someone sent opens.
+- `t380-paywall.mjs`: the whole way through on screen (`npm run build:paywall-test`, `INK_DIST=dist-paywall`). `t381-paywall-look.mjs`: the sheet at every screen size, dark and light. `t382-paywall-free-limit.mjs`: a second device on the free plan keeps its own project, the same project changed on two devices is still kept twice, and a link someone sent opens. `t383-paywall-delete.mjs`: deleting an account that pays.

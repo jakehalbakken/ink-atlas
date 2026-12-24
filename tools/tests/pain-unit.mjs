@@ -19,7 +19,8 @@ assert.equal(L('pelvis.L', 'back').place, 'Buttock');
 assert.equal(L('lowerleg01.L', 'front').place, 'Shin'); assert.ok(L('lowerleg01.L', 'front').level >= 7);
 assert.equal(L('upperleg01.L', 'in').place, 'Inner thigh');
 assert.equal(L('foot.R', 'front').place, 'Foot'); assert.equal(L('finger2-2.L', 'out').place, 'Fingers');
-assert.equal(L('genital', 'front').place, 'Groin'); assert.equal(L('genital', 'front').level, 9);
+assert.equal(L('spine05', 'front', true, { ...far, groin: 0.03 }).place, 'Groin'); assert.equal(L('spine05', 'in', false, { ...far, groin: 0.03 }).level, 9);
+assert.equal(L('spine05', 'front', true, { ...far, groin: 0.09 }).place, 'Stomach');
 assert.equal(L('neck01', 'front').place, 'Throat'); assert.equal(L('neck01', 'back').place, 'Back of neck');
 assert.equal(L('head', 'front').place, 'Face'); assert.equal(L('jaw', 'back').place, 'Head');
 // joints win over the limb

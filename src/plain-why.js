@@ -10,7 +10,7 @@ const BADFILE = /damaged (tile|property list)|not a (property list|keyed archive
 const CODE = /\b(undefined|null|NaN|is not a function|is not defined|is not iterable|cannot read propert|cannot set propert|unexpected token|of undefined|of null|\[object |TypeError|ReferenceError|SyntaxError|RangeError|DOMException|identity)\b|=>|\(\)|[{}<>]|\w+\.\w+\(|https?:\/\//i;
 
 export const WHY = {
-  update: 'Ink Atlas was updated while it was open. Reload to use this.',
+  update: 'Ink It Through was updated while it was open. Reload to use this.',
   load: 'Part of the app didn\'t load. Check the internet, or close the app and open it again.',
   net: 'The internet connection dropped. Try again in a moment.',
   full: 'This device is out of storage space. Free some up and try again.',

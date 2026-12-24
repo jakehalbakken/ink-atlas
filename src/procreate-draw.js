@@ -59,7 +59,7 @@ export function drawGuide({ size = GUIDE_SIZE, mask, highlight = [], skin = '#e0
   g.fillStyle = 'rgba(30,30,34,.82)'; g.font = `600 ${Math.round(16 * f)}px system-ui, sans-serif`;
   g.fillText(`${label}${widthCm > 0 ? `  ·  this square is ${(widthCm / 2.54).toFixed(1)} in (${widthCm.toFixed(1)} cm) wide` : ''}`, 18 * f, 30 * f, size - 36 * f);
   g.font = `${Math.round(13 * f)}px system-ui, sans-serif`;
-  g.fillText('Draw on a new layer. Hide this layer, then Copy All and Paste in Ink Atlas. Top is up.', 18 * f, size - 18 * f, size - 36 * f);
+  g.fillText('Draw on a new layer. Hide this layer, then Copy All and Paste in Ink It Through. Top is up.', 18 * f, size - 18 * f, size - 36 * f);
   return o;
 }
 

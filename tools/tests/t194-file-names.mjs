@@ -20,21 +20,21 @@ export default async function (p) {
   const nameLine = () => p.$eval('#pvName', (e) => e.textContent);
 
   await openView();
-  assert.equal(await nameLine(), 'Saves as Ink Atlas - Leg sleeve - View 1.png', 'the preview says the name first');
+  assert.equal(await nameLine(), 'Saves as Ink It Through - Leg sleeve - View 1.png', 'the preview says the name first');
   await save(1);
-  assert.equal(await nameLine(), 'Saves as Ink Atlas - Leg sleeve - View 2.png', 'and moves on once saved');
+  assert.equal(await nameLine(), 'Saves as Ink It Through - Leg sleeve - View 2.png', 'and moves on once saved');
   await save(2);
   await p.evaluate(() => { window.cancelNext = true; }); await p.click('#pvSave'); await wait(500);
-  assert.equal(await nameLine(), 'Saves as Ink Atlas - Leg sleeve - View 3.png', 'a cancelled share sheet uses no number');
+  assert.equal(await nameLine(), 'Saves as Ink It Through - Leg sleeve - View 3.png', 'a cancelled share sheet uses no number');
   await save(3);
-  assert.deepEqual(await p.evaluate(() => window.names), ['Ink Atlas - Leg sleeve - View 1.png', 'Ink Atlas - Leg sleeve - View 2.png', 'Ink Atlas - Leg sleeve - View 3.png']);
+  assert.deepEqual(await p.evaluate(() => window.names), ['Ink It Through - Leg sleeve - View 1.png', 'Ink It Through - Leg sleeve - View 2.png', 'Ink It Through - Leg sleeve - View 3.png']);
   const toast = await p.evaluate(() => (window.toasts || []).slice(-1)[0] || document.querySelector('#toast')?.textContent || '');
   assert.ok(/View 3\.png/.test(toast), 'the message names the saved file: ' + toast);
   await p.evaluate(() => document.querySelector('#preview [data-close]').click()); await wait(200);
 
   // another kind counts on its own
   await p.evaluate(() => { document.querySelector('#share').hidden = false; document.querySelector('#cSizes').click(); }); await p.waitForFunction(() => !document.querySelector('#preview').hidden); await wait(200);
-  assert.equal(await nameLine(), 'Saves as Ink Atlas - Leg sleeve - Sizes 1.png');
+  assert.equal(await nameLine(), 'Saves as Ink It Through - Leg sleeve - Sizes 1.png');
   await p.evaluate(() => document.querySelector('#preview [data-close]').click()); await wait(200);
 
   // the project itself is the same, and the count is not in it
@@ -44,7 +44,7 @@ export default async function (p) {
   // after a reload it carries on
   await p.reload(); await ready(); await stub();
   await openView();
-  assert.equal(await nameLine(), 'Saves as Ink Atlas - Leg sleeve - View 4.png', 'the count survives a reload');
+  assert.equal(await nameLine(), 'Saves as Ink It Through - Leg sleeve - View 4.png', 'the count survives a reload');
   const tried = await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '{}'));
   assert.ok(tried.fileNames || (Array.isArray(tried) && tried.includes('fileNames')), 'New to try ticks itself once a file is saved');
   assert.deepEqual(errors, [], 'no page errors');

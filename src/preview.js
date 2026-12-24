@@ -31,6 +31,6 @@ export function separateStorage(win, P = PREVIEW_PREFIX) {
 
 if (PREVIEW && typeof window !== 'undefined') {
   separateStorage(window);
-  document.title = 'Ink Atlas Preview';
-  const name = document.querySelector('.brand b'); if (name) name.textContent = 'Ink Atlas Preview';
+  document.title = 'Ink It Through Preview';
+  const name = document.querySelector('.brand b'); if (name) name.textContent = 'Ink It Through Preview';
 }

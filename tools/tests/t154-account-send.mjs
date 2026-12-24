@@ -81,7 +81,7 @@ export default async function (p) {
     check('the picture was tried three times', uploads === 3, String(uploads));
     check('nothing in the account changed', (await db('select rev from public.projects'))[0].rev === rev3);
     const line = await p.evaluate(() => document.querySelector('#saved').textContent);
-    check('the line under Ink Atlas offers the fix', /Tap to put it in your account/.test(line), line);
+    check('the line under Ink It Through offers the fix', /Tap to put it in your account/.test(line), line);
 
     // 4. Put it in your account: this try fails on the project save; the red line says that one
     dropAllPictures = false; dropProject = true;

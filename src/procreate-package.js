@@ -105,7 +105,7 @@ export function manifest(s, region) {
     canvas: { widthPx: s.w, heightPx: s.h, ppi: s.ppi, widthMm: +s.wMm.toFixed(3), heightMm: +s.hMm.toFixed(3), originMm: s.originMm.map((v) => +v.toFixed(4)), mapping: s.mapping },
     registration: s.marks.map((m) => { const p = toPx(s, m[0], m[1]); return { mm: m.map((v) => +v.toFixed(3)), px: p.map((v) => +v.toFixed(2)) }; }),
     layers: LAYERS.map((L, i) => ({ order: i + 1, file: pngName(L), name: layerName(L, s), locked: L.locked, hidden: !!L.hidden })),
-    note: 'Draw only on Proposed garden. The faded strips past each cut edge are the same skin as the other end: draw straight across, and it is folded back when it comes back. Keep the canvas size; if you crop or resize it, keep the Seam and alignment marks layer so Ink Atlas can put it back exactly.',
+    note: 'Draw only on Proposed garden. The faded strips past each cut edge are the same skin as the other end: draw straight across, and it is folded back when it comes back. Keep the canvas size; if you crop or resize it, keep the Seam and alignment marks layer so Ink It Through can put it back exactly.',
   };
 }
 export const pngName = (L) => `${String(LAYERS.indexOf(L) + 1).padStart(2, '0')}-${L.key}.png`;
@@ -194,7 +194,7 @@ export function checkReturn(s, { w, h, found = null }) {
     const f = fitMarks(s, found);
     if (f) {
       const stretch = Math.abs(f.sx - f.sy) / Math.max(f.sx, f.sy);
-      if (stretch > 0.005) return { ok: false, how: 'refuse', why: `The marks show the picture was stretched (${(stretch * 100).toFixed(1)}% more one way than the other). Ink Atlas won't stretch it back. Bring back the file with the canvas size you were sent.` };
+      if (stretch > 0.005) return { ok: false, how: 'refuse', why: `The marks show the picture was stretched (${(stretch * 100).toFixed(1)}% more one way than the other). Ink It Through won't stretch it back. Bring back the file with the canvas size you were sent.` };
       if (Math.abs(f.turn) > 0.5 || Math.abs(f.shear) > 0.01) return { ok: false, how: 'refuse', why: `The marks show the picture was turned by ${Math.abs(f.turn).toFixed(1)} degrees. Turn it back in Procreate, or bring back the file you were sent.` };
       const pxTol = Math.max(2, 0.6 * s.ppi / 25.4); // 0.6 mm
       if (f.miss <= pxTol) return { ok: true, how: 'registered', k: f.k, t: f.t, miss: f.miss, why: `${cropOrScale(s, w, h, f)} The alignment marks put it back exactly (largest miss ${(f.miss / (s.w / s.wMm)).toFixed(2)} mm).` };

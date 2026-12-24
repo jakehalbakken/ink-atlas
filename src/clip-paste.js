@@ -82,8 +82,8 @@ export async function fetchImage(url, doFetch = globalThis.fetch) {
 // What to tell someone when nothing came in.
 export function pasteProblem(reason) {
   if (reason === 'denied') return 'Paste was not allowed. Tap Paste again, then tap the small Paste button the iPad shows.';
-  if (reason === 'link') return 'That copied as a link, not the picture. In ChatGPT, press and hold the picture, tap Copy, then Paste here.';
-  if (reason === 'text') return 'What you copied is text, not a picture. In ChatGPT, press and hold the picture, tap Copy, then Paste here.';
+  if (reason === 'link') return 'That copied as a link, not the picture. Where the picture is, press and hold it, tap Copy, then Paste here.';
+  if (reason === 'text') return 'What you copied is text, not a picture. Where the picture is, press and hold it, tap Copy, then Paste here.';
   if (reason === 'unsupported') return 'This browser cannot read pictures from the clipboard. Save the picture to Photos, then use Add tattoo.';
-  return 'No picture copied yet. In ChatGPT, press and hold the picture, tap Copy, then come back and Paste.';
+  return 'No picture copied yet. Where the picture is, press and hold it, tap Copy, then come back and Paste.';
 }

@@ -19,7 +19,7 @@ export function splitExt(file) {
 // "Rose stencil". A name that already starts with the project's name drops it.
 export function kindOf(file, project = '') {
   let [b] = splitExt(file);
-  b = b.replace(/^\s*ink[\s_-]*atlas\b[\s_:-]*/i, '');
+  b = b.replace(/^\s*ink[\s_-]*(?:atlas|it[\s_-]*through)\b[\s_:-]*/i, '');
   b = b.replace(/[\s_-]*\d{4}-\d{2}-\d{2}(?:[T_ ]\d{2}[-:.]?\d{2}(?:[-:.]?\d{2})?)?\s*$/, '');
   b = clean(b.replace(/[_-]+/g, ' '));
   const p = clean(project);
@@ -29,7 +29,7 @@ export function kindOf(file, project = '') {
 }
 
 export function projectLabel(project) {
-  const p = cutText(clean(project).replace(/^ink atlas\b[\s:-]*/i, ''), 40).trim();
+  const p = cutText(clean(project).replace(/^ink (atlas|it through)\b[\s:-]*/i, ''), 40).trim();
   return p || 'My tattoos';
 }
 
@@ -43,7 +43,7 @@ export function nextExportName(file, project, counts = {}) {
   const proj = projectLabel(project), kind = kindOf(file, proj), ext = splitExt(file)[1];
   const key = counterKey(file, project);
   const n = Math.max(0, Math.floor(Number(counts[key]) || 0)) + 1;
-  return { name: `Ink Atlas - ${proj} - ${kind} ${n}${ext}`, key, n };
+  return { name: `Ink It Through - ${proj} - ${kind} ${n}${ext}`, key, n };
 }
 
 // Counts after an export used number n. Keeps at most `max` kinds, the most recent ones.

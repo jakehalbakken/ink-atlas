@@ -287,12 +287,6 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed }) {
     part.geo.computeVertexNormals();
     part.geo.computeBoundingSphere();
   }
-  // Whatever a bottom covers hides the genital geometry under it.
-  function underwear(hide) {
-    const count = hide ? INDEX.length : Infinity, geos = [bodyGeo];
-    const pg = posed(); if (pg && pg !== bodyGeo) geos.push(pg);
-    for (const g of geos) if (g.drawRange.count !== count) g.setDrawRange(0, count);
-  }
   // shapeKey: changes when the rest body changes. poseVersion: when the pose does.
   function sync(shapeKey, poseVersion) {
     const want = KINDS.map((k) => choice[k]).join('|') + '|' + shapeKey;
@@ -306,7 +300,6 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed }) {
       }
     }
     for (const k of KINDS) parts[k].mesh.visible = choice[k] !== 'none' && !bareDepth;
-    underwear(choice.bottom !== 'none' && !bareDepth);
     if (!anyOn()) return;
     const at = want + '|' + poseVersion;
     if (at === builtFor) return; builtFor = at;
@@ -319,7 +312,7 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed }) {
     sync,
     meshes: () => KINDS.map((k) => parts[k].mesh),
     // Run fn with the clothes off and the whole body drawn (for exports of the skin).
-    bare(fn) { bareDepth++; for (const k of KINDS) parts[k].mesh.visible = false; underwear(false); try { return fn(); } finally { bareDepth--; if (!bareDepth) { for (const k of KINDS) parts[k].mesh.visible = choice[k] !== 'none'; underwear(choice.bottom !== 'none'); } } },
+    bare(fn) { bareDepth++; for (const k of KINDS) parts[k].mesh.visible = false; try { return fn(); } finally { bareDepth--; if (!bareDepth) for (const k of KINDS) parts[k].mesh.visible = choice[k] !== 'none'; } },
     // Share of a tattoo's skin (decal support vertices) that the clothes cover, 0..1.
     coveredShare(supports) { if (!supports || !supports.length || !anyOn()) return 0; let c = 0; for (const v of supports) if (this.covered(v)) c++; return c / supports.length; },
     covered(vertex) { return KINDS.some((k) => choice[k] !== 'none' && parts[k].cover && parts[k].cover[vertex] > 0); },

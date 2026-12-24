@@ -1,6 +1,6 @@
 // @mentions in comments and replies. Pure: which names a text mentions, whether it mentions
 // this person, the half-typed @word at the caret, and which names to offer for it.
-// A name is matched by its first word, so "@Liv" mentions "Liv Moreno". Case does not matter.
+// A name is matched by its first word, so "@Sam" mentions "Sam Moreno". Case does not matter.
 
 const WORD = /@([\p{L}\p{N}][\p{L}\p{N}'_-]*)/gu;
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';

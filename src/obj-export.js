@@ -13,7 +13,7 @@ export function zipStored(files){
 export async function exportSceneObj({THREE,bodyGeometry,bodyMaterial,decals=[],state={}}){
  const height=state.heightCm??175;if(!Number.isFinite(height)||height<50||height>300)throw new Error('Invalid body height');if(!Array.isArray(decals)||decals.length>100)throw new Error('Too many tattoo meshes');
  const skin=Array.isArray(bodyMaterial)?bodyMaterial[0]:bodyMaterial;if(!skin?.color)throw new Error('Missing body material');
- const files=[],obj=['# Ink Atlas static model; units meters','mtllib materials.mtl'],mtl=[],textures=new Map();let vertexOffset=1,triangles=0,vertices=0,texturePixels=0,textBytes=0;
+ const files=[],obj=['# Ink It Through static model; units meters','mtllib materials.mtl'],mtl=[],textures=new Map();let vertexOffset=1,triangles=0,vertices=0,texturePixels=0,textBytes=0;
  const number=n=>{if(!Number.isFinite(n))throw new Error('Non-finite mesh data');return String(Math.round(n*1e8)/1e8);};
  const texture=async(map,multiply,bounds)=>{const key=JSON.stringify([multiply,bounds]);let cache=textures.get(map);if(cache?.has(key))return cache.get(key);const image=map.image,w=image?.naturalWidth||image?.width,h=image?.naturalHeight||image?.height;
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>4096||h>4096)throw new Error('Texture unavailable or oversized');
@@ -43,13 +43,13 @@ export async function exportSceneObj({THREE,bodyGeometry,bodyMaterial,decals=[],
 }
 // What a person reads in the zip, in plain words (QA batch 144). The manifest keeps the technical list for apps.
 export const OBJ_README = [
-  'Ink Atlas body with each tattoo as its own piece',
+  'Ink It Through body with each tattoo as its own piece',
   '',
   'Unzip and keep all the files together, then open model.obj in your 3D app. Sizes are in meters.',
   '',
   'Good to know:',
   '- The body is your shape, standing, even if a pose was showing. It has no bones, so it cannot be posed in the other app.',
-  '- The skin is one plain colour, without the shading for muscles, nipples and other detail you see in Ink Atlas.',
+  '- The skin is one plain colour, without the shading for muscles, nipples and other detail you see in Ink It Through.',
   '- Each tattoo picture is see-through around the ink. Some 3D apps ignore that and show the whole square; turn on transparency for the tattoo pieces if they do.',
   '- The ink sits over the skin instead of darkening it, so colours, and which piece shows in front where two overlap, can look a little different from app to app.',
   '',

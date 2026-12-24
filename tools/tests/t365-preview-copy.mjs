@@ -28,8 +28,8 @@ export default async function (p) {
 
   await p.goto(live + 'preview/index.html', { waitUntil: 'load' }); await wait(1500); await ready();
   const pv = await p.evaluate(() => ({ title: document.title, brand: document.querySelector('.brand b').textContent, light: localStorage.getItem('ia-light'), keys: Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)) }));
-  assert.equal(pv.title, 'Ink Atlas Preview', 'the preview page loads, not the live one');
-  assert.equal(pv.brand, 'Ink Atlas Preview');
+  assert.equal(pv.title, 'Ink It Through Preview', 'the preview page loads, not the live one');
+  assert.equal(pv.brand, 'Ink It Through Preview');
   assert.equal(pv.light, null, 'the preview does not see the live settings');
   assert.ok(!pv.keys.some((k) => k.startsWith('preview:')), 'its own keys read without the prefix');
   assert.ok(!(await names()).includes('Live rose'), 'the preview starts without the live project');
@@ -43,7 +43,7 @@ export default async function (p) {
   await p.goto(live, { waitUntil: 'load' }); await wait(1500); await ready();
   assert.deepEqual(await names(), liveNames, 'the live project is exactly as it was');
   const back = await p.evaluate(async () => ({ title: document.title, light: localStorage.getItem('ia-light'), raw: (await indexedDB.databases()).map((d) => d.name) }));
-  assert.equal(back.title, 'Ink Atlas Studio');
+  assert.equal(back.title, 'Ink It Through');
   assert.equal(back.light, 'warm', 'the live settings are untouched');
   assert.ok(back.raw.includes('preview:ink-atlas-proto') && back.raw.includes('ink-atlas-proto'), 'two separate saves on the device: ' + back.raw);
   console.log('PASS the preview copy keeps its own saves, settings and page');

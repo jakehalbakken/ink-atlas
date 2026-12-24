@@ -30,9 +30,9 @@ export function roomFor(estimate, mb = VISION_MB) {
 // What the "Use with no internet" line says. s: { sw, core, got, total, phase, online }
 // phase: 'idle' | 'getting' | 'ready' | 'noroom' | 'failed'
 export function offlineWords(s) {
-  if (!s.sw) return "This browser can't keep Ink Atlas for use with no internet. Your saves still stay on this device.";
-  if (!s.core) return s.online ? 'Getting ready to open with no internet. Keep this page open a moment.' : 'Ink Atlas gets ready for no internet the next time it opens online.';
-  if (s.phase === 'ready') return 'Ready. Ink Atlas opens and works here with no internet, photo tools included.';
+  if (!s.sw) return "This browser can't keep Ink It Through for use with no internet. Your saves still stay on this device.";
+  if (!s.core) return s.online ? 'Getting ready to open with no internet. Keep this page open a moment.' : 'Ink It Through gets ready for no internet the next time it opens online.';
+  if (s.phase === 'ready') return 'Ready. Ink It Through opens and works here with no internet, photo tools included.';
   if (s.phase === 'getting') return `Opens with no internet. Getting the photo tools ready too: ${s.got} of ${s.total}.`;
   if (s.phase === 'noroom') return 'Opens with no internet. The photo tools need about ' + VISION_MB + ' MB more free space on this device to work offline too.';
   return s.online ? 'Opens with no internet. The photo tools get ready in a moment.' : "Opens with no internet. The photo tools get ready next time you're online.";
@@ -97,7 +97,7 @@ export function startOffline({ toast, busy, onWords }) {
   let toldOff = false;
   addEventListener('offline', () => {
     st.online = false; say();
-    if (!toldOff) { toldOff = true; toast(st.core ? "You're offline. Ink Atlas keeps working and saving on this device." : "You're offline. Your work keeps saving on this device."); }
+    if (!toldOff) { toldOff = true; toast(st.core ? "You're offline. Ink It Through keeps working and saving on this device." : "You're offline. Your work keeps saving on this device."); }
   });
   addEventListener('online', () => { st.online = true; say(); if (toldOff) toast("You're back online."); toldOff = false; if (st.phase !== 'ready') setTimeout(check, 3000); });
   if (st.sw) navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(check, 3000));

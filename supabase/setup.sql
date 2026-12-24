@@ -301,3 +301,29 @@ language sql stable set search_path = public as $$
     'refs', case when jsonb_typeof(p.state->'refs') = 'array' then jsonb_array_length(p.state->'refs') else 0 end);
 $$;
 grant execute on function public.summary(public.projects) to authenticated;
+
+-- Deleting an account (added 2026-12-24) ------------------------------------------------
+-- The app empties the person's storage folders first (files can only go through the Storage
+-- API), then calls delete_my_account(), which removes the sign-in. Projects, links, invites
+-- and memberships go with it. Until this part has been run, the app still deletes everything
+-- except the bare sign-in and says so.
+create or replace function public.owns_project_folder(f text[]) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if f is null or array_length(f, 1) <> 2 or f[1] <> 'p' or f[2] !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
+  return public.owns_project(f[2]::uuid);
+end $$;
+revoke all on function public.owns_project_folder(text[]) from public;
+grant execute on function public.owns_project_folder(text[]) to authenticated;
+drop policy if exists "artwork: project owner deletes" on storage.objects;
+create policy "artwork: project owner deletes" on storage.objects for delete to authenticated
+  using (bucket_id = 'artwork' and public.owns_project_folder(storage.foldername(name)));
+
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

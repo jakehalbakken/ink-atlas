@@ -16,7 +16,7 @@ const FACE = /^(head|jaw|levator|oris|temporalis|oculi|orbicularis|risorius|spec
 // skin faces the floor (under the arm).
 export function painFor(bone, face, centre, near, down = false) {
   const b = bone.replace(/\.[LR]$/, '');
-  if (bone === 'genital') return P(9, 'Groin');
+  if (near.groin < 0.06 && face !== 'back') return P(9, 'Groin'); // the skin low on the front, between the hip joints
   if (FACE.test(b) || b === 'special05' || b === 'special06') return face === 'front' ? P(8, 'Face') : P(7, 'Head');
   if (/^neck/.test(b)) return face === 'front' ? P(8, 'Throat') : face === 'back' ? P(5, 'Back of neck') : P(7, 'Side of neck');
   if (/^finger|^metacarpal/.test(b)) return P(8, 'Fingers');

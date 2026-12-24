@@ -516,6 +516,8 @@ export function createAccount(api) {
     syncPrefs(false);
     if (bind && bind.uid !== u.id) setBind(null);
     refreshBadge();
+    // signed in only to see their links or delete the account: nothing is sent up first
+    if (goAfter) { const v = goAfter; goAfter = null; show(v); return; }
     if (pendingJoin) { const t = pendingJoin; pendingJoin = null; await joinWith(t); return; }
     // this device's save was missing or unreadable: bring the account's copy back instead of sending the blank one up
     if (myBind() && blankOverReal()) {
@@ -542,7 +544,7 @@ export function createAccount(api) {
   root.addEventListener('click', (e) => { if (e.target === root && !busy) close(); });
   root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !busy) close(); });
   let homeFilter = 'all';
-  let view = 'home', busy = false, mode = 'create', msgEl = null, codeEmail = '', codeMode = 'signup', resetting = false, pendingShare = null, pendingJoin = null;
+  let view = 'home', busy = false, mode = 'create', msgEl = null, codeEmail = '', codeMode = 'signup', resetting = false, pendingShare = null, pendingJoin = null, goAfter = null;
   // focus the first field, unless the person is already typing in one
   const focusSoon = (el) => setTimeout(() => { const a = document.activeElement; if (!(a && a.tagName === 'INPUT' && panel.contains(a))) el.focus(); }, 60);
   const put = (...kids) => panel.append(...kids.flat().filter((k) => k != null && k !== false));
@@ -558,7 +560,7 @@ export function createAccount(api) {
     finally { busy = false; panel.querySelectorAll('button,input').forEach((b) => { b.disabled = false; }); }
   };
   function open() { root.hidden = false; }
-  function close() { root.hidden = true; }
+  function close() { root.hidden = true; goAfter = null; }
 
   function show(v, extra) {
     view = v; panel.replaceChildren(); msgEl = h('p', { class: 'acct-msg', role: 'status', 'aria-live': 'polite' });
@@ -572,6 +574,8 @@ export function createAccount(api) {
     else if (v === 'inviteRole') inviteRoleView();
     else if (v === 'changes') changesView();
     else if (v === 'fix') fixView(extra);
+    else if (v === 'links') linksView();
+    else if (v === 'delete') deleteView();
     panel.scrollTop = 0;
   }
 
@@ -596,12 +600,13 @@ export function createAccount(api) {
       });
     } }, mode === 'create' ? name : null, email, pass, go);
     put(header(mode === 'create' ? 'Make your account' : 'Sign in'),
-      h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink Atlas still works without one, on this device only.' }),
+      h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink It Through still works without one, on this device only.' }),
       tabs, form, msgEl,
       !emailCodes ? null : h('button', { class: 'btn quiet', type: 'button', id: mode === 'create' ? 'acctCodeSignup' : 'acctForgot', text: mode === 'create' ? 'Sign up with an emailed code instead' : 'Forgot your password? Email me a code', onclick: () => {
         const em = email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { msg('Type your email address first.'); email.focus(); return; }
         run(async () => { codeMode = mode === 'create' ? 'signup' : 'reset'; await cloud.sendCode(em, mode === 'create'); codeEmail = em; show('code'); });
       } }));
+    if (api.openPolicy) put(h('button', { class: 'btn quiet', type: 'button', id: 'acctPolicy', text: 'Privacy policy', onclick: () => api.openPolicy() }));
     focusSoon(mode === 'create' ? name : email);
   }
 
@@ -797,7 +802,7 @@ export function createAccount(api) {
           h('div', { class: 'acct-row' }, copyBtn(), h('button', { class: 'btn quiet danger', type: 'button', text: 'Leave this project', onclick: () => leaveRow(people, b) })))
       : h('div', { class: 'acct-together', id: 'acctTogether' },
           h('h3', { class: 'shHead', text: 'Work on it together' }),
-          h('p', { class: 'muted', text: b && b.shared ? 'Everyone here sees the same tattoos, and each other\'s changes as they happen.' : 'Invite Liv or your artist into this project. You both see the same tattoos and each other\'s changes as they happen.' }),
+          h('p', { class: 'muted', text: b && b.shared ? 'Everyone here sees the same tattoos, and each other\'s changes as they happen.' : 'Invite your partner or your artist into this project. You both see the same tattoos and each other\'s changes as they happen.' }),
           hereRows(), people,
           h('div', { class: 'acct-row' }, h('button', { class: 'btn primary', type: 'button', id: 'acctInvite', text: 'Invite someone', onclick: () => show('inviteRole') }), changedBtn, b && b.shared ? copyBtn() : null));
     put(header('Your account'),
@@ -816,7 +821,9 @@ export function createAccount(api) {
       h('details', { class: 'acct-more' }, h('summary', { text: 'Account settings' }),
         h('div', { class: 'cards acct-group' },
           h('button', { class: 'card slim acct-go i-lock', type: 'button', onclick: () => passwordView() }, h('b', { text: 'Set a password' })),
-          h('button', { class: 'card slim acct-go i-person', type: 'button', onclick: () => nameView() }, h('b', { text: 'Change my name' }))),
+          h('button', { class: 'card slim acct-go i-person', type: 'button', onclick: () => nameView() }, h('b', { text: 'Change my name' })),
+          h('button', { class: 'card slim acct-go i-link', type: 'button', id: 'acctLinks', onclick: () => show('links') }, h('b', { text: 'Links I sent' })),
+          h('button', { class: 'card slim acct-go i-trash', type: 'button', id: 'acctDelete', onclick: () => show('delete') }, h('b', { text: 'Delete my account' }))),
         // a switch row, like Settings: the label on the left, the switch on the right, the footnote under it
         (() => { const b2 = h('button', { class: 'btn acct-switch', type: 'button', id: 'acctPrefs' }, h('span', { text: 'Same on every device' }), h('i', { 'aria-hidden': 'true' })); const paint = () => { b2.setAttribute('aria-pressed', String(!ls.get(PREFS_OFF))); }; paint(); b2.addEventListener('click', () => { setPrefsOn(!!ls.get(PREFS_OFF)); paint(); msg(ls.get(PREFS_OFF) ? 'Settings on this device stay here now.' : 'Settings follow you again.', true); }); return b2; })(),
         h('p', { class: 'muted', text: 'Your hair, beard, body hair, eye colour, light and hourly rate follow you to every device you sign in on. Your face photo stays on the device it was taken on.' })),
@@ -914,7 +921,7 @@ export function createAccount(api) {
     put(header('Invite someone', () => show('home')),
       h('p', { text: `Who are you inviting into "${api.projectName()}"?` }),
       h('div', { class: 'cards acct-choices' },
-        h('button', { class: 'card acct-go i-pencil', type: 'button', id: 'acctInviteEdit', onclick: () => run(() => makeInvite('edit')) }, h('b', { text: 'Someone who can change the tattoos' }), h('span', { text: 'Like Liv. You both move, resize and add tattoos, and see each other\'s changes as they happen.' })),
+        h('button', { class: 'card acct-go i-pencil', type: 'button', id: 'acctInviteEdit', onclick: () => run(() => makeInvite('edit')) }, h('b', { text: 'Someone who can change the tattoos' }), h('span', { text: 'Like a partner or a friend. You both move, resize and add tattoos, and see each other\'s changes as they happen.' })),
         h('button', { class: 'card acct-go i-chat', type: 'button', id: 'acctInviteComment', onclick: () => run(() => makeInvite('comment')) }, h('b', { text: 'Someone who comments and answers' }), h('span', { text: 'Like your artist or a client. They pin comments, say yes or ask for a change on each tattoo and add reference pictures, but can\'t move anything.' }))),
       msgEl);
   }
@@ -924,10 +931,10 @@ export function createAccount(api) {
     put(header('Invite someone', () => show('inviteRole')),
       h('p', { text: role === 'comment'
         ? `Send this link to one person, like your artist. When they open it and sign in, they join "${api.projectName()}" to comment and answer. They see your changes as they happen.`
-        : `Send this link to one person, like Liv. When they open it and sign in, they join "${api.projectName()}". You both see the same tattoos and each other's changes as they happen.` }),
+        : `Send this link to one person, like your partner. When they open it and sign in, they join "${api.projectName()}". You both see the same tattoos and each other's changes as they happen.` }),
       box,
       h('div', { class: 'acct-row' },
-        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Join my Ink Atlas project', url }).catch(() => {}) }) : null,
+        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Join my Ink It Through project', url }).catch(() => {}) }) : null,
         h('button', { class: canShare ? 'btn' : 'btn primary', type: 'button', text: 'Copy link', onclick: async () => { try { await navigator.clipboard.writeText(url); msg('Link copied.', true); } catch (e) { box.select(); msg('Select the link and copy it.'); } } })),
       msgEl,
       h('p', { class: 'muted', text: role === 'comment' ? 'Each link is for one person and works for 14 days. They can comment, answer and add reference pictures, not change the tattoos. You can let them edit, or take them off, any time.' : 'Each link is for one person and works for 14 days. They can change the tattoos; only you can rename or remove the project. You can take them off any time.' }));
@@ -962,6 +969,48 @@ export function createAccount(api) {
       h('form', { class: 'acct-form', onsubmit: (e) => { e.preventDefault(); const v = name.value.trim(); if (!v) return; run(async () => { await cloud.setName(v); renderBtn(); show('home'); msg('Name saved.', true); }); } }, name, h('button', { class: 'btn primary', type: 'submit', text: 'Save' })),
       msgEl);
   }
+  // Copies sent by link, each with a way to turn it off
+  function linksView() {
+    const list = h('div', { class: 'acct-list' }, h('p', { class: 'muted', text: 'Loading your links…' }));
+    put(header('Links I sent', () => show('home')), h('p', { class: 'muted', text: 'Anyone with one of these links can open that copy. Turn one off and it stops working for everyone. Copies people already saved stay theirs.' }), list, msgEl);
+    cloud.shares().then((rows) => {
+      if (view !== 'links') return;
+      list.replaceChildren(...(rows.length ? rows.map((r) => {
+        const item = h('div', { class: 'acct-item' });
+        const draw = (ask) => item.replaceChildren(h('div', { class: 'acct-name' }, h('b', { text: r.name }), h('small', { text: ask ? 'This link will stop working.' : 'Sent ' + when(r.created_at) })),
+          h('div', { class: 'acct-actions' }, ...(ask ? [h('button', { class: 'btn danger', type: 'button', text: 'Turn it off', onclick: () => run(async () => { await cloud.unshare(r.id); item.remove(); msg('That link is off.', true); if (!list.childElementCount) show('links'); }) }), h('button', { class: 'btn', type: 'button', text: 'Keep it', onclick: () => draw(false) })]
+            : [h('button', { class: 'btn quiet danger', type: 'button', text: 'Turn off', 'aria-label': `Turn off the link to ${r.name}`, onclick: () => draw(true) })])));
+        draw(false); return item;
+      }) : [h('p', { class: 'muted', text: 'No links are on.' })]));
+    }, (e) => { if (view === 'links') list.replaceChildren(h('p', { class: 'acct-msg', text: plainError(e) })); });
+  }
+  // Delete my account: what goes, what stays, a backup first, and a word to type so it is never a slip
+  function deleteView() {
+    const word = h('input', { type: 'text', id: 'acctDeleteWord', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'DELETE', 'aria-label': 'Type DELETE to confirm' });
+    const go = h('button', { class: 'btn danger', type: 'submit', id: 'acctDeleteGo', disabled: true, text: 'Delete my account for good' });
+    word.addEventListener('input', () => { go.disabled = word.value.trim().toUpperCase() !== 'DELETE'; });
+    const li = (t) => h('li', { text: t });
+    put(header('Delete my account', () => show('home')),
+      h('p', { text: `This deletes the account for ${user().email || 'you'}. It cannot be undone.` }),
+      h('h3', { class: 'shHead', text: 'What goes' }),
+      h('ul', { class: 'acct-ul' }, li('Every project in your account, and the pictures in them'), li('The daily backups'), li('Links you sent, which stop working'), li('Your sign-in, name and settings'), li('Projects you own, for everyone you invited'), ...(PLAN ? [li('Your paid plan if you have one, straight away')] : [])),
+      h('h3', { class: 'shHead', text: 'What stays' }),
+      h('ul', { class: 'acct-ul' }, li('What is on this device now, until you remove it'), li("Comments you made on someone else's project")),
+      api.backup ? h('div', { class: 'acct-row' }, h('button', { class: 'btn', type: 'button', id: 'acctDeleteBackup', text: 'Save a backup of this project first', onclick: () => { close(); api.backup(); } })) : null,
+      h('form', { class: 'acct-form', onsubmit: (e) => { e.preventDefault(); if (go.disabled) return; run(async () => {
+        const was = go.textContent; word.disabled = true;
+        // nothing may be sent back up while it is being emptied
+        const b = myBind(), f = following(); setBind(null); follow(false);
+        let r;
+        try { r = await cloud.deleteAccount((t) => { go.textContent = t; }); }
+        catch (err) { setBind(b); follow(f); go.textContent = was; word.disabled = false; throw new Error(plainError(err) + ' Part of your account may be left, so try again.'); }
+        stuck = ''; stuckOn = false; for (const k of Object.keys(localStorage)) if (/^ia-(cloud-|prefs-|auth)/.test(k)) ls.set(k, null);
+        status('Saved on this device'); renderBtn(); close();
+        const rest = r.left ? ` ${r.left} picture${r.left === 1 ? '' : 's'} from shared projects could not be removed, and nobody can open ${r.left === 1 ? 'it' : 'them'} any more.` : '';
+        api.toast(r.login && !r.left ? 'Your account is deleted. What is on this device is still here.' : `Your projects, links and backups are deleted.${rest}${r.login ? '' : ' Your email address is still on the list of sign-ins until the owner of Ink It Through removes it.'}`);
+      }); } }, h('label', { class: 'muted', for: 'acctDeleteWord', text: 'Type DELETE to confirm' }), word, go),
+      msgEl);
+  }
   function signOutView() {
     view = 'signout'; panel.replaceChildren(); msgEl = h('p', { class: 'acct-msg', role: 'status' });
     const b = myBind();
@@ -989,7 +1038,7 @@ export function createAccount(api) {
       h('p', { text: 'Send this link. They open it, see your project and can save their own copy in their own account.' }),
       box,
       h('div', { class: 'acct-row' },
-        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Ink Atlas: ' + api.projectName(), url }).catch(() => {}) }) : null,
+        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Ink It Through: ' + api.projectName(), url }).catch(() => {}) }) : null,
         h('button', { class: canShare ? 'btn' : 'btn primary', type: 'button', text: 'Copy link', onclick: async () => { try { await navigator.clipboard.writeText(url); msg('Link copied.', true); } catch (e) { box.select(); msg('Select the link and copy it.'); } } })),
       msgEl,
       h('p', { class: 'muted', text: 'It sends a copy of the project as it is now. Your later changes do not change their copy, and they cannot change yours.' }));
@@ -1061,11 +1110,16 @@ export function createAccount(api) {
     }
     if (shareId) {
       open(); view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), h('p', { text: 'Opening the link…' }));
-      try { const s = await openShare(shareId); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink Atlas project.'); show('shared', s); }
+      try { const s = await openShare(shareId); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
       catch (e) { show(user() ? 'home' : 'signin'); msg(plainError(e)); }
     }
   }
 
+  async function openAt(v, note) {
+    await ready().catch((e) => { api.toast(plainError(e)); throw e; });
+    open(); if (user()) { show(v); return; }
+    mode = 'signin'; goAfter = v; show('signin', note);
+  }
   return {
     configured: true, saved, start, unbind, sendLink,
     // what the paid plan's screens need from the account (src/paywall.js)
@@ -1078,6 +1132,10 @@ export function createAccount(api) {
     } } : {}),
     status: () => ({ configured: true, signedIn: !!user(), user: user() ? { id: user().id, email: user().email } : null, bind: myBind(), following: following(), view, open: !root.hidden, text: lastStatus, pushing, stuck, fix: stuckOn }),
     showFix: () => openFix(),
+    signedIn: () => !!user(),
+    // from Privacy and your data; signed out, it asks to sign in first
+    showLinks: () => openAt('links', 'Sign in to see the links you sent.'),
+    showDelete: () => openAt('delete', 'Sign in to the account you want to delete.'),
     // the daily backups in this account, newest first, and one of them opened with its pictures
     async backups() { try { await inTime(ready(), 15000); } catch (e) { return { list: [], why: 'unreachable' }; } if (!user()) return { list: [], why: 'signed-out' }; try { return { list: await inTime(cloud.backups(), 20000), why: 'ok' }; } catch (e) { return { list: [], why: 'unreachable' }; } },
     loadBackup: async (file) => { await ready(); const r = await inTime(cloud.loadBackup(file), 60000); return { state: r.state, images: r.images, name: r.name }; },

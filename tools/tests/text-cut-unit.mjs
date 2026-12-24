@@ -32,5 +32,5 @@ const s2 = { tattoos: [], groups: [{ id: 'g', name: 'Old' }] };
 assert.ok(renameFolder(s2, 'g', 'F'.repeat(59) + '🦋'));
 assert.ok(!lone(s2.groups[0].name), 'folder name whole');
 // a saved file's kind keeps whole emoji
-assert.ok(!lone(kindOf('Ink Atlas - ' + 'x'.repeat(59) + '🌙.png', '')), 'file name whole');
+assert.ok(!lone(kindOf('Ink It Through - ' + 'x'.repeat(59) + '🌙.png', '')), 'file name whole');
 console.log('PASS text-cut-unit');
