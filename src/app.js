@@ -45,7 +45,10 @@ import { reviewFile } from './share-review.js';
 import { makeArtistPacket } from './artist-packet.js';
 import { cleanState, imageKeysFor, REACTIONS, SUGGEST_KEYS, waitingOf } from './project.js';
 import { openStore } from './store.js';
-import { sampleSun, sampleSprig } from './sample-art.js';
+import { sampleSun, sampleSprig, sampleMoon, sampleWave } from './sample-art.js';
+import { createSimple, readSimple, driven } from './simple.js';
+import { createGuide, GUIDE_SPOTS } from './guide.js';
+import { createYourData } from './your-data.js';
 import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName, peekFileName } from './share.js';
 import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
@@ -217,7 +220,7 @@ const kindOff = { planned: false, existing: false };
 // the rail's quick hide says it in the buttons' own words, On my skin and Planned (2026-12-14 QA: it said Existing)
 const kindWords = (kind, off) => `${kind === 'existing' ? 'Tattoos on your skin' : 'Planned tattoos'} ${off ? 'are hidden on this screen. Tap again to bring them back.' : 'are showing again.'}`;
 function viewShows(t) { return (!soloIds || soloIds.has(t.id)) && kindShown(t, kindOff); }
-let layersDock = null;
+let layersDock = null, simple = null, guide = null, yourData = null;
 let inkLook = null, inkLookId = null, lookSnap = false, lookDraft = null; // Blend and colour (src/ink-look-panel.js)
 let warpPanel = null; // Bend and warp on the body (src/warp-panel.js)
 const undoStack = [];
@@ -461,6 +464,7 @@ function freeArea() {
   let right = b.right - 12, bottom = b.bottom - 12;
   // Bend and warp puts the sheet and Layers aside and has its bar along the bottom
   if (document.body.classList.contains('warping')) { const wb = $('#warpBar').getBoundingClientRect(); return { top, left: b.left + 12, right, bottom: Math.max(top + 80, (wb.height ? wb.top : bottom) - 14) }; }
+  if (guide && guide.isOpen) { const r = guide.card.getBoundingClientRect(); if (r.left > b.left + b.width * 0.4) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); }
   if (!sh.hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.height) { if (col) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); } }
   const ld = $('#layersDock'); if (ld && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) > 0) { const lr = ld.getBoundingClientRect(); if (lr.width) right = Math.min(right, lr.left - 8); }
   bottom = Math.max(top + 80, bottom);
@@ -2120,7 +2124,7 @@ function renderBody() {
   syncFitUI();
   $('#rHeight').value = Math.round(state.heightCm); { const inch = state.heightCm / 2.54, ft = Math.floor((inch + 0.05) / 12), ins = Math.max(0, inch - ft * 12); $('#hText').textContent = `${ft} ft ${ins.toFixed(1).replace(/\.0$/, '')} in  ·  ${(+state.heightCm.toFixed(1))} cm`; }
 }
-function renderUI() { needsRender = true; tuckHair(); renderProcreateBar(); $('#cV47Source').hidden=!state.v47Source; $('#openUnplaced').hidden=!(state.unplacedTattoos||[]).length; renderTray(); renderSheet(); renderBody(); refreshUndo(); if (room && room.on) roomRefresh(); renderPins(); followInkLook(); if (warpPanel) warpPanel.refresh(); renderSheetWarp(); spotsFollow(); }
+function renderUI() { needsRender = true; if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId); tuckHair(); renderProcreateBar(); $('#cV47Source').hidden=!state.v47Source; $('#openUnplaced').hidden=!(state.unplacedTattoos||[]).length; renderTray(); renderSheet(); renderBody(); refreshUndo(); if (room && room.on) roomRefresh(); renderPins(); followInkLook(); if (warpPanel) warpPanel.refresh(); renderSheetWarp(); spotsFollow(); }
 // how long a message needs to be read: about 200 words a minute plus a moment to notice it, and
 // longer with a button to press (2026-12-01 QA: an 18-word message such as Ask for approval's went in
 // 5 seconds, before it could be read). Never shorter than the caller asked, at most 16 seconds.
@@ -4225,7 +4229,7 @@ function renderNew() {
   }));
 }
 function openNew(on = true) { closePanels(); toggle('#planMenu', false); $('#newPop').hidden = !on; renderNew(); }
-function closePanels() { cancelGesture(); showLook(false); if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
+function closePanels() { cancelGesture(); showLook(false); if (simple) { simple.close(); simple.tidy(); } if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
 // when every tattoo (or every planned one) is only hidden, say so rather than asking for a new one
 function hiddenWhy(planned = false) {
   const pool = planned ? state.tattoos.filter((t) => t.status !== 'existing') : state.tattoos;
@@ -4307,6 +4311,9 @@ const SHOW = {
   fittedName: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos, change the height and tap Save as a new project. Do it again on that copy: its name keeps one fitted copy ending.']; },
   bodyPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Tap Save notes and drawing without changing anything: Undo stays as it was.']; },
   artLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Every picture in the project shows on its card, and Show original sources shows what you first added.']; },
+  simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
+  guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
+  yourData: () => { toggle('#planMenu', true); return ['#openData', 'What is kept and where, with a way to delete your face photo, your body scan, links you sent and your account.']; },
   offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink Atlas is ready to open and work here with no internet. Tap it for what works offline.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
   dblFull: () => { toggle('#planMenu', true); return ['#dblFull', dblFull ? 'Double-tap for the full body is on. Tap it here to turn it off, so a stray double tap never moves the view. Full body at the top always works.' : 'Double-tap for the full body is off, so a stray double tap never moves the view. Tap it here to turn it back on. Full body at the top always works.']; },
@@ -4327,7 +4334,7 @@ const SHOW = {
   shelfCounts: () => { toggle('#planMenu', true); return ['#openProjects', 'Tap Projects. Each saved project says how many of your tattoos it holds, leaving out the samples, and how many are waiting to be placed.']; },
   layouts: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. Name the layout on the body and tap Save; each saved one has Open, and the dots beside it hold Rename, What’s different and Archive.']; },
   measuredWrap: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap. Your ankle numbers are filled in to start; change any of them there.']; },
-  together: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone and send the link to Liv or your artist. Once they join, you both see the same tattoos and each other\'s changes as they happen.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  together: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone and send the link to a friend or your artist. Once they join, you both see the same tattoos and each other\'s changes as they happen.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   answer: () => {
     if (workingTogether()) { const t = needTattoo(); if (!t) return null; return ['#approveRow', 'On a project you work on together, tap Looks good or Ask for a change. Everyone on it sees your answer.']; }
     return account && account.configured ? ['#accountBtn', 'Open a project you work on together, then select a tattoo: Looks good and Ask for a change are under its name.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.'];
@@ -4463,7 +4470,7 @@ const SHOW = {
   plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
   picsLight: () => [null, 'Nothing to tap: once a picture is saved on this iPad, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
-  paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In ChatGPT, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
+  paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In another app, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
   paint3d: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dSend', 'Send the 3D body, paint it in Procreate, then bring back your drawing.']; },
@@ -4537,7 +4544,7 @@ function shownPart(n) {
   return rt - l > 8 && bt - t > 8 ? { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t } : r;
 }
 function coach(target, text) {
-  { const n0 = typeof target === 'string' ? document.querySelector(target) : target; if (n0 && n0.isConnected && n0.closest('#sheet, #bodyPop, #lookMenu, #planMenu, #share, #pcMenu')) unfoldTo(n0); }
+  { const n0 = typeof target === 'string' ? document.querySelector(target) : target; if (n0 && n0.isConnected && n0.closest('#sheet, #bodyPop, #lookMenu, #planMenu, #share, #pcMenu')) unfoldTo(n0); if (simple) simple.reveal(n0); }
   const ring = $('#pointRing'), tip = $('#pointTip');
   tip.textContent = text; tip.hidden = false; ring.hidden = !target; coachArmed = performance.now() + 350;
   cancelAnimationFrame(coachTimer);
@@ -4971,7 +4978,7 @@ function changePin(id, fn) {
   state.notes = state.notes.map((x, k) => (k === i ? n : x)); commit(); return true;
 }
 $('#pinReply').addEventListener('keydown', (e) => e.stopPropagation());
-// typing a reply: the others here see "Liv is typing" under that comment for a few seconds
+// typing a reply: the others here see "Sam is typing" under that comment for a few seconds
 let typingOn = null, typingAt = 0, typingTimer = 0;
 const myTyping = () => (typingOn && performance.now() - typingAt < 6000 ? typingOn : null);
 $('#pinReply').addEventListener('input', () => {
@@ -6409,7 +6416,7 @@ $('#editorAdvanced').addEventListener('toggle', () => { if (!$('#editorAdvanced'
 function showLook(open) {
   const m = $('#lookMenu'); m.hidden = open == null ? !m.hidden : !open; $('#lookBtn').setAttribute('aria-expanded', String(!m.hidden));
   // it drops from its button in the toolbar
-  if (!m.hidden) { const r = $('#lookBtn').getBoundingClientRect(); const w = m.offsetWidth; m.style.right = Math.max(8, Math.min(Math.round(innerWidth - r.right - 4), innerWidth - w - 8)) + 'px'; }
+  if (!m.hidden) { const r = (simple ? simple.anchor() : $('#lookBtn')).getBoundingClientRect(); const w = m.offsetWidth; m.style.right = Math.max(8, Math.min(Math.round(innerWidth - r.right - 4), innerWidth - w - 8)) + 'px'; }
 }
 function renderLook() {
   const on = [];
@@ -6417,6 +6424,7 @@ function renderLook() {
   for (const id of ['#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn']) { const t = $(id).textContent, i = t.indexOf(': '); $(id).classList.toggle('on', i > 0); if (i > 0) on.push(t.slice(i + 2)); }
   lookLabel = on.length ? 'Preview: ' + on.join(', ') : 'Preview';
   $('#lookBtn').classList.toggle('active', on.length > 0);
+  if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId);
   fitLookLabel();
 }
 // The toolbar always fits the screen. Between a phone and a full iPad (an iPad mini upright, a
@@ -6503,7 +6511,7 @@ $('#pasteArt').addEventListener('click', oneAtATime(async () => {
   const got = await fromClipboard(navigator.clipboard?.read ? () => navigator.clipboard.read() : null);
   await pasteArt(got);
 }));
-function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
+function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (simple && (id === '#bodyPop' || id === '#share')) simple.panelClosed(id); if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
 $('#bodyBtn').addEventListener('click', () => { const kept = measuredFor && measuredFor.key === shapeSig(state) + '|' + (state.heightCm || 175) && measuredFor.so === scanOffsets(state); showLook(false); toggle('#bodyPop'); if (kept && !$('#bodyPop').hidden) markTried('bodyQuick'); });
 // Height sets the real-world size of everything. Tattoos keep their real size (a 3 in piece stays
 // 3 in), so they take up a little less of a taller body. One undo step a drag.
@@ -6974,7 +6982,7 @@ function pickUpWhereYouWere() {
   if (h.why === 'update') { toast('Ink Atlas is on the newest version now. Everything is as you left it.'); return; }
   // closed without saying goodbye: the iPad ran it out of memory (or the browser itself was closed)
   try { const list = JSON.parse(localStorage.getItem(CRASH_KEY) || '[]'); list.push({ at: h.at, build: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '', layers: state.tattoos.length, showing: state.tattoos.filter((q) => !q.hidden).length }); localStorage.setItem(CRASH_KEY, JSON.stringify(list.slice(-20))); } catch { /* only a note */ }
-  toast('The iPad closed the page, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
+  toast('The page was closed, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
 }
 let updateToastShown = false;
 function offerUpdate() {
@@ -8939,7 +8947,7 @@ $('#cV47Source').addEventListener('click',()=>{const source=state.v47Source;if(s
 $('#cV47').addEventListener('click',async()=>{
  toggle('#share',false);try{const {exportV47Project}=await import('./v47-export.js');const bundle=exportV47Project({state,images:await usedData(),savedAt:new Date().toISOString()});
  const host=el('section',{class:'scrim',id:'v47Export',role:'dialog','aria-modal':'true','aria-label':'Copy for the old Ink Atlas'});host.style.zIndex=10000;
- const panel=el('div',{class:'modal glass'},el('h2',{text:'Copy for the old Ink Atlas'}),el('p',{text:'This makes a file the old ChatGPT version of Ink Atlas can open. It will not look exactly the same there, and it has not been tried in the old app yet, so save the full backup as well.'}));
+ const panel=el('div',{class:'modal glass'},el('h2',{text:'Copy for the old Ink Atlas'}),el('p',{text:'This makes a file the first version of Ink Atlas can open. It will not look exactly the same there, and it has not been tried in the old app yet, so save the full backup as well.'}));
  const details=el('details',{},el('summary',{text:'What carries across and what stays only in the full backup'}));const list=el('ul');for(const text of bundle.report.limitations||[])list.append(el('li',{text}));details.append(list);panel.append(details);
  panel.append(el('button',{class:'btn',text:'Save the full backup',onclick:()=>saveFile('ink-atlas-full-rebuild-backup.json',JSON.stringify(bundle.rebuildBackup))}),el('button',{class:'btn',text:'Save the copy for the old app',onclick:()=>saveFile('ink-atlas-v47-compatibility.ink.json',JSON.stringify(bundle.portable))}),el('button',{class:'btn',text:'Done',onclick:()=>host.remove()}));host.append(panel);$('#viewport').append(host);host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')host.remove();});
  }catch(e){toast(couldNot('make the copy for the older app',Object.assign(new Error(oldCopyWhy(e)),{plain:true}))+' Nothing was changed.');}
@@ -9237,7 +9245,10 @@ function tick(now) {
   }
   // a fresh project (the save on this device missing, unreadable, or storage off) is never
   // sent over the copy in the account (account.js asks cameUpEmpty)
-  if (!opened) { if (note) holdBlank = true; cameUpEmpty = true; state = freshState(); selectedId = null; applyShape(); await seedSamples(); }
+  // someone here for the first time gets the short guided start (guide.js) in place of the samples
+  let seen = false; try { seen = localStorage.getItem('ia-coach') === '1'; } catch (e) { /* no storage */ }
+  const first = !opened && !note && !seen && !driven() && !/[?&](share|join)=/.test(location.search);
+  if (!opened) { if (note) holdBlank = true; cameUpEmpty = true; state = freshState(); selectedId = null; applyShape(); if (!first) await seedSamples(); }
   skinMat.color.set(skinColor());
   syncDecals(); renderUI();
   // the saved pictures are held as Blobs from the start, not only after the first change is saved: an
@@ -9247,15 +9258,104 @@ function tick(now) {
   if (store.ok) { if (opened || !note) { save(); if (opened && !note && !looksBlank(state)) store.gc(Object.keys(usedImages())).catch(() => 0); } else setSaved('Not saved yet, so the save already on this device is kept'); } else setSaved('Not saved: storage is off in this view', true);
   if (note) toast(note, 'Find my saves', openFindSaves, 12000);
   else if (store.ok && looksBlank(state)) offerFindSaves();
-  let seen = false; try { seen = localStorage.getItem('ia-coach') === '1'; } catch (e) { /* no storage */ }
-  $('#coach').hidden = seen;
-  $('#coachOk').addEventListener('click', () => { $('#coach').hidden = true; try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ } });
+  startSimple(opened);
+  $('#coach').hidden = seen || first;
+  $('#coachOk').addEventListener('click', () => { $('#coach').hidden = true; if (guide.isOpen) guide.end(false); try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ } });
   booted = true; watchFilePanels();
   try { pickUpWhereYouWere(); } catch (e) { /* never holds the app back */ }
   requestAnimationFrame(tick);
   startAccount();
+  if (first) guide.open();
   offerKeptCleanup();
 })();
+/* ---------- the simple screen, the guided first open and your data (2026-12-24) ---------- */
+function startSimple(opened) {
+  const click = (id) => () => { closePanels(); $(id).click(); };
+  const onTattoo = (id) => () => { closePanels(); if (needTattoo()) $(id).click(); };
+  simple = createSimple({
+    el, onLayout: placeChrome, closePanels: () => { closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false); },
+    compare: [
+      { icon: 'ba', title: 'Before and after', sub: 'Drag a line between now and planned', run: click('#baBtn'), on: () => beforeAfter.on },
+      { icon: 'target', title: 'Try other spots', sub: 'The same tattoo on 20 places', run: onTattoo('#bSpots') },
+      { icon: 'three', title: 'Three sizes', sub: 'Smaller, as it is and bigger', run: onTattoo('#cSizes') },
+      { icon: 'age', title: 'How it ages', sub: 'Healed, 10 and 20 years on', run: click('#ageBtn') },
+      { icon: 'photo', title: 'On a photo of me', sub: 'Your tattoos on your own picture', run: click('#onPhotoBtn') },
+      { icon: 'stack', title: 'Other layouts', sub: 'Keep versions of the plan side by side', run: click('#openPlanning') },
+    ],
+    more: [
+      { icon: 'eye', title: 'Preview', sub: 'Poses, clothes, light, pain map, tape', run: () => { closePanels(); showLook(true); } },
+      { icon: 'plan', title: 'Plan', sub: 'Projects, layers, notes, references', run: click('#projectsBtn') },
+      { icon: 'pencil', title: 'Procreate', run: click('#drawNew') },
+      { icon: 'brush', title: 'Draw on the skin', run: click('#drawSkin') },
+      { icon: 'paste', title: 'Paste a picture', run: click('#pasteArt') },
+      '-',
+      { icon: 'find', title: 'Find a tool', run: () => openFind(true) },
+      { icon: 'spark', title: 'New to try', run: () => { closePanels(); openNew(true); } },
+      { icon: 'point', title: 'Show me how it works', run: () => { closePanels(); guide.open(); } },
+      { icon: 'shield', title: 'Privacy and your data', run: () => { markTried('yourData'); yourData.open(); } },
+      '-',
+      { icon: 'layers', id: 'moreAll', title: 'Show every tool', run: () => { simple.set(false); toast('Every tool is showing. Plan > Simple screen puts the short version back.'); } },
+    ],
+    onChange: (on) => { const b = $('#simpleCard'); if (b) { b.setAttribute('aria-checked', String(on)); $('#simpleWord').textContent = on ? 'On. Add, place, compare and share. Everything else is under More.' : 'Off. Every tool is on the screen.'; } },
+  });
+  $('#simpleCard').addEventListener('click', () => { simple.set(!simple.on); markTried('simpleScreen'); });
+  $('#openData').addEventListener('click', () => { toggle('#planMenu', false); markTried('yourData'); yourData.open(); });
+  $('#openGuide').addEventListener('click', () => { closePanels(); toggle('#planMenu', false); guide.open(); });
+  const kept = readSimple(); simple.set(kept == null ? !driven() : kept, !driven());
+  if (opened && kept == null && simple.on) setTimeout(() => toast('The screen is simpler now. Everything else is still here, under More.', 'Show every tool', () => simple.set(false), 12000), 1500);
+  simple.refresh(state, kindOff.planned || kindOff.existing, selectedId);
+  yourData = createYourData({
+    el, face: () => !!(face && face.saved), scan: () => !!scanSaved, removeFace: () => $('#faceRemove').click(), removeScan: () => $('#scanRemove').click(),
+    account: () => account,
+  });
+  // the guide: its own tattoo is swapped for each design tried, and nothing it does is an undo step
+  let mine = null;
+  const at = (t, id) => {
+    const spot = SPOTS.find((s) => s.id === id), hit = spot && spotHit(spot, 'L'); if (!hit) return false;
+    const next = { ...t, pos: hit.point.toArray(), normal: hit.normal.toArray(), rot: 0 };
+    t.pos = next.pos; t.normal = next.normal; t.rot = turnAlong(frameOf(next).up.toArray(), hit.aim.along, next.normal);
+    return true;
+  };
+  const noUndo = () => { undoStack.length = 0; redoStack.length = 0; refreshUndo(); };
+  const swap = async (add, spot) => {
+    const had = undoStack.length, t = await add(); if (!t) return null;
+    if (mine) state.tattoos = state.tattoos.filter((x) => x.id !== mine);
+    mine = t.id; at(t, spot); selectedId = t.id; commit(); if (fresh) noUndo(); else if (undoStack.length > had) refreshUndo(); userFocus(t); return t;
+  };
+  let fresh = true;
+  const skinOf = () => (state.skinHex ? -1 : state.skin);
+  guide = createGuide({
+    el, spots: GUIDE_SPOTS.map((id) => ({ id, label: SPOTS.find((s) => s.id === id).label.replace(/, (front|outside)$/, '') })), skins: SKINS,
+    arts: [{ id: 'sun', name: 'Sunburst', w: 0.1, src: sampleSun(true) }, { id: 'moon', name: 'Moon', w: 0.075, src: sampleMoon(true) }, { id: 'wave', name: 'Wave', w: 0.1, src: sampleWave(true) }, { id: 'sprig', name: 'Sprig', w: 0.05, src: sampleSprig(true) }],
+    figure: () => state.figure, skin: skinOf,
+    setFigure: (f) => { if (state.figure !== f) $(`#bodyPop [data-fig="${f}"]`).click(); if (fresh) noUndo(); },
+    setSkin: (i) => { if (skinOf() !== i) { snapshot(); state.skin = i; delete state.skinHex; skinMat.color.set(skinColor()); commit(); } if (fresh) noUndo(); },
+    useArt: (a, spot) => { snapshot(); return swap(() => addImage(a.src, a.name + ' (sample)', { ...(viewCenterSpot() || nextSlot()), width: a.w }), spot); },
+    pickFile: (spot) => new Promise((res) => {
+      const f = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' }); f.style.display = 'none'; document.body.append(f);
+      const done = (v) => { f.remove(); res(v); };
+      f.addEventListener('cancel', () => done(null));
+      f.addEventListener('change', async () => {
+        const file = f.files[0]; if (!file) return done(null);
+        try { const url = (await normalisePicture(file)).dataUrl; snapshot(); done(await swap(() => addImage(url, cutText(file.name.replace(/\.[^.]+$/, ''), 100), viewCenterSpot()), spot)); } catch (e) { toast(plainWhy(e, 'That picture could not be opened.')); done(null); }
+      });
+      f.click();
+    }),
+    place: (id) => { const t = state.tattoos.find((x) => x.id === mine); if (!t || !at(t, id)) return false; selectedId = t.id; commit(); userFocus(t); return true; },
+    move: (on) => { if (on) { const t = state.tattoos.find((x) => x.id === mine); if (t) { selectedId = t.id; renderUI(); } } needsRender = true; },
+    fullBody: () => fullBody(0.25), layout: placeChrome,
+    opening: () => { fresh = looksBlank(state) && !state.tattoos.length; mine = null; closePanels(); select(null); },
+    signIn: () => { const b = $('#accountBtn'); return b.hidden || (account && account.signedIn && account.signedIn()) ? null : () => b.click(); },
+    finished: (done, placed) => {
+      try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ }
+      if (fresh) noUndo(); markTried('guide');
+      if (!placed) { select(null); fullBody(0.25); } else { layersDock.setOpen(innerWidth >= LD_WIDE); const t = state.tattoos.find((x) => x.id === mine); if (t) { selectedId = t.id; renderUI(); requestAnimationFrame(() => userFocus(t)); } }
+      // nothing is new to someone who has only just arrived: the count starts with the next update
+      if (fresh) { for (const f of NEW_FEATURES) newSeen.add(f.id); writeSeen(newSeen); renderNew(); }
+      flushSave();
+    },
+  });
+}
 /* ---------- your account (src/account.js, src/cloud.js) ---------- */
 // The project on screen stays on this device first; the account keeps a second copy in step.
 function startAccount() {
@@ -9299,6 +9399,7 @@ function startAccount() {
       clearHistory(); commit(); fullBody();
     },
     rename(name) { state.projectName = name; commit(); },
+    backup: () => $('#cBackup').click(), openPolicy: () => yourData.open('policy'),
     setSaved, toast, saveNow: () => save(), tried: (id = 'accounts') => markTried(id),
     // who else has the shared project open, and the tattoo each has selected
     setPeers(list) { peersHere = Array.isArray(list) ? list : []; renderTray(); applyFollow(); peerPoints(); renderTyping(); },

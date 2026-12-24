@@ -155,5 +155,14 @@ try {
   assert.deepEqual(sum.s, { planned: 3, approved: 1, changes: 1, change_by: ['Artist'], comments: 2, comment_by: 'Artist', comment_text: 'move it up', refs: 1 }, 'summary');
   const [odd] = await q(A, `select public.summary(p) as s from public.projects p where id = $1`, [pa.id]);
   assert.equal(odd.s.planned, 0, 'a project with odd contents still reads');
+  // deleting: only the owner empties a project's folder, nobody signed out can call it, and it takes only the caller
+  await q(A, `insert into storage.objects (bucket_id, name) values ('artwork', $1)`, ['p/' + pc.id + '/kz']);
+  assert.equal((await q(D, `delete from storage.objects where bucket_id = 'artwork' and name = $1 returning name`, ['p/' + pc.id + '/kz'])).length, 0, 'someone who joined cannot delete the project\'s pictures');
+  assert.equal((await q(B, `delete from storage.objects where bucket_id = 'artwork' and name = $1 returning name`, ['p/' + pc.id + '/kz'])).length, 0, 'nor a stranger');
+  assert.equal((await q(A, `delete from storage.objects where bucket_id = 'artwork' and name = $1 returning name`, ['p/' + pc.id + '/kz'])).length, 1, 'the owner can');
+  await fails(null, `select public.delete_my_account()`, [], 'deleting an account signed out');
+  const users = (await fake.pool.query('select count(*)::int n from auth.users')).rows[0].n;
+  await q(B, `select public.delete_my_account()`); const now = (await fake.pool.query('select id from auth.users')).rows.map((r) => r.id);
+  assert.ok(!now.includes(B) && now.includes(A) && now.length === users - 1, 'only the caller goes');
   console.log('accounts-rls-unit: ok');
 } finally { await fake.stop(); }

@@ -132,6 +132,18 @@ export async function openCloud() {
     } catch (e) { /* send them all, as before */ }
     return names;
   }
+  // Empties a folder of this person's own files. Unlike namesIn it never guesses: no answer is an error,
+  // and what the server would not remove is counted.
+  async function emptyFolder(bucket, folder) {
+    let left = 0;
+    for (let turn = 0; turn < 500; turn++) {
+      const names = (check(await inTime(sb.storage.from(bucket).list(folder, { limit: 100, offset: left, sortBy: { column: 'name', order: 'asc' } }), 20000)) || []).filter((f) => f && f.id && f.name).map((f) => folder + '/' + f.name);
+      if (!names.length) break;
+      const gone = check(await inTime(sb.storage.from(bucket).remove(names), 30000)) || [];
+      left += names.length - gone.length;
+    }
+    return left;
+  }
   // progress(sent, total) after each picture. A picture whose line drops is tried three times; a
   // picture that still does not go stops the send with a stepError naming it.
   async function uploadArtwork(bucket, folder, images, keys, done, progress) {
@@ -396,6 +408,35 @@ export async function openCloud() {
       await uploadArtwork('shared-artwork', me + '/' + id, images, r.image_keys, null);
       check(await sb.from('shares').insert({ id, name: r.name, from_name: this.displayName() || null, state, image_keys: r.image_keys }));
       return id;
+    },
+    // The copies sent by link, newest first, and one of them turned off for good (its pictures first,
+    // so a failure half way leaves it listed to try again).
+    async shares() { return check(await sb.from('shares').select('id,name,created_at').eq('owner', uid()).order('created_at', { ascending: false }).limit(1000)) || []; },
+    async unshare(id) { await emptyFolder('shared-artwork', uid() + '/' + id); check(await sb.from('shares').delete().eq('id', id).select('id')); },
+
+    // Deleting the account: files first (a project's folder can only be emptied while the project is
+    // still there), then links, memberships and projects, then the sign-in itself. Every step can be run
+    // again, so a dropped line part way is only a matter of trying once more. Gives back
+    // { login: whether the sign-in is gone too, left: pictures the server would not let go of }.
+    async deleteAccount(say = () => {}) {
+      const me = uid(); let left = 0;
+      say('Deleting your pictures…');
+      const owned = check(await sb.from('projects').select('id').eq('owner', me).limit(1000)) || [];
+      for (const p of owned) left += await emptyFolder('artwork', 'p/' + p.id);
+      for (const s of await this.shares()) left += await emptyFolder('shared-artwork', me + '/' + s.id);
+      left += await emptyFolder('artwork', me + '/backups');
+      left += await emptyFolder('artwork', me);
+      say('Deleting your projects and links…');
+      check(await sb.from('shares').delete().eq('owner', me).select('id'));
+      check(await sb.from('project_members').delete().eq('user_id', me).select('project_id'));
+      check(await sb.from('projects').delete().eq('owner', me).select('id'));
+      say('Deleting your sign-in…');
+      const r = await sb.rpc('delete_my_account'), missing = r.error && (/PGRST202|42883/.test(r.error.code || '') || /could not find|does not exist|not here/i.test(r.error.message || ''));
+      if (r.error && !missing) throw new Error(plain(r.error));
+      // a server not set up for it yet keeps the bare email and password: the name and settings go now
+      if (missing) check(await sb.auth.updateUser({ data: { name: null, prefs: null } }));
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* the sign-in is gone already */ }
+      return { login: !missing, left };
     },
   };
 }

@@ -102,7 +102,7 @@ export async function startFakeSupabase({ realtime = true, port = 0, db = 'ink_f
       if (path === '/auth/v1/logout') return send(204);
 
       /* ---------- REST (only the shapes the app uses) ---------- */
-      const fn = /^\/rest\/v1\/rpc\/(get_share|accept_invite|set_member_role)$/.exec(path);
+      const fn = /^\/rest\/v1\/rpc\/(get_share|accept_invite|set_member_role|delete_my_account)$/.exec(path);
       if (fn) {
         const b = json(), names = Object.keys(b).filter((k) => /^[a-z_]+$/.test(k));
         try { const rows = await as(uid, (c) => c.query(`select * from public.${fn[1]}(${names.map((k, i) => `${k} => $${i + 1}`).join(', ')})`, names.map((k) => b[k]))).then((r) => r.rows); return send(200, rows); }
