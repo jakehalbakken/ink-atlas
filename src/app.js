@@ -6983,7 +6983,7 @@ function pickUpWhereYouWere() {
   if (h.why === 'update') { toast('Ink It Through is on the newest version now. Everything is as you left it.'); return; }
   // closed without saying goodbye: the iPad ran it out of memory (or the browser itself was closed)
   try { const list = JSON.parse(localStorage.getItem(CRASH_KEY) || '[]'); list.push({ at: h.at, build: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '', layers: state.tattoos.length, showing: state.tattoos.filter((q) => !q.hidden).length }); localStorage.setItem(CRASH_KEY, JSON.stringify(list.slice(-20))); } catch { /* only a note */ }
-  toast('The page was closed, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
+  toast('Your browser closed the page, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
 }
 let updateToastShown = false;
 function offerUpdate() {
