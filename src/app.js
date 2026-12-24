@@ -4400,7 +4400,7 @@ const SHOW = {
   objReadme: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cObj', 'Tap OBJ with separate ink. The read-me inside the zip says how to open it and what looks different in other 3D apps.']; },
   oldCopyFits: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. If part of the project does not fit the old app\u2019s file, it says to save the full backup instead, in plain words.']; },
   planFullWords: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. A full list says how many a project keeps, and the wipe between two layouts says when they were made on different bodies.']; },
-  saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this iPad. Leaving the app or reloading waits for it, so nothing is cut off.'],
+  saveWaits: () => ['#saved', 'This line says Saving until your newest change is on this device. Leaving the app or reloading waits for it, so nothing is cut off.'],
   oldBackupWords: () => { toggle('#share', true); return ['#cRestore', 'Tap Open a backup file and pick one from the old Ink Atlas. It says how many tattoos landed on the body, and if it cannot open, why in plain words.']; },
   oldAppCopyWords: () => { toggle('#share', true); const m = $('#shMore'); if (m) m.open = true; return ['#cV47', 'Tap Copy for the old Ink Atlas. The panel now says in plain words what the file is, what stays only in the full backup, and why a copy could not be made.']; },
   plainPhotoWhy: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a file that is not a photo. The message now says in plain words that the file looks damaged or is not the right kind, and what to do.']; },
@@ -4474,7 +4474,7 @@ const SHOW = {
   sleeveCanvas: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pmSleeveSend', 'Tap this and pick an arm or leg. The file opens in Procreate with that limb flat at real size and each tattoo on its own layer. Draw on Draw new pieces here or on a tattoo\'s layer, share it back as PSD and tap Bring the sleeve back.']; },
   bigLight: () => { layersDock.setOpen(true, true); return ['#ldList', 'Leave lots of tattoos showing here and edit one. The others hold a lighter copy of their picture while you work, so the page has room to stay open.']; },
   plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
-  picsLight: () => [null, 'Nothing to tap: once a picture is saved on this iPad, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
+  picsLight: () => [null, 'Nothing to tap: once a picture is saved on this device, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
   plusMenu: () => { layersDock.setOpen(true, true); setTimeout(() => { if ($('#addMenu').hidden) openAdd($('#add')); }, 0); return ['#add', 'Tap the plus, then Paste a picture for something you copied in another app, or Photo or file for Photos, the camera and Files.']; },
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In another app, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
@@ -4498,7 +4498,7 @@ const SHOW = {
   sharp: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check and Stencil for your artist now say when the artwork file is too small to print sharp at its size, and how big a file would.']; },
   planStencils: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bStencil', 'Open Stencil for your artist. With two or more planned pieces, All planned pieces makes one PDF with every stencil at real size, at the Detail you set.']; },
   stencil: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bStencil', 'Stencil for your artist turns this tattoo into clean lines at its real size, to print or share.']; },
-  realSize: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bRealSize', 'Real size on screen shows it at its true size. Hold the iPad to your skin.']; },
+  realSize: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bRealSize', 'Real size on screen shows it at its true size. Hold the screen to your skin.']; },
   handles: () => { if (!needTattoo()) return null; return ['#hSize', 'Drag this corner to resize. Drag the dot above the tattoo to turn it.']; },
   palette: () => { toggle('#share', true); paletteReady = buildPalette(); return ['#cSwatches', 'Saves your skin and ink colours as a palette Procreate opens.']; },
   cleanupLight: () => { if (!needTattoo()) return null; return ['#bCleanup', 'With lots of tattoos showing, open Clean up on a new one. The body view lets go of what it was holding first, and the cutout tool lets go when you close it.']; },
@@ -7039,7 +7039,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) retu
 // The iPad can take the 3D view's graphics memory back when it runs short. Write the save at
 // once, and when the view comes back draw it again and say why it blinked.
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); flushSave(); });
-canvas.addEventListener('webglcontextrestored', () => { needsRender = true; toast('The iPad reset the 3D view to free memory. Nothing was lost.'); });
+canvas.addEventListener('webglcontextrestored', () => { needsRender = true; toast('This device reset the 3D view to free memory. Nothing was lost.'); });
 // After a new version is in place, a part of the app that loads only when first used may be
 // gone from the server. Say so plainly instead of failing quietly, and reload only on a tap.
 addEventListener('vite:preloadError', (e) => {

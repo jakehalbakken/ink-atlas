@@ -147,6 +147,8 @@ export default async function (p) {
     assert.ok(!(await r.evaluate(() => location.search)).includes('share'), 'the link id leaves the address bar');
     assert.match(await r.$eval('#account', (e) => e.textContent), /Jake sent you/);
     await r.screenshot({ path: 'shots/t81-shared.png' });
+    // a way to report what was sent, on the same screen, that sends nothing by itself
+    await r.click('#acctReportLink'); await wait(200); assert.match(await r.$eval('#account', (e) => e.textContent), /email to hello@inkitthrough\.com with this link in it\. Nothing goes until you send it/); assert.equal(await r.evaluate(() => window.__ink.account().view), 'shared');
     await clickText(r, 'Open it');
     await until(r, () => window.__ink.account().view === 'signin', null, 'offered an account');
     assert.equal(await r.evaluate(() => window.__ink.state().tattoos[0].name), 'A again', 'the shared project is open');

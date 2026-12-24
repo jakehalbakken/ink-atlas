@@ -694,7 +694,7 @@ export function createAccount(api) {
     const done = () => { ls.set(ASKED, user().id); };
     put(header('Signed in'),
       h('p', { text: `Add what is on this device to your account? "${name}" has ${n}.` }),
-      h('p', { class: 'muted', text: 'If this is someone else\'s iPad, choose Not now. Their work stays here and nothing goes into your account.' }),
+      h('p', { class: 'muted', text: 'If this is someone else\'s device, choose Not now. Their work stays here and nothing goes into your account.' }),
       shelfRow, msgEl,
       h('div', { class: 'acct-row' },
         h('button', { class: 'btn primary', type: 'button', text: 'Add to my account', onclick: () => run(async () => {
