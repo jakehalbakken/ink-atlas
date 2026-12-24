@@ -10,7 +10,9 @@ import { pathToFileURL } from 'node:url';
 
 const [, , out = 'shots/out.png', script] = process.argv;
 const DIST = resolve(process.env.INK_DIST || resolve(import.meta.dirname, '..', 'dist'));
-const BASE = '/ink-atlas';
+// INK_BASE=/ serves a build made for the root of a domain (npm run build:domain); INK_URL drives a
+// site another server is already serving (wrangler dev, to check Cloudflare's own rules)
+const BASE = (process.env.INK_BASE || '/ink-atlas').replace(/\/+$/, '');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.map': 'application/json', '.wasm': 'application/wasm', '.tflite': 'application/octet-stream', '.woff2': 'font/woff2' };
 
 const server = createServer(async (req, res) => {
@@ -27,7 +29,7 @@ const server = createServer(async (req, res) => {
   } catch { res.statusCode = 404; res.end('not found'); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}${BASE}/`;
+const url = process.env.INK_URL || `http://127.0.0.1:${server.address().port}${BASE}/`;
 
 await mkdir(dirname(resolve(out)), { recursive: true });
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
