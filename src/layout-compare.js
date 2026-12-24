@@ -1,11 +1,12 @@
 // Read-only, synchronized neutral-body wipe. Caller retains ownership of inputs.
 import {createSkin,updateSkin} from './skin.js';
+import {RETIRED_FIT_KEYS} from './fit.js';
 const stable=x=>JSON.stringify(x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,JSON.parse(stable(x[k]))])):x??null);
 // QA batch 142: the wipe's own words (it used to say 'Live comparison' and send people to a Compare pictures button that is
 // called Pictures side by side).
 export const WIPE_SAME_BODY='The wipe works only when both have the same body shape, skin and height. Try Pictures side by side.';
 export function compareBodyIdentity(s={}){
- return stable({v:s.v??2,modelVersion:s.modelVersion??null,figure:s.figure??'male',muscle:s.muscle??.6,weight:s.weight??.5,heightCm:s.heightCm??175,fit:s.fit??{},genitals:s.genitals??true,skin:s.skin??1,skinHex:s.skinHex??null});
+ return stable({v:s.v??2,modelVersion:s.modelVersion??null,figure:s.figure??'male',muscle:s.muscle??.6,weight:s.weight??.5,heightCm:s.heightCm??175,fit:Object.fromEntries(Object.entries(s.fit??{}).filter(([k])=>!RETIRED_FIT_KEYS.includes(k))),skin:s.skin??1,skinHex:s.skinHex??null});
 }
 export function assertComparableBodies(a,b){
  if(compareBodyIdentity(a)!==compareBodyIdentity(b))throw new Error(WIPE_SAME_BODY);

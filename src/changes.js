@@ -13,7 +13,7 @@ const list = (s, k) => (s && Array.isArray(s[k]) ? s[k].filter((x) => x && typeo
 const byId = (xs) => new Map(xs.map((x) => [x.id, x]));
 const quote = (s, n = 60) => { const t = String(s || '').trim().replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const nameOf = (t) => '"' + quote(t.name || 'Tattoo', 40) + '"';
-const BODY = ['figure', 'muscle', 'weight', 'fit', 'heightCm', 'genitals'];
+const BODY = ['figure', 'muscle', 'weight', 'fit', 'heightCm'];
 
 // "3.1 to 3.6": one decimal under ten inches, whole inches from there, and a second decimal when
 // the two would otherwise read the same, so a small change never says "3.1 to 3.1" (QA batch 175)

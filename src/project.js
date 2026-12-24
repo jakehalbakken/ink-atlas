@@ -4,7 +4,7 @@ import { sessionKeys } from './cleanup-store.js';
 // Used for the save on this device, backup files and recovery copies alike.
 // Throws if the data is not a project at all; never changes its input. Anything it has
 // to leave out or fix is counted, so the caller can say so instead of failing silently.
-import { FIT_GROUPS } from './fit.js';
+import { FIT_KEYS } from './fit.js';
 import { cleanReview, cleanAsks } from './approval.js';
 import { cleanVersions } from './versions.js';
 import { cleanRegions, regionImageKeys } from './measured-region.js';
@@ -14,7 +14,6 @@ import { cleanWarp } from './ink-warp.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const vec3 = (v, lim) => Array.isArray(v) && v.length === 3 && v.every((x) => num(x) && Math.abs(x) < lim);
-const FIT_KEYS = new Set(FIT_GROUPS.flatMap((g) => g.items.map((i) => i.key)));
 const FIGURES = ['male', 'neutral', 'female'];
 export const MAX_TATTOOS = 200;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -36,7 +35,7 @@ export function cleanState(raw, hasImage) {
   s.weight = num(s.weight) ? clamp(s.weight, v >= 2 ? 0 : -1, 1) : v >= 2 ? 0.5 : 0;
   const fit = {};
   if (s.fit && typeof s.fit === 'object' && !Array.isArray(s.fit)) for (const k of Object.keys(s.fit)) if (FIT_KEYS.has(k) && num(s.fit[k]) && s.fit[k]) fit[k] = clamp(s.fit[k], -1, 1);
-  s.fit = fit; s.genitals = s.genitals !== false;
+  s.fit = fit; s.genitals = s.genitals !== false; // kept as the save had it, never drawn (fit.js)
   // measurements typed in the Body panel, in inches, by body slider (optional)
   if (s.measured !== undefined) { const m = {}; if (s.measured && typeof s.measured === 'object' && !Array.isArray(s.measured)) for (const k of Object.keys(s.measured)) if (FIT_KEYS.has(k) && num(s.measured[k]) && s.measured[k] > 0.5 && s.measured[k] < 120) m[k] = Math.round(s.measured[k] * 100) / 100; if (Object.keys(m).length) s.measured = m; else delete s.measured; }
 

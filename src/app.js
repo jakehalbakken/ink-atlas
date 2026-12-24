@@ -1,11 +1,12 @@
 import './preview.js'; // first: a preview copy keeps its own storage (see preview.js)
 import { visibleInkAt, rankedInkHits, cycleInkHit } from './ink-picking.js';
 import * as THREE from 'three';
-import { INDEX, INDEX_ALL, COUNTS, EYES, MARKS, shapePositions, shapePositionsV1, legacyPositions, shapeWithJoints } from './mesh.js';
+import { INDEX, COUNTS, EYES, MARKS, shapePositions, shapePositionsV1, legacyPositions, shapeWithJoints } from './mesh.js';
 import { MEASURES, measureBody, unitsToInches, inchText, parseInches, matchMeasurements } from './body-measure.js';
 import { openPad } from './num-pad.js';
 import { createMeasureMe, measureSteps } from './measure-me.js';
 import { FIT_GROUPS, fitVisible, fitFromV47 } from './fit.js';
+import { rehomeGroinInk } from './groin-ink.js';
 import { createSkin, updateSkin, setSkinFace, skinFaceOn, setSkinHair, setSkinBeard, setSkinBodyHair, setSkinIris, skinIrisHex, skinPhotoIrisHex } from './skin.js';
 import { HAIR_STYLES, HAIR_COLOURS } from './hair.js';
 import { BEARD_STYLES } from './beard.js';
@@ -132,7 +133,7 @@ const STENCIL = '#8474ff';
 
 /* ---------- state ---------- */
 // v2: muscle and weight run 0..1 with 0.5 = average; `fit` holds the fine-tune sliders (-1..1, see fit.js).
-const freshState = () => ({ app: 'ink-atlas-proto', v: 2, tattoos: [], skin: 1, heightCm: 175, figure: 'male', muscle: 0.6, weight: 0.5, fit: {}, genitals: false }); // genitals off for anything new; older saves without the field keep them shown (cleanState)
+const freshState = () => ({ app: 'ink-atlas-proto', v: 2, tattoos: [], skin: 1, heightCm: 175, figure: 'male', muscle: 0.6, weight: 0.5, fit: {}, genitals: false }); // genitals: never drawn since 2026-12-24, kept because older saves have it (fit.js) (cleanState)
 let state = freshState();
 // every saved file is numbered from the last export of its kind in this project (export-names.js)
 setFileNamer(makeNamer(() => state.projectName));
@@ -263,29 +264,26 @@ const rim2 = new THREE.DirectionalLight(0xffd9c4, 0.5); rim2.position.set(-2.5, 
 
 const bodyGeo = new THREE.BufferGeometry();
 bodyGeo.setAttribute('position', new THREE.BufferAttribute(legacyPositions(), 3));
-const idxBody = new THREE.BufferAttribute(INDEX, 1), idxAll = new THREE.BufferAttribute(INDEX_ALL, 1); // without / with the genital geometry
-bodyGeo.setIndex(idxBody);
+bodyGeo.setIndex(new THREE.BufferAttribute(INDEX, 1)); // body and eyes: the genital vertices have no triangles
 bodyGeo.computeVertexNormals();
 bodyGeo.computeBoundingBox(); bodyGeo.computeBoundingSphere();
 const { mat: skinMat, uniforms: skinU } = createSkin(bodyGeo, SKINS[1]);
 let shapeKey = 0;
 let wrapStudio = null; // the measured wrap studio (wrap-studio.js), made once the body exists
 let poseView = null; // set up once the body exists; poses are for looking and never saved
-const genitalsShown = () => state.figure === 'male' && state.genitals !== false;
 // My face (see the My face section): its state is here because the body is built before that code runs.
 const face = { saved: null, busy: false, uv: null, version: 0 };
 let faceMorphCache = { key: '', off: null };
-// Vertices past this are the genital geometry, which is only on the body when shown.
-const vertEnd = () => (genitalsShown() ? COUNTS.body + COUNTS.eyes + COUNTS.genital : COUNTS.body + COUNTS.eyes) * 3;
+// Vertices past this are the genital geometry, which is never on the body.
+const VERT_END = (COUNTS.body + COUNTS.eyes) * 3;
 // Put raw positions on the body and refresh everything derived from them.
 let afterShape = null; // set once the hair strands exist
 // A 3D scan of me (see that section): kept on this device, shown while the body has the shape
 // it was fitted to, so moving a slider or undoing the scan leaves the plain body.
 let scanSaved = null;
 function scanOffsets(st = state) { const s = scanSaved; return s && s.on !== false && s.shape === shapeOf(st) ? s.off : null; }
-function setBodyPositions(pos, withGenitals) {
+function setBodyPositions(pos) {
   bodyGeo.attributes.position.array.set(pos); bodyGeo.attributes.position.needsUpdate = true;
-  bodyGeo.setIndex(withGenitals ? idxAll : idxBody);
   const so = scanOffsets(); if (so) { const P = bodyGeo.attributes.position.array, n = Math.min(P.length, so.length); for (let i = 0; i < n; i++) P[i] += so[i]; }
   bodyGeo.computeVertexNormals();
   const fm = faceShapeOffsets(); if (fm) { const P = bodyGeo.attributes.position.array; for (let i = 0; i < fm.length; i++) P[i] += fm[i]; bodyGeo.computeVertexNormals(); }
@@ -294,15 +292,14 @@ function setBodyPositions(pos, withGenitals) {
   updateSkin(bodyGeo, skinU, (0.0155 + 0.006 * fem) * (1 + 0.35 * ((state.fit && state.fit.nippleSize) || 0)), state);
   shapeKey++; needsRender = true; if (poseView) poseView.invalidate(); if (afterShape) afterShape();
 }
-function applyShape() { setBodyPositions(shapePositions(state), genitalsShown()); }
+function applyShape() { setBodyPositions(shapePositions(state)); }
 const body = new THREE.Mesh(bodyGeo, skinMat);
 scene.add(body); body.updateMatrixWorld(true);
 // Taps, drags and shape steps ask where a ray meets the skin dozens of times; checking all 27,000
 // triangles each time was most of a body slider step in a big project (2026-11-25 audit). A
 // bounding volume tree (three-mesh-bvh, MIT) finds the same hit by looking only at the few
 // triangles near the ray. It is built with indirect: true so the body's own triangle order, which
-// saved anchors use, is never touched; one tree per index (with or without the genital geometry)
-// and per geometry (the posed copy), refitted when the positions change.
+// saved anchors use, is never touched; one tree per index and per geometry (the posed copy), refitted when the positions change.
 const bvhOf = new WeakMap();
 function bvhVer(g) { return g.attributes.position.version + '|' + shapeKey + '|' + (g === bodyGeo ? 'rest' : poseView ? 'p' + poseView.version : ''); }
 body.raycast = function (rc, hits) {
@@ -607,7 +604,7 @@ function inkIdsAt(x,y,bodyHit=hitBody(x,y)) {
 }
 let lastInkTap=null;
 
-function nearestIndex(p) { const P = bodyGeo.attributes.position.array, end = vertEnd(); let best = 0, bd = Infinity; for (let i = 0; i < end; i += 3) { const d = (P[i] - p[0]) ** 2 + (P[i + 1] - p[1]) ** 2 + (P[i + 2] - p[2]) ** 2; if (d < bd) { bd = d; best = i / 3; } } return best; }
+function nearestIndex(p) { const P = bodyGeo.attributes.position.array, end = VERT_END; let best = 0, bd = Infinity; for (let i = 0; i < end; i += 3) { const d = (P[i] - p[0]) ** 2 + (P[i + 1] - p[1]) ** 2 + (P[i + 2] - p[2]) ** 2; if (d < bd) { bd = d; best = i / 3; } } return best; }
 // The skin under a point on the body: of everything the line in from just off the skin meets, the
 // spot nearest the point itself. The first thing met was used before, and with the arms hanging at the
 // sides that was the hand or forearm over a piece on the outside of the thigh (2026-12-03: a thigh
@@ -864,9 +861,9 @@ function outlineTexture(aspect) {
   for (const [x, y] of [[mx, my], [c.width - mx, my], [mx, c.height - my], [c.width - mx, c.height - my]]) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
-// Adjacency is rebuilt only when the index buffer changes (genitals shown/hidden).
-let adjCache = { key: '', adj: null };
-function bodyAdjacency() { const key = bodyGeo.index === idxAll ? 'all' : 'body'; if (adjCache.key !== key) adjCache = { key, adj: buildAdjacency(bodyGeo.index.array) }; return adjCache.adj; }
+// The index never changes, so adjacency is built once.
+let bodyAdj = null;
+function bodyAdjacency() { return bodyAdj || (bodyAdj = buildAdjacency(bodyGeo.index.array)); }
 // The triangle the last ray found for each tattoo. While the tattoo's point still lies on it (a body
 // slider carries the point along with its triangle), it is the answer again without a ray through
 // every triangle of the body, which with many tattoos was most of each slider step (2026-11-24).
@@ -1476,6 +1473,8 @@ function slideSettle() { const keep = slideRedo; slideRedo = null; if (!keep || 
 function changeStep(fn) { const keep = redoStack.slice(); snapshot(); const r = fn(state); commit(); liftInline(state); if (undoStack.length && undoStack[undoStack.length - 1] === JSON.stringify(state)) { undoStack.pop(); redoStack.length = 0; redoStack.push(...keep); refreshUndo(); } return r; }
 // The record of approval pages sent is not undone, so replies still match.
 // What the body's shape depends on: an undo that leaves these alone (a name, a folder, a move) skips the shape refresh, which would rebuild every tattoo's ink.
+// Its last part is always the save's own genitals setting: nothing draws it now, but sleeve canvases sent
+// before 2026-12-24 kept this string and still have to match.
 const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), +(s.weight ?? 0.5), s.fit || {}, s.figure === 'male' && s.genitals !== false]);
 function restore(json) { const asks = state.asks, was = shapeSig(state); state = JSON.parse(json); liftInline(state); if (asks) state.asks = asks; else delete state.asks; if (!state.tattoos.find((t) => t.id === selectedId)) selectedId = null; skinMat.color.set(skinColor()); if (shapeSig(state) !== was) applyShape(); else if (state.tattoos.length >= 20) markTried('undoQuick'); syncDecals(); renderUI(); save(); if (wrapStudio) wrapStudio.refresh(); notePlaces(); }
 // each undo and redo says in a toast what it put back, so a tap never changes something unseen
@@ -5502,16 +5501,17 @@ for (const [id, mode] of [['#tapeAlong', 'along'], ['#tapeAround', 'around']]) $
 // How much a tattoo usually hurts on each part of the body (src/pain.js), shown as a soft
 // green to red wash over the skin. Follows every shape and pose. Only for looking.
 const pain = { on: false, key: null, level: null, smooth: null, place: null, nb: null, mesh: null, text: '' };
-const PAIN_N = COUNTS.body + COUNTS.eyes + COUNTS.genital, isEye = (v) => v >= COUNTS.body && v < COUNTS.body + COUNTS.eyes;
+const PAIN_N = COUNTS.body + COUNTS.eyes + COUNTS.genital, isEye = (v) => v >= COUNTS.body; // eyes, and the genital vertices nothing draws
 function painData() {
   if (pain.key === shapeKey && pain.level) return pain;
   const P = bodyGeo.attributes.position.array, N = bodyGeo.attributes.normal.array, J = poseView.restRig().joints;
   const at = (name) => { const b = POSE_BONES.find((x) => x.name === name); return b ? [J[b.head * 3], J[b.head * 3 + 1], J[b.head * 3 + 2]] : [0, -9, 0]; };
   const both = (name) => [at(name + '.L'), at(name + '.R')];
-  const joints = { knee: both('lowerleg01'), elbow: both('lowerarm01'), wrist: both('wrist'), ankle: both('foot'), shoulder: both('upperarm01') };
-  const boneOf = (v) => { if (v >= COUNTS.body + COUNTS.eyes) return 'genital'; let best = 'root', w = -1; for (const [n, x] of vertexBones(v)) if (x > w) { w = x; best = n; } return best; };
+  const [hl, hr] = both('upperleg01'), groin = [[(hl[0] + hr[0]) / 2, (hl[1] + hr[1]) / 2 - 0.065, (hl[2] + hr[2]) / 2 + 0.09]];
+  const joints = { groin, knee: both('lowerleg01'), elbow: both('lowerarm01'), wrist: both('wrist'), ankle: both('foot'), shoulder: both('upperarm01') };
+  const boneOf = (v) => { let best = 'root', w = -1; for (const [n, x] of vertexBones(v)) if (x > w) { w = x; best = n; } return best; };
   const r = painMap({ pos: P, nor: N, count: PAIN_N, boneOf, joints, skip: isEye });
-  if (!pain.nb) pain.nb = vertexNeighbours(INDEX_ALL, PAIN_N);
+  if (!pain.nb) pain.nb = vertexNeighbours(INDEX, PAIN_N);
   pain.level = r.level; pain.place = r.place; pain.smooth = smoothLevels(r.level, pain.nb, 4, isEye); pain.key = shapeKey;
   if (pain.mesh) painColours();
   return pain;
@@ -5654,7 +5654,7 @@ function selfSeen() {
   const k = selfShapeKey(); if (selfV.seen && selfV.seenKey === k) return selfV.seen;
   const g = selfShown(), P = g.attributes.position.array, N = g.attributes.normal.array, parts = selfParts();
   selfV.seen = seenMask(P, N, bodyGeo.index.array, PAIN_N, { postures: lookPostures(headFrame(P, selfV.L)), skip: selfV.skip, unseen: selfV.unseen, clear: parts.head });
-  if (!pain.nb) pain.nb = vertexNeighbours(INDEX_ALL, PAIN_N);
+  if (!pain.nb) pain.nb = vertexNeighbours(INDEX, PAIN_N);
   selfV.soft = softMask(selfV.seen, pain.nb, 2); selfV.seenKey = k;
   return selfV.seen;
 }
@@ -5935,7 +5935,7 @@ function roomData() {
   const P = bodyGeo.attributes.position.array;
   room.clear = clearance(P, d.nb || pain.nb, inkSeeds(P, PAIN_N, inks, roomOff));
   room.inks = inks; room.key = key;
-  if (room.areaKey !== shapeKey) { room.areas = vertexAreas(P, INDEX_ALL, COUNTS.body + COUNTS.eyes, isEye); room.total = room.areas.reduce((a, b) => a + b, 0); room.cap = roomCaps(P, d.nb || pain.nb); room.areaKey = shapeKey; }
+  if (room.areaKey !== shapeKey) { room.areas = vertexAreas(P, INDEX, COUNTS.body + COUNTS.eyes, isEye); room.total = room.areas.reduce((a, b) => a + b, 0); room.cap = roomCaps(P, d.nb || pain.nb); room.areaKey = shapeKey; }
   room.across = acrossAt(room.clear, room.cap);
   const t = room.fitId && state.tattoos.find((q) => q.id === room.fitId);
   room.need = t ? inkReach(t) + fromInches(ROOM_MARGIN_IN) : 0;
@@ -5951,7 +5951,7 @@ let roomBones = null;
 function roomCaps(P, nb) {
   const J = poseView.restRig().joints, jt = (i) => [J[i * 3], J[i * 3 + 1], J[i * 3 + 2]], byName = new Map(POSE_BONES.map((b) => [b.name, b]));
   if (!roomBones) { roomBones = new Array(PAIN_N); for (let v = 0; v < COUNTS.body; v++) { let best = 'root', w = -1; for (const [n, x] of vertexBones(v)) if (x > w) { w = x; best = n; } roomBones[v] = best; } }
-  const torso = (v) => v >= COUNTS.body + COUNTS.eyes || TORSO_BONE.test(roomBones[v]), RING = 0.02;
+  const torso = (v) => TORSO_BONE.test(roomBones[v]), RING = 0.02;
   // the middle of each torso ring
   const mid = new Map();
   for (let v = 0; v < PAIN_N; v++) { if (isEye(v) || !torso(v)) continue; const k = Math.floor(P[v * 3 + 1] / RING), e = mid.get(k) || [0, 0, 0]; e[0] += P[v * 3]; e[1] += P[v * 3 + 2]; e[2]++; mid.set(k, e); }
@@ -6701,8 +6701,7 @@ function editHeight() {
 (function buildFitUI() {
   const host = $('#fitGroups');
   for (const g of FIT_GROUPS) {
-    const grp = el('div', { class: 'grp' }), mark = el('i'); let tog = null;
-    if (g.toggle) { tog = el('button', { class: 'btn', type: 'button', text: 'Show on the body', onclick: () => { snapshot(); reshape(() => { state[g.toggle] = state[g.toggle] === false; }); commit(); } }); grp.append(tog); }
+    const grp = el('div', { class: 'grp' }), mark = el('i');
     for (const it of g.items) {
       const s = el('ink-slider', { min: -100, max: 100, 'aria-label': it.label });
       const m = MEASURE_OF[it.key];
@@ -6722,7 +6721,7 @@ function editHeight() {
       grp.append(row); fitEls[it.key] = { s, row, when: it.when };
     }
     const d = el('details', {}, el('summary', {}, el('span', { text: g.title }), mark), grp);
-    fitGroupEls.push({ g, d, mark, tog }); host.append(d);
+    fitGroupEls.push({ g, d, mark }); host.append(d);
   }
 })();
 function syncFitUI() {
@@ -6736,7 +6735,6 @@ function syncFitUI() {
     }
     G.d.hidden = !shown || !fitVisible(G.g.when, state.figure);
     G.mark.textContent = changed ? `${changed} changed` : '';
-    if (G.tog) G.tog.setAttribute('aria-pressed', state[G.g.toggle] !== false ? 'true' : 'false');
   }
   if (!shapeSlide) refreshMeasures();
 }
@@ -9118,7 +9116,7 @@ $('#cRestore').addEventListener('click', () => { toggle('#share', false); $('#fi
 
 /* ---------- backup import (this app's files and older Ink Atlas .ink.json) ---------- */
 function nearestSurface(p) {
-  const P = bodyGeo.attributes.position.array, N = bodyGeo.attributes.normal.array, end = vertEnd(); let best = -1, bd = Infinity;
+  const P = bodyGeo.attributes.position.array, N = bodyGeo.attributes.normal.array, end = VERT_END; let best = -1, bd = Infinity;
   for (let i = 0; i < end; i += 3) { const d = (P[i] - p[0]) ** 2 + (P[i + 1] - p[1]) ** 2 + (P[i + 2] - p[2]) ** 2; if (d < bd) { bd = d; best = i; } }
   return { pos: [P[best], P[best + 1], P[best + 2]], normal: [N[best], N[best + 1], N[best + 2]], dist: Math.sqrt(bd) };
 }
@@ -9177,12 +9175,17 @@ async function readInkJson(proj, assets) {
 // saves sit on the first prototype's muscle / weight blend.
 function adoptState() {
   const old = !state.figure ? legacyPositions() : (state.v || 1) < 2 ? shapePositionsV1(state.figure, state.muscle, state.weight) : null;
-  if (!old) { state.fit = state.fit || {}; applyShape(); notePlaces(); return; }
-  setBodyPositions(old, false); const an = anchorsNow();
+  if (!old) { state.fit = state.fit || {}; applyShape(); groinInk(); notePlaces(); return; }
+  setBodyPositions(old); const an = anchorsNow();
   if (!state.figure) { state.figure = 'male'; state.muscle = 0.6; state.weight = 0.5; }
   else { state.muscle = 0.5 + 0.5 * THREE.MathUtils.clamp(state.muscle || 0, 0, 1); state.weight = 0.5 + 0.5 * THREE.MathUtils.clamp(state.weight || 0, -1, 1); }
-  state.fit = {}; state.genitals = true; state.v = 2;
+  state.fit = {}; state.v = 2;
   applyShape(); applyAnchors(an); notePlaces();
+}
+// Ink or a comment an older project had on the genitals goes to the nearest skin (groin-ink.js).
+function groinInk() {
+  const n = rehomeGroinInk(state, bodyGeo.attributes.position.array, bodyGeo.attributes.normal.array, INDEX, COUNTS);
+  if (n.tattoos) setTimeout(() => toast(`${n.tattoos === 1 ? 'A tattoo was' : `${n.tattoos} tattoos were`} on a part of the body Ink Atlas no longer shows, so ${n.tattoos === 1 ? 'it now sits' : 'they now sit'} on the nearest skin, same size.`, null, null, 9000), 1500);
 }
 /* ---------- loop ---------- */
 let last = performance.now(), inkBusyUntil = 0;

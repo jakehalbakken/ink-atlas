@@ -46,7 +46,7 @@ export function changeWords(before, after) {
   if (added.length || removed.length) return 'the change to the tattoos';
   // a body change re-pins every tattoo to the same skin, so it moves them all; the body is the step
   const body = (k) => !same(before[k], after[k]);
-  if (['fit', 'muscle', 'weight', 'figure', 'genitals', 'measured'].some(body)) return 'the body shape';
+  if (['fit', 'muscle', 'weight', 'figure', 'measured'].some(body)) return 'the body shape';
   if (body('heightCm')) return 'the height';
   if (changed.length === 1) return oneTattoo(A.get(changed[0]), B.get(changed[0]));
   if (changed.length > 1) {
@@ -66,7 +66,7 @@ export function changeWords(before, after) {
   }
   if (!same([...A.keys()], [...B.keys()])) return 'reordering the tattoos';
   const diff = (k) => !same(before[k], after[k]);
-  if (['fit', 'muscle', 'weight', 'figure', 'genitals', 'measured'].some(diff)) return 'the body shape';
+  if (['fit', 'muscle', 'weight', 'figure', 'measured'].some(diff)) return 'the body shape';
   if (diff('heightCm')) return 'the height';
   if (['skin', 'skinHex'].some(diff)) return 'the skin tone';
   if (diff('paint')) return 'the paint';
