@@ -1176,7 +1176,7 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 - `src/skin-piece.js` pure maths (loop raster, the loop read back through the warp and liquify into the artwork's own pixels, cut or copy, piece names), `skin-piece-unit.mjs` passes. Browser check `t361-lift-piece.mjs` written, waiting for the QA machine. Not checked on the iPad yet.
 - No new stored fields: the piece is an ordinary tattoo, the earlier artwork an ordinary version.
 
-## Ready for other people (2026-12-24, on branch claude/project-thread-15tha0, not on the preview or live yet)
+## Ready for other people (2026-12-24, live)
 - Male genitals off everywhere, older projects open with every tattoo in place (`genitals-default-unit`). Built and tested headless.
 - Guided first open, simple screen, Privacy and your data, Links I sent, Delete my account, licences page. Built and tested headless (t368, t369, t370, `accounts-rls-unit`). Not checked on the iPad.
-- Waiting on Jake: read the policy draft and fill its brackets; run `supabase/setup.sql` once more so deleting an account also removes the sign-in.
+- Waiting on Jake: read the policy draft (it lists what the final version still has to say); run `supabase/setup.sql` once more so deleting an account also removes the sign-in.
