@@ -1,6 +1,6 @@
 # inkitthrough.com
 
-The app at its own address, next to the GitHub Pages one. Prepared 2026-12-24. Nothing is public yet: each step marked (Jake's yes) waits for him.
+The app at its own address, next to the GitHub Pages one. Open since 2026-12-24 (05:32 UTC), on Jake's yes. The steps below are done and kept for the record.
 
 ## How it works
 
@@ -15,11 +15,15 @@ GitHub Pages (`deploy.yml`) is a separate workflow and does not change. Never ad
 1. (Jake) In Cloudflare, Compute, Workers & Pages, Create application, From Git repository, **Connect GitHub**: sign in to GitHub as `jakehalbakken`, choose **Only select repositories** and `ink-atlas`, approve. This publishes nothing.
 2. (Jake's yes) Merge to `main`. The first run makes the `inkitthrough-site` branch.
 3. Make a Worker named `inkitthrough` and connect the repository to it with the branch `inkitthrough-site`, no build command, deploy command `npx wrangler deploy`, preview builds off. Cloudflare starts on `main` unless told, so set the branch before the first build: if the import screen has no branch choice, start from Hello World, then Settings, Build. Turn its workers.dev address off.
-4. Check that a second push by the workflow starts a Cloudflare build by itself. Not proven until the first real run; if it does not, start the build from the workflow another way before relying on it.
+4. A push to `inkitthrough-site` starts a Cloudflare build by itself (seen 2026-12-24, about 50 seconds), and publishing again keeps the custom domain (seen the same day with Retry build). Connecting the repository does not start a first build: it needs one push, and the workflow sends nothing when the build has not changed.
 5. (Jake's yes, this is the public moment) Settings, Domains & Routes, add the custom domain `inkitthrough.com`. Cloudflare makes the DNS record and the certificate.
-6. SSL/TLS, Edge Certificates: **Always Use HTTPS** on. Rules: send `www.inkitthrough.com` to `https://inkitthrough.com` with a redirect rule and a proxied `AAAA` record for `www` to `100::`. Both matter because `http://` and `www` are other addresses to a device, with their own empty saves.
+6. SSL/TLS, Edge Certificates: **Always Use HTTPS** on. Rules: send `www.inkitthrough.com` to `https://inkitthrough.com` with a redirect rule and a proxied `A` record for `www` to `192.0.2.1`, Cloudflare's own placeholder. Both matter because `http://` and `www` are other addresses to a device, with their own empty saves.
 7. Caching: Browser Cache TTL on **Respect Existing Headers**, so a new version is seen at once.
 8. Look at it for real: `/` and `/sw.js` say `max-age=0`, a wrong address gives 404, sign in, open a sent link, open it with no internet, add it to the home screen. After the next deploy, check the custom domain is still attached.
+
+## What is in Jake's Cloudflare account
+
+The Worker `inkitthrough` (repository `ink-atlas`, branch `inkitthrough-site`, previews and workers.dev off), its custom domain, the redirect rule from `www`, email routing for `hello@inkitthrough.com`, and a build token Cloudflare made for itself ("Workers Builds - 2026-12-23 21:09"). That token can change every Worker and store in the account, the Castle ones included, so whoever can push to `inkitthrough-site` can too: keep write access to this repository to Jake.
 
 ## Accounts
 
