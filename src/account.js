@@ -23,6 +23,8 @@ import { readPrefs, cleanPrefs, decide } from './prefs.js';
 import { dayKey } from './backups.js';
 import { tatText } from './tattoo-count.js';
 
+// The paid plan's switch (vite.config.js). While it is off, nothing about it is in the built app.
+const PLAN = __PAYWALL__;
 const BIND = 'ia-cloud-bind', BASE = 'ia-cloud-base', SEEN = 'ia-cloud-seen', CHANGES = 'ia-cloud-changes', LIVE_MS = 4000;
 const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -95,12 +97,16 @@ export function createAccount(api) {
   // ! and nothing to tap, and the send goes as soon as the iPad is back online (the 'online' listener).
   const OFFLINE = "Saved on this device. Your account catches up when you're back online";
   const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  // The server keeps one project per free account (supabase/paywall.sql). When it says no to another,
+  // the project stays on this device exactly as it is, and the account's own copies are untouched.
+  let planNo = false;
+  const notThere = (words) => new Error(PLAN && planNo ? 'The free plan keeps one project in your account. This one is saved on this device.' : words);
   async function openFix() { try { await ready(); } catch (e) { api.toast(plainError(e)); return; } open(); show(user() ? 'fix' : 'signin'); }
 
   function ready() {
     if (!cloudReady) cloudReady = openCloud().then((c) => {
       cloud = c;
-      c.onChange((u, event) => { renderBtn(); if (event === 'USER_UPDATED') return; if (u) afterSignIn(event); else { setBind(null); ls.set(FOLLOW, null); ls.set(ASKED, null); if (!root.hidden) show('signin'); } });
+      c.onChange((u, event) => { renderBtn(); if (event === 'USER_UPDATED') return; if (PLAN && api.planUser) api.planUser(); if (u) afterSignIn(event); else { setBind(null); ls.set(FOLLOW, null); ls.set(ASKED, null); if (!root.hidden) show('signin'); } });
       renderBtn(); return c;
     }).catch((e) => { cloudReady = null; throw e; });
     return cloudReady;
@@ -190,7 +196,7 @@ export function createAccount(api) {
     if (myBind() && myBind().sig === currentSig()) { status('Saved to your account'); maybeBackup(); return; }
     if (offline()) { clearTimeout(retry); retry = 0; status(OFFLINE); return; }
     if (myBind() && blankOverReal()) { status(api.looksBlank(api.snapshot().state) ? 'Not sent: only samples here, so your account copy is kept. Tap to open it' : 'Not sent, so your account copy is kept. Tap to choose', true, true); return; }
-    pushing = true; status('Saving to your account');
+    pushing = true; if (PLAN) planNo = false; status('Saving to your account');
     let gone = false;
     // pictures going up, said on the line and in Put it in your account while they go
     const progress = (sent, total) => { sending = sent < total ? `Sending your pictures: ${sent} of ${total}` : ''; status(sending ? 'Saving to your account: ' + sent + ' of ' + total + ' pictures' : 'Saving to your account'); if (onSending) onSending(sending); };
@@ -223,7 +229,7 @@ export function createAccount(api) {
         if (!p.shared) {
           // changed on another of this person's devices as well: keep both, this one as its own project
           const copyName = cutText(name + ' (' + deviceName() + ')', 80);
-          const c = await cloud.create(state, snap.images, copyName, doneSet());
+          const c = await cloud.create(state, snap.images, copyName, doneSet(), PLAN ? { safetyOf: b.id } : undefined);
           setBind({ uid: user().id, id: c.id, rev: c.rev, sig, name: c.name, shared: false, mine: true }); setBase(c.id, json);
           api.toast(`This project was also changed on another device. Both are in your account: this one is "${c.name}".`);
           break;
@@ -242,6 +248,7 @@ export function createAccount(api) {
       if (!gone) status(myBind() && myBind().sig === currentSig() ? 'Saved to your account' : 'Saving to your account');
       if (!gone && myBind() && myBind().sig === currentSig()) maybeBackup();
     } catch (e) {
+      if (PLAN && e && e.plan) { planNo = true; setBind(null); follow(false); clearTimeout(retry); retry = 0; stuck = ''; status('Saved on this device only'); if (api.planNeeded) api.planNeeded('projects'); return; }
       if (offline()) { status(OFFLINE); clearTimeout(retry); retry = 0; return; }
       stuck = await whyNot(e);
       status(STUCK, true, true);
@@ -488,7 +495,7 @@ export function createAccount(api) {
   async function makeInvite(role = 'edit') {
     if (!myBind()) { follow(true); ls.set(ASKED, user().id); await push(); }
     let b = myBind();
-    if (!b) throw new Error('Could not reach your account. Try again in a moment.');
+    if (!b) throw notThere('Could not reach your account. Try again in a moment.');
     if (b.mine === false) throw new Error('Only the person who owns this project can invite people.');
     if (!b.shared) {
       await push();
@@ -520,7 +527,7 @@ export function createAccount(api) {
     }
     if (myBind()) { pull(true); status(myBind().sig === currentSig() ? 'Saved to your account' : 'Saving to your account'); if (myBind().sig !== currentSig()) push(); if (!root.hidden && view === 'signin') show('home'); return; }
     if (following()) { push(); if (!root.hidden && view === 'signin') show('home'); return; }
-    if (pendingShare) { const s = pendingShare; pendingShare = null; follow(true); ls.set(ASKED, u.id); await push(); close(); api.toast(myBind() ? `"${s}" is saved to your account.` : 'Signed in. Your account could not be reached just now; it will try again.'); return; }
+    if (pendingShare) { const s = pendingShare; pendingShare = null; follow(true); ls.set(ASKED, u.id); await push(); close(); api.toast(myBind() ? `"${s}" is saved to your account.` : PLAN && planNo ? `"${s}" is saved on this device. The free plan keeps one project in your account.` : 'Signed in. Your account could not be reached just now; it will try again.'); return; }
     if (!asked()) { if (!resetting) { open(); show('move'); } return; }
     status('Saved on this device only');
     if (!root.hidden && view === 'signin') show('home');
@@ -615,7 +622,7 @@ export function createAccount(api) {
     const snap = api.snapshot(), n = countText(snap.state), name = api.projectName();
     const shelfBox = h('input', { type: 'checkbox', id: 'acctShelf' });
     const shelfRow = h('label', { class: 'acct-check', for: 'acctShelf', hidden: true }, shelfBox, h('span', { text: '' }));
-    import('./shelf.js').then(async ({ openProjectShelf }) => { try { const s = await openProjectShelf(); const rows = await s.list(); s.close(); if (rows.length) { shelfRow.hidden = false; shelfRow.querySelector('span').textContent = `Also add the ${rows.length} project${rows.length === 1 ? '' : 's'} saved in Projects on this device`; shelfRow.dataset.n = rows.length; } } catch (e) { /* no shelf */ } });
+    if (!(PLAN && api.planFull && !api.planFull())) import('./shelf.js').then(async ({ openProjectShelf }) => { try { const s = await openProjectShelf(); const rows = await s.list(); s.close(); if (rows.length) { shelfRow.hidden = false; shelfRow.querySelector('span').textContent = `Also add the ${rows.length} project${rows.length === 1 ? '' : 's'} saved in Projects on this device`; shelfRow.dataset.n = rows.length; } } catch (e) { /* no shelf */ } });
     const done = () => { ls.set(ASKED, user().id); };
     put(header('Signed in'),
       h('p', { text: `Add what is on this device to your account? "${name}" has ${n}.` }),
@@ -625,10 +632,10 @@ export function createAccount(api) {
         h('button', { class: 'btn primary', type: 'button', text: 'Add to my account', onclick: () => run(async () => {
           follow(true);
           await push();
-          if (!myBind()) throw new Error('Could not reach your account. Your work is still saved on this device. Try again in a moment.');
+          if (!myBind()) { if (PLAN && planNo) { done(); show('home'); msg(notThere('').message); return; } throw new Error('Could not reach your account. Your work is still saved on this device. Try again in a moment.'); }
           if (shelfBox.checked) {
             const { openProjectShelf } = await import('./shelf.js'); const s = await openProjectShelf();
-            try { for (const r of await s.list()) { const row = await s.get(r.id); if (row) await cloud.create(row.state, row.images, row.name, doneSet()); } } finally { s.close(); }
+            try { for (const r of await s.list()) { const row = await s.get(r.id); if (row) await cloud.create(row.state, row.images, row.name, doneSet()); } } catch (e) { if (!(PLAN && e && e.plan)) throw e; done(); show('home'); msg(plainError(e)); return; } finally { s.close(); }
           }
           done(); show('home'); msg('Added to your account.', true);
         }) }),
@@ -638,7 +645,7 @@ export function createAccount(api) {
   // A copy of the project on screen, as this person's own project in their account: theirs to
   // change freely (also for someone who can only comment on the shared one). The shared project
   // stays as it is for everyone else; this screen moves to the copy.
-  const copyBtn = () => h('button', { class: 'btn', type: 'button', id: 'acctCopy', text: 'Make my own copy', onclick: () => run(makeCopy) });
+  const copyBtn = () => h('button', { class: 'btn', type: 'button', id: 'acctCopy', text: 'Make my own copy', onclick: () => run(async () => { if (PLAN && api.planMayAdd && !(await api.planMayAdd())) return; await makeCopy(); }) });
   // the names of the people on the shared project on screen, for @mentions; fetched now and then
   let knownPeople = { id: null, names: [], at: 0 }, peopleAsking = false;
   function people() {
@@ -738,7 +745,7 @@ export function createAccount(api) {
       // k === 'both': the account holds other real work
       const keepBoth = go('Keep both', async () => {
         const snap = api.snapshot(), json = JSON.stringify(snap.state);
-        const c = await cloud.create(JSON.parse(json), snap.images, cutText(api.projectName() + ' (' + deviceName() + ')', 80), doneSet());
+        const c = await cloud.create(JSON.parse(json), snap.images, cutText(api.projectName() + ' (' + deviceName() + ')', 80), doneSet(), PLAN && myBind() ? { safetyOf: myBind().id } : undefined);
         setBind({ uid: user().id, id: c.id, rev: c.rev, sig: sigOf(json), name: c.name, shared: false, mine: true }); setBase(c.id, json); follow(true);
         doneNow(`Both are in your account now. This one is "${c.name}".`);
       }, 'acctFixBoth');
@@ -776,7 +783,7 @@ export function createAccount(api) {
       ? h('div', { class: 'acct-here' }, h('p', { text: `"${api.projectName()}" is saved on this device but not in your account yet.` }), h('button', { class: 'btn primary', type: 'button', id: 'acctFixGo', text: 'Put it in my account', onclick: () => show('fix') }))
       : b
       ? h('p', { class: 'acct-here good', text: safe ? `"${b.name}" is saved to your account.` : `"${b.name}" is saving to your account.` })
-      : h('div', { class: 'acct-here' }, h('p', { text: `"${api.projectName()}" is only on this device.` }), h('button', { class: 'btn primary', type: 'button', text: 'Save it to my account', onclick: () => run(async () => { follow(true); ls.set(ASKED, u.id); await push(); if (!myBind()) throw new Error('Could not reach your account. Try again in a moment.'); show('home'); msg('Saved to your account.', true); }) }));
+      : h('div', { class: 'acct-here' }, h('p', { text: `"${api.projectName()}" is only on this device.` }), h('button', { class: 'btn primary', type: 'button', text: 'Save it to my account', onclick: () => run(async () => { follow(true); ls.set(ASKED, u.id); await push(); if (!myBind()) throw notThere('Could not reach your account. Try again in a moment.'); show('home'); msg('Saved to your account.', true); }) }));
     // working on the project on screen together with someone
     const people = h('div', { class: 'acct-list' });
     const changed = lastChanges();
@@ -794,12 +801,14 @@ export function createAccount(api) {
           h('div', { class: 'acct-row' }, h('button', { class: 'btn primary', type: 'button', id: 'acctInvite', text: 'Invite someone', onclick: () => show('inviteRole') }), changedBtn, b && b.shared ? copyBtn() : null));
     put(header('Your account'),
       h('p', { class: 'muted', text: `Signed in as ${cloud.displayName(u)}${u.email ? ' (' + u.email + ')' : ''}` }),
-      here, together, h('h3', { class: 'shHead', text: 'Your projects' }), list,
-      h('div', { class: 'acct-row' }, h('button', { class: 'btn', type: 'button', text: 'New project', onclick: () => run(async () => {
+      here, PLAN && api.planRow ? api.planRow() : null, together, h('h3', { class: 'shHead', text: 'Your projects' }), list,
+      h('div', { class: 'acct-row' }, h('button', { class: 'btn', type: 'button', id: PLAN ? 'acctNew' : null, text: 'New project', onclick: () => run(async () => {
+        if (PLAN && api.planMayAdd && !(await api.planMayAdd())) return;
         if (b) await push();
         const keep = !(myBind() && myBind().sig === currentSig());
         await api.newProject('New project', { keepCopy: keep });
         setBind(null); follow(true); await push(); close();
+        if (PLAN && planNo) return;
         api.toast('New project started in your account.' + (keep ? ' What was on screen is kept in Projects on this device.' : ''));
       }) })),
       msgEl,
@@ -1011,7 +1020,7 @@ export function createAccount(api) {
           const safe = myBind() && myBind().sig === currentSig();
           await api.open(s.state, s.images, s.name, { keepCopy: !safe, reason: 'Before opening a project someone sent' });
           setBind(null);
-          if (user()) { follow(true); ls.set(ASKED, user().id); await push(); close(); api.toast(`Opened "${s.name}" and saved it to your account.`); }
+          if (user()) { follow(true); ls.set(ASKED, user().id); await push(); close(); api.toast(PLAN && planNo ? `Opened "${s.name}". It is saved on this device.` : `Opened "${s.name}" and saved it to your account.`); }
           else { pendingShare = s.name; mode = 'create'; show('signin', `"${s.name}" is open on this device. Make a free account to keep it and open it on your other devices.`); }
           api.saveNow();
         }) }),
@@ -1058,6 +1067,14 @@ export function createAccount(api) {
 
   return {
     configured: true, saved, start, unbind, sendLink,
+    // what the paid plan's screens need from the account (src/paywall.js)
+    ...(PLAN ? { plan: {
+      uid: () => (user() ? user().id : null), reached: () => !!cloud,
+      ask: async () => { await ready(); return cloud.plan(); },
+      call: async (body) => { await ready(); return cloud.planDo(body); },
+      signIn: async (m, note) => { try { await ready(); } catch (e) { api.toast(plainError(e)); return; } if (user()) { api.planUser(); return; } mode = m === 'signin' ? 'signin' : 'create'; open(); show('signin', note); },
+      inTheWay: () => !root.hidden && (busy || ['signin', 'code', 'move', 'busy', 'reset', 'shared'].includes(view)), closePanel: () => close(),
+    } } : {}),
     status: () => ({ configured: true, signedIn: !!user(), user: user() ? { id: user().id, email: user().email } : null, bind: myBind(), following: following(), view, open: !root.hidden, text: lastStatus, pushing, stuck, fix: stuckOn }),
     showFix: () => openFix(),
     // the daily backups in this account, newest first, and one of them opened with its pictures

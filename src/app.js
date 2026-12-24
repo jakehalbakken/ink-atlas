@@ -31,7 +31,7 @@ import * as SS from './sleeve-sheet.js';
 import { openShelf, openProjectShelf, stepName } from './shelf.js';
 import { tatText } from './tattoo-count.js';
 import { createAccount } from './account.js';
-import { emailCodes } from './cloud.js';
+import { emailCodes, cloudConfigured } from './cloud.js';
 import { openPlanning } from './planning.js';
 import { openLayers, dropEmptyGroups } from './layers.js';
 import { thumbImg, thumbStats, thumbsIdle, sameThumb } from './thumbs.js';
@@ -7254,7 +7254,7 @@ $('#openPlanning').addEventListener('click',oneAtATime(async()=>{
 $('#openProjects').addEventListener('click', oneAtATime(async () => {
  cancelGesture();toggle('#planMenu',false);
  try {
-  const result = await openShelf({ current: async () => ({state,images:await usedData()}), currentName:state.projectName || 'My tattoos' });
+  const result = await openShelf({ current: async () => ({state,images:await usedData()}), currentName:state.projectName || 'My tattoos', mayAdd: paywall ? () => paywall.mayAdd() : null });
   if (!result) return;
   snapshot();
   if (result.action === 'new') { state = freshState(); state.projectName='New project'; selectedId=null; }
@@ -9253,6 +9253,21 @@ function tick(now) {
   startAccount();
   offerKeptCleanup();
 })();
+/* ---------- the paid plan (src/paywall.js) ---------- */
+// Switched off in vite.config.js, and then none of it is in the built app. The preview copy can show
+// it with ?paywall=try, with a pretend account and no payment.
+let paywall = null;
+if (__PAYWALL__ || __PAYWALL_TRY__) {
+  const trying = __PAYWALL_TRY__ && new URLSearchParams(location.search).get('paywall') === 'try';
+  if (trying || (__PAYWALL__ && cloudConfigured)) (async () => {
+    const { startPaywall } = await import('./paywall.js');
+    const door = trying ? (await import('./plan-demo.js')).demoDoor(() => paywall) : null;
+    // projects with work in them: the one on screen, and the saved ones that aren't copies the app kept by itself
+    const projects = async () => { const shelf = await openProjectShelf(); try { return (looksBlank(state) ? 0 : 1) + (await shelf.list()).filter((r) => (r.real || r.waiting) && !/^Before /.test(r.name)).length; } finally { shelf.close(); } };
+    paywall = startPaywall({ account: () => (trying ? { plan: door } : account), toast: (...a) => toast(...a), saveNow: () => save(), projects });
+    window.__ink.paywall = () => paywall.state(); // for the checks
+  })().catch((e) => console.warn('paywall', e));
+}
 /* ---------- your account (src/account.js, src/cloud.js) ---------- */
 // The project on screen stays on this device first; the account keeps a second copy in step.
 function startAccount() {
@@ -9320,6 +9335,8 @@ function startAccount() {
       toast(`Your ${list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0]} came over from your account.`);
       return changed;
     },
+    // the paid plan's part of Your account, only in a build with it switched on (src/paywall.js)
+    ...(__PAYWALL__ ? { planUser: () => { if (paywall) paywall.signedIn(); }, planFull: () => !paywall || paywall.full(), planMayAdd: () => !paywall || paywall.mayAdd(), planNeeded: (why) => { if (paywall) paywall.needed(why); }, planRow: () => (paywall ? paywall.accountRow() : null) } : {}),
     busy: () => !!suggesting || !!spotPeek || !!gest || pts.size > 0 || (!!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && !document.getElementById('account')?.contains(document.activeElement)),
   });
   account.start();

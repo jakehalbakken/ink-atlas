@@ -16,6 +16,9 @@ import { cutText } from './text-fit.js';
 
 import { dayKey, backupName, parseBackupName, toPrune, listBackups, backupBody, readBackupBody } from './backups.js';
 
+// The paid plan's switch (vite.config.js). While it is off, nothing about it is in the built app.
+const PLAN = __PAYWALL__;
+
 const URL_ = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 // Emailed codes need the project's own email sender (Supabase's built-in one only reaches the
@@ -49,6 +52,8 @@ const plain = (e) => {
   if (/unable to validate email|invalid email/i.test(m)) return 'That email address does not look right.';
   if (/signups not allowed for otp|user not found/i.test(m)) return 'There is no account with that email yet. Make one with New here.';
   if (/invite no longer works/i.test(m)) return 'That invite no longer works. Ask for a new one.';
+  if (PLAN && /PLAN_NEEDED projects/.test(m)) return 'The free plan keeps one project in your account. This one is saved on this device.';
+  if (PLAN && /PLAN_NEEDED/.test(m)) return 'Making new links and invites is part of the paid plan. Ones you already sent keep working.';
   if (/only the owner can do that/i.test(m)) return 'Only the person who owns this project can do that.';
   if (/not change the tattoos/i.test(m)) return 'You can comment and answer on this project, but not change the tattoos.';
   if (/column .*(role|summary)|summary.*(does not exist|not find)|could not find.*(role|summary)/i.test(m)) return 'This needs the latest account setup. Ask the owner of this Ink Atlas to run the setup step again.';
@@ -59,7 +64,7 @@ const check = ({ data, error }) => { if (error) throw new Error(plain(error)); r
 // A failed step of a send, in plain words: step says which (a picture, the project), net whether the
 // line dropped or the account was slow, as against the account refusing it.
 const NO_LINE = /No connection to your account|took too long to answer/;
-export function stepError(e, step) { const m = plain(e), err = new Error(m); err.step = step; err.net = NO_LINE.test(m); return err; }
+export function stepError(e, step) { const m = plain(e), err = new Error(m); err.step = step; err.net = NO_LINE.test(m); if (PLAN) err.plan = /PLAN_NEEDED/.test(String((e && e.message) || e)); return err; }
 export const sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 const stepCheck = (res, step) => { if (res.error) throw stepError(res.error, step); return res.data; };
 
@@ -71,8 +76,9 @@ function timedFetch(input, init = {}) {
   const url = typeof input === 'string' ? input : (input && input.url) || '';
   if (/\/storage\/v1\//.test(url) || init.signal || typeof AbortController === 'undefined') return fetch(input, init);
   // a big project goes up as one request: it gets a second more for every 100 KB it carries
+  // (and the payment service talks to Stripe a few times before it answers)
   const size = typeof init.body === 'string' ? init.body.length : 0;
-  const c = new AbortController(), t = setTimeout(() => c.abort(), ACCOUNT_WAIT_MS + Math.min(120000, Math.round(size / 100)));
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ACCOUNT_WAIT_MS + (PLAN && /\/functions\/v1\//.test(url) ? 30000 : 0) + Math.min(120000, Math.round(size / 100)));
   return fetch(input, { ...init, signal: c.signal }).catch((e) => { throw c.signal.aborted ? new TypeError('Load failed: the account did not answer in time') : e; }).finally(() => clearTimeout(t));
 }
 // Gives up on a promise after ms, with the plain no-connection message.
@@ -201,6 +207,17 @@ export async function openCloud() {
     async refreshUser() { const { data, error } = await sb.auth.getUser(); if (!error && data && data.user && user && data.user.id === user.id) user = data.user; },
     async signOut() { const { error } = await sb.auth.signOut({ scope: 'local' }); if (error) throw new Error(plain(error)); user = null; },
 
+    // The paid plan: what the server says about this account, and the function that talks to Stripe
+    ...(PLAN ? {
+      async plan() { uid(); return check(await sb.rpc('my_plan')); },
+      async planDo(body) {
+        uid(); const { data, error } = await sb.functions.invoke('plan', { body });
+        if (!error) return data;
+        let words = ''; try { words = (await error.context.json()).error; } catch (e) { /* no answer to read */ }
+        throw new Error(typeof words === 'string' && words ? words : plain(error.context || error));
+      },
+    } : {}),
+
     // Projects -------------------------------------------------------------
     // Each row says whether it is mine (I own it) or one I joined (shared by owner_name).
     // summary (every project at a glance) comes from the server; an account set up before it
@@ -238,8 +255,9 @@ export async function openCloud() {
     async create(state, images, name, done, opts = {}) {
       const me = uid(), r = row(state, images, name);
       await uploadArtwork('artwork', me, images, r.image_keys, done, opts.progress);
-      const step = `saving the project (${sizeText(JSON.stringify(r).length)})`;
-      try { return stepCheck(await sb.from('projects').insert({ ...r, edited_by: this.displayName() || null }).select('id,name,rev,updated_at').single(), step); } catch (e) { throw e.step ? e : stepError(e, step); }
+      const step = `saving the project (${sizeText(JSON.stringify(r).length)})`, second = {};
+      if (PLAN && opts.safetyOf) second.safety_of = opts.safetyOf; // the second copy of a project changed on two devices
+      try { return stepCheck(await sb.from('projects').insert({ ...r, edited_by: this.displayName() || null, ...second }).select('id,name,rev,updated_at').single(), step); } catch (e) { throw e.step ? e : stepError(e, step); }
     },
     // Saves only if nobody else saved since `rev`. Returns the new row, or { conflict: true }.
     // opts.shared: the artwork goes to the project's shared folder. opts.mine false: someone

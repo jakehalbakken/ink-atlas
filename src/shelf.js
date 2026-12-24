@@ -80,10 +80,12 @@ export async function openProjectShelf() {
   };
 }
 
+// mayAdd (the paid plan, only while it is switched on): asked before one more project is made here.
+// Opening, renaming, archiving and putting back never ask.
 // Returns null, {action:'new'}, or {action:'open', project:{id,name,state,images,...}}.
 // Before leaving, it keeps an independent copy of current(). Caller still owns
 // validation, migration and replacing its active state, and must await that work.
-export async function openShelf({current, currentName = 'Current project'} = {}) {
+export async function openShelf({current, currentName = 'Current project', mayAdd = null} = {}) {
   if (typeof current !== 'function') throw new Error('A current-project snapshot is required.');
   const shelf = await openProjectShelf();
   return new Promise((resolve) => {
@@ -142,7 +144,7 @@ export async function openShelf({current, currentName = 'Current project'} = {})
         line.append(icon,text,primary,more);
         actions.className='is-actions';actions.hidden=openMore!==row.id;
         const fill=()=>{actions.replaceChildren();
-          actions.append(button('Duplicate',async()=>{const c=await shelf.duplicate(row.id);await render();say(`Saved a separate copy called ${c.name}.`);}));
+          actions.append(button('Duplicate',async()=>{if(mayAdd&&!await mayAdd())return;const c=await shelf.duplicate(row.id);await render();say(`Saved a separate copy called ${c.name}.`);}));
           actions.append(button('Rename',async()=>{actions.replaceChildren();const input=document.createElement('input');input.value=row.name;input.maxLength=80;input.setAttribute('aria-label','Project name');const save=button('Save name',async()=>{const was=row.name,now=(await shelf.rename(row.id,input.value)).name;await render();say(now===was?`It is already called ${now}.`:`Renamed to ${now}.`);},'primary');input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save.click();}};actions.append(input,save,button('Cancel',async()=>fill()));input.focus();}));
           if(!archived) actions.append(button('Archive',async()=>{await shelf.archive(row.id);openMore=null;await render();},'danger'));
         };fill();
@@ -151,9 +153,9 @@ export async function openShelf({current, currentName = 'Current project'} = {})
       }
     }
     $('[data-close]').onclick=()=>finish(null);
-    $('[data-save]').onclick=()=>run(async()=>{await shelf.create($('[data-name]').value,await current());archived=false;$('[data-archive]').setAttribute('aria-pressed','false');await render();say('Saved a copy on this device.');});
+    $('[data-save]').onclick=()=>run(async()=>{if(mayAdd&&!await mayAdd())return;await shelf.create($('[data-name]').value,await current());archived=false;$('[data-archive]').setAttribute('aria-pressed','false');await render();say('Saved a copy on this device.');});
     $('[data-name]').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('[data-save]').click();}});
-    $('[data-new]').onclick=()=>run(async()=>{await keepCurrent();busy=false;finish({action:'new'});});
+    $('[data-new]').onclick=()=>run(async()=>{if(mayAdd&&!await mayAdd())return;await keepCurrent();busy=false;finish({action:'new'});});
     $('[data-archive]').onclick=()=>run(async()=>{archived=!archived;openMore=null;$('[data-archive]').setAttribute('aria-pressed',String(archived));await render();});
     const key = (e) => { if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(null);} if(e.key==='Tab'){const els=[...root.querySelectorAll('button:not(:disabled),input')];const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}} };
     document.addEventListener('keydown',key);

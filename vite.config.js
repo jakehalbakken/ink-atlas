@@ -42,6 +42,11 @@ function visionVersion() {
 // the built site goes to dist/ . base is the GitHub Pages project path.
 // VITE_PREVIEW=1 builds the preview copy (see src/preview.js and the deploy workflow)
 const PREVIEW = process.env.VITE_PREVIEW === '1';
+// The paid plan's switch. false: no trace of it is in the live build and everything works for everyone.
+// true: src/paywall.js is in, and the server decides who has paid. Turn it on only after
+// docs/paywall.md is done, in the same deploy that adds it to New to try. VITE_PAYWALL=1 is for the checks.
+const PAYWALL_ON = false;
+const PAYWALL = PAYWALL_ON || process.env.VITE_PAYWALL === '1';
 const VISION_CACHE = (PREVIEW ? 'ink-atlas-preview-vision-' : 'ink-atlas-vision-') + visionVersion();
 export default defineConfig({
   root: 'src',
@@ -49,7 +54,7 @@ export default defineConfig({
   // when this copy was built, shown at the foot of New to try so a stale copy is easy to spot
   // BUILD_TIME (the commit's own time, set by the deploy) keeps a rebuild of the same commit byte for byte
   // the same, so publishing a preview never makes the live app think it has an update.
-  define: { __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()), __VISION_CACHE__: JSON.stringify(VISION_CACHE) },
+  define: { __BUILD_TIME__: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()), __VISION_CACHE__: JSON.stringify(VISION_CACHE), __PAYWALL__: JSON.stringify(PAYWALL), __PAYWALL_TRY__: JSON.stringify(PREVIEW) },
   publicDir: resolve(projectRoot, 'public'),
   build: {
     outDir: resolve(projectRoot, 'dist'),

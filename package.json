@@ -12,7 +12,8 @@
     "icons": "node tools/icons.mjs",
     "shot": "node tools/shot.mjs",
     "uv": "python3 -I tools/uv.py data-src src/body-uv.js",
-    "build:accounts-test": "VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-accounts --emptyOutDir"
+    "build:accounts-test": "VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-accounts --emptyOutDir",
+    "build:paywall-test": "VITE_PAYWALL=1 VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-paywall --emptyOutDir"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.32",
