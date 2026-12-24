@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 export default async function(p){
  const wait=(n=400)=>new Promise(r=>setTimeout(r,n));
  await p.waitForFunction(()=>window.__ink&&window.__ink.ready());await wait(1200);
- await p.setViewport({width:820,height:1180,deviceScaleFactor:1,hasTouch:true});await wait(700);
+ await p.setViewport({width:820,height:1180,deviceScaleFactor:1,hasTouch:true});await p.waitForFunction(()=>window.__ink&&window.__ink.ready()&&window.__ink.state().tattoos.length>1,{timeout:30000});await wait(700); // turning touch on loads the page again
  const send=(list)=>p.evaluate(list=>{const c=document.querySelector('#stage canvas');for(const [type,id,x,y] of list)c.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true,button:0,buttons:type==='pointerup'?0:1}));},list);
  const cam=()=>p.evaluate(()=>({...window.__ink.goal}));
  const sun=await p.evaluate(()=>window.__ink.state().tattoos.find(t=>/Sunburst/.test(t.name)).id);
@@ -70,7 +70,9 @@ export default async function(p){
  await send([['pointerdown',13,600,300],['pointerup',13,600,300]]);await wait(200);
  assert.equal(await p.$eval('#lookMenu',e=>e.hidden),true,'touching the body closes it');
  await p.evaluate(()=>window.__ink.setAging(10));await wait(200);
- assert.equal(await p.$eval('#lookBtn',e=>e.textContent),'Preview: 10 years','Preview says what is on');
+ // where the longer name leaves no room for the words, the button is filled in and its spoken name says it (fitLookLabel)
+ const look=await p.$eval('#lookBtn',e=>({text:e.textContent,said:e.getAttribute('aria-label'),on:e.classList.contains('active')}));
+ assert.ok(look.on&&look.said==='Preview: 10 years'&&['Preview','Preview: 10 years'].includes(look.text),'Preview says what is on '+JSON.stringify(look));
  await p.evaluate(()=>window.__ink.setAging(0));
  console.log('PASS t48 keep view: tap keeps zoom and angle, panel never hides the tapped tattoo, wobbly pan stays a pan, leftover finger ignored, panels fade while moving, one Preview button');
 }

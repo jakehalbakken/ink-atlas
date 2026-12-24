@@ -983,9 +983,9 @@ export function createAccount(api) {
     put(header('Delete my account', () => show('home')),
       h('p', { text: `This deletes the account for ${user().email || 'you'}. It cannot be undone.` }),
       h('h3', { class: 'shHead', text: 'What goes' }),
-      h('ul', { class: 'acct-ul' }, li('Every project in your account, and the pictures in them'), li('The daily backups'), li('Links you sent, which stop working'), li('Your sign-in, name and settings'), li('Projects you own, for everyone you invited')),
+      h('ul', { class: 'acct-ul' }, li('Every project in your account, and the pictures in them'), li('The daily backups'), li('Links you sent, which stop working'), li('Your name and settings'), li('Projects you own, for everyone you invited')),
       h('h3', { class: 'shHead', text: 'What stays' }),
-      h('ul', { class: 'acct-ul' }, li('What is on this device now, until you remove it'), li("Comments you made on someone else's project")),
+      h('ul', { class: 'acct-ul' }, li('What is on this device now, until you remove it'), li("Comments you made on someone else's project"), li('For now, your email address on the list of sign-ins, and pictures from projects you invited people to, which nobody can open any more. Write to hello@inkitthrough.com to have those removed')),
       api.backup ? h('div', { class: 'acct-row' }, h('button', { class: 'btn', type: 'button', id: 'acctDeleteBackup', text: 'Save a backup of this project first', onclick: () => { close(); api.backup(); } })) : null,
       h('form', { class: 'acct-form', onsubmit: (e) => { e.preventDefault(); if (go.disabled) return; run(async () => {
         const was = go.textContent; word.disabled = true;
@@ -997,7 +997,7 @@ export function createAccount(api) {
         stuck = ''; stuckOn = false; for (const k of Object.keys(localStorage)) if (/^ia-(cloud-|prefs-|auth)/.test(k)) ls.set(k, null);
         status('Saved on this device'); renderBtn(); close();
         const rest = r.left ? ` ${r.left} picture${r.left === 1 ? '' : 's'} from shared projects could not be removed, and nobody can open ${r.left === 1 ? 'it' : 'them'} any more.` : '';
-        api.toast(r.login && !r.left ? 'Your account is deleted. What is on this device is still here.' : `Your projects, links and backups are deleted.${rest}${r.login ? '' : ' Your email address is still on the list of sign-ins until the owner of Ink It Through removes it.'}`);
+        api.toast(r.login && !r.left ? 'Your account is deleted. What is on this device is still here.' : `Your projects, links and backups are deleted.${rest}${r.login ? '' : ' Your email address is still on the list of sign-ins. Write to hello@inkitthrough.com to have it removed.'}`);
       }); } }, h('label', { class: 'muted', for: 'acctDeleteWord', text: 'Type DELETE to confirm' }), word, go),
       msgEl);
   }

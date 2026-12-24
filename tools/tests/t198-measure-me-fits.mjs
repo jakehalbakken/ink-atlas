@@ -40,6 +40,8 @@ export default async function (p) {
     }
     // turning the iPad mid-way keeps them in reach too
     await p.setViewport({ width: h, height: w, hasTouch: true, deviceScaleFactor: 1 }); await wait(600);
+    // a slow machine draws the turned screen up to a second late
+    await p.waitForFunction((n) => { const m = document.querySelector('#measureMe .modal').getBoundingClientRect(); return innerWidth === n && m.left >= 0 && m.right <= innerWidth + 1; }, { timeout: 8000 }, h).catch(() => {});
     for (const b of await foot()) assert.ok(b.inside && b.hit, `${h}x${w} after turning: ${b.t} is in reach`);
     // Back keeps the typed number
     for (let k = 0; k < 2; k++) { const back = (await foot()).find((b) => b.t === 'Back'); await p.mouse.click(back.x, back.y); await wait(400); }

@@ -23,9 +23,11 @@ export default async function (p) {
   const b = await p.$eval('#pasteArt', (e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, label: e.textContent, shown: !!e.offsetParent }; });
   assert.ok(b.shown && b.w >= 44 && b.h >= 44, 'Paste in Layers, 44 pt ' + JSON.stringify(b));
   const s0 = await st(), undo0 = await p.evaluate(() => window.__ink.undoLen());
+  // a picture takes a moment to come in, longer on a slow machine
+  const more = (n) => p.waitForFunction((k) => window.__ink.state().tattoos.length >= k, { timeout: 15000 }, s0.tattoos.length + n).catch(() => {});
 
   // a keyboard paste of one picture
-  await p.evaluate(() => window.pasteEvent('one')); await wait(2000);
+  await p.evaluate(() => window.pasteEvent('one')); await more(1); await wait(300);
   let s1 = await st();
   assert.equal(s1.tattoos.length, s0.tattoos.length + 1, 'one new tattoo');
   const t1 = s1.tattoos[s1.tattoos.length - 1];
@@ -37,7 +39,7 @@ export default async function (p) {
 
   // the Paste button reads the clipboard (stubbed, as the iPad would after its own Paste tap)
   await p.evaluate(() => { const blob = window.png(true); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read: async () => [{ types: ['text/html', 'image/png'], getType: async (t) => (t === 'image/png' ? blob : new Blob(['<img src="x">'], { type: 'text/html' })) }] } }); window.toasts = []; });
-  await p.click('#pasteArt'); await wait(2500);
+  await p.click('#pasteArt'); await more(1); await p.waitForFunction(() => window.toasts.join(' ').includes('separate designs'), { timeout: 15000 }).catch(() => {});
   const s2 = await st();
   assert.equal(s2.tattoos.length, s0.tattoos.length + 1, 'the button brings it in');
   assert.ok((await p.evaluate(() => window.toasts.join(' | '))).includes('separate designs'), 'a sheet offers Split them');
