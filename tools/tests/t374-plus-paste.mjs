@@ -1,7 +1,7 @@
 // The plus offers Paste a picture (2026-12-24, Jake: "when you click the plus, the paste the picture option
 // is not even there, and it should be"). Every plus asks first: Photo or file, or Paste a picture. Checked
 // with an empty project and a full one, Layers open and folded, on the simple screen and with every tool, on
-// an iPad both ways up and a phone; signed in too when run on the accounts build (as t81).
+// an iPad both ways up and a phone; signed in too when run on the accounts build (as t81; PART=in for that alone).
 import assert from 'node:assert/strict';
 export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
@@ -37,14 +37,15 @@ export default async function (p) {
       await p.click('#add'); await p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await menu(false, 'a tap elsewhere closes it'); assert.equal(await count(), n);
     }
   };
-  await ready(); await run('signed out', [['on its side', 1180, 820], ['upright', 820, 1180], ['phone', 390, 844]], ['1', '0']);
+  await ready(); if (process.env.PART !== 'in') await run('signed out', [['on its side', 1180, 820], ['upright', 820, 1180], ['phone', 390, 844]], ['1', '0']);
   if (await p.evaluate(() => document.querySelector('#accountBtn').getClientRects().length > 0)) {
     const { startFakeSupabase } = await import('../fake-supabase.mjs'), fake = await startFakeSupabase({ port: 54329 });
     try {
       await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready();
       await p.click('#accountBtn'); await p.waitForSelector('#account input[type=email]'); await wait(200);
       await p.type('#account input[autocomplete=name]', 'Jake'); await p.type('#account input[type=email]', 'jake@example.com'); await p.type('#account input[type=password]', 'tattoos1'); await p.click('#account button[type=submit]');
-      await p.waitForFunction(() => window.__ink.account().signedIn, { timeout: 20000 }); await wait(500); await p.click('#account .acct-close'); await run('signed in', [['on its side', 1180, 820], ['upright', 820, 1180]], ['1']);
+      await p.waitForFunction(() => window.__ink.account().signedIn, { timeout: 20000 }); await p.waitForFunction(() => window.__ink.account().view === 'move', { timeout: 20000 });
+      await p.evaluate(() => [...document.querySelectorAll('#account button')].find((b) => b.textContent === 'Not now').click()); await wait(400); await p.click('#account .acct-close'); await run('signed in', [['on its side', 1180, 820], ['upright', 820, 1180]], ['1']);
     } finally { await fake.stop(); }
   }
   console.log('PASS t374 every plus offers Paste a picture');
