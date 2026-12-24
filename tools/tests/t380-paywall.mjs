@@ -50,7 +50,7 @@ export default async function (p) {
     /* make an account from the sheet, then pay */
     await tap('cUsdz'); await sheet('offer');
     let t = await words(); check('plain prices', t.includes('$59.99') && t.includes('$9.99') && t.includes('Saves 49%') && t.includes('every year until you cancel'), t);
-    await tap('planPick-month'); check('the button says what it costs', (await p.$eval('#planBuy', (e) => e.textContent)) === 'Get Ink It Through Pro for $9.99 a month' && (await words()).includes('every month until you cancel'));
+    await tap('planPick-month'); check('the button says what it costs', (await p.$eval('#planBuy', (e) => e.textContent)) === 'Get Pro for $9.99 a month' && (await words()).includes('every month until you cancel'));
     await p.screenshot({ path: 'shots/t380-offer.png' });
     await tap('planBuy'); check('signing in comes first', await until(() => document.querySelector('#account:not([hidden]) input[type=email]'), 'form') && (await p.$eval('#account', (e) => e.textContent)).includes('Make your account first'));
     await type('#account input[autocomplete=name]', 'Pat'); await type('#account input[type=email]', 'pat@example.com'); await type('#account input[type=password]', 'tattoos1');

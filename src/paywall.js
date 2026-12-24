@@ -15,7 +15,7 @@ const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else 
 
 const svg = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const PARTS = {
-  procreate: { glyph: svg('<path d="M4 20l1-4.5L16.2 4.3a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19 4 20z"/><path d="M14.5 6l3.5 3.5"/>'), title: 'Procreate, both ways', text: 'Send a tattoo, a whole sleeve or the 3D body, draw, and bring it back in place.' },
+  procreate: { glyph: svg('<path d="M4 20l1-4.5L16.2 4.3a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19 4 20z"/><path d="M14.5 6l3.5 3.5"/>'), title: 'Send it to Procreate', text: 'A tattoo, a whole sleeve or the 3D body, ready to draw on. It comes back in place.' },
   stencil: { glyph: svg('<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 15.5c0-4 6-3 6-7M9 9.5h.01M15 14.5h.01"/>'), title: 'Stencils at real size', text: 'Clean black lines to print, sized for the skin they go on.' },
   artist: { glyph: svg('<path d="M12 15V4M8.5 7L12 3.5 15.5 7"/><path d="M7 11H6a1.5 1.5 0 0 0-1.5 1.5V19A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-6.5A1.5 1.5 0 0 0 18 11h-1"/>'), title: 'Share with your artist', text: 'Links, invites, approvals and a packet with every size.' },
   projects: { glyph: svg('<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.2V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 11v5M9.5 13.5h5"/>'), title: 'As many projects as you like', text: 'A sleeve, a back piece and a friend’s idea, each on its own.' },
@@ -148,7 +148,7 @@ export function startPaywall(api) {
     const buy = el('button', { class: 'btn primary pw-go', type: 'button', id: 'planBuy', onclick: () => (now().signedIn ? run(checkout) : signIn('create')) }), fine = el('p', { class: 'pw-fine', id: 'planTerms' });
     const pick = (k, title, price, under) => el('button', { class: 'pw-pick', type: 'button', role: 'radio', id: 'planPick-' + k, onclick: () => { every = k; write(PICK, k); paint(); } }, el('b', { text: title }), el('strong', { text: price }), el('small', { text: under }), el('i', { 'aria-hidden': 'true' }));
     const picks = [pick('year', 'Yearly', money(PRICES.year), `Saves ${yearSaves()}%`), pick('month', 'Monthly', money(PRICES.month), 'Billed each month')];
-    const paint = () => { picks.forEach((p) => { const on = p.id === 'planPick-' + every; p.setAttribute('aria-checked', String(on)); p.tabIndex = on ? 0 : -1; }); buy.textContent = `Get ${PRO} for ${every === 'year' ? money(PRICES.year) + ' a year' : money(PRICES.month) + ' a month'}`; fine.textContent = terms(); };
+    const paint = () => { picks.forEach((p) => { const on = p.id === 'planPick-' + every; p.setAttribute('aria-checked', String(on)); p.tabIndex = on ? 0 : -1; }); buy.textContent = `Get Pro for ${every === 'year' ? money(PRICES.year) + ' a year' : money(PRICES.month) + ' a month'}`; fine.textContent = terms(); };
     paint();
     // something may have changed since the account was last asked, like full access being given
     if (s.signedIn && Date.now() - askedAt > 3e3) { const at = shown; ask().then((p) => { if (p && p.full && at === shown && !busy) { close(); api.toast(`${PRO} is on. Tap it again.`); } }); }
