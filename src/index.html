@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Ink Atlas Studio</title>
+<title>Ink It Through</title>
 <meta name="description" content="iPad-first 3D tattoo placement studio.">
 <meta name="theme-color" content="#17181d">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ink Atlas">
+<meta name="apple-mobile-web-app-title" content="Ink It Through">
 <!-- The two fonts are served from this site (OFL, public/fonts), not Google Fonts, so the app looks the same with no internet -->
 <style>
 @font-face{font-family:'Bricolage Grotesque';font-style:normal;font-display:swap;font-weight:200 800;src:url(/fonts/bricolage-grotesque-latin-ext-opsz-normal.woff2) format('woff2-variations'),url(/fonts/bricolage-grotesque-latin-ext-opsz-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -293,7 +293,7 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 .acct-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-md,14px);background:var(--fill,rgba(127,127,127,.14))}.acct-seg .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 10px;border:0;border-radius:calc(var(--r-md,14px) - 3px);background:transparent;color:var(--muted);font-weight:600;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s ease,color .18s ease}.acct-seg .btn[aria-pressed=true]{background:var(--surface-raised,var(--surface-solid));color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .acct-bar h2{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.acct-back{padding:0 12px 0 4px;gap:4px;color:var(--accent,var(--stencil))}.acct-back::before{content:"";width:10px;height:10px;margin:0 0 0 6px;border-left:2.4px solid currentColor;border-bottom:2.4px solid currentColor;transform:rotate(45deg)}
 .modal .cards.acct-choices,.modal .cards.acct-group{grid-template-columns:1fr}.modal .acct-choices .card{min-height:72px}
-.acct-row{display:flex;flex-wrap:wrap;gap:8px}.acct-col{display:flex;flex-direction:column;gap:8px}
+.acct-ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}.acct-row{display:flex;flex-wrap:wrap;gap:8px}.acct-col{display:flex;flex-direction:column;gap:8px}
 .acct-msg{min-height:1.2em;color:var(--danger);font-weight:600}.acct-msg:empty{min-height:0}.acct-msg.good{color:var(--good,#5fd39a)}
 .acct-here{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}.acct-here.good,p.acct-here{color:var(--good,#5fd39a);font-weight:600}
 .acct-list{display:flex;flex-direction:column}.acct-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.acct-item.here .acct-name b::after{content:"";}
@@ -568,7 +568,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 <div id="tapPlaceBar" class="glass" hidden style="position:absolute;left:50%;top:var(--below);transform:translateX(-50%);z-index:8;padding:8px 8px 8px 16px;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;font-weight:600"><span>Tap the body to place the selected tattoo</span><button id="cancelTapPlace" class="btn" type="button">Cancel</button></div>
 
 <div id="top">
-  <div class="brand glass"><b>Ink Atlas</b><small id="saved">Loading</small></div>
+  <div class="brand glass"><b>Ink It Through</b><small id="saved">Loading</small></div>
   <div id="views" class="glass" role="group" aria-label="Turn the body">
     <button class="btn i-full" id="full" type="button">Full body</button>
     <span class="tb-sep" aria-hidden="true"></span>
@@ -940,11 +940,14 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 <button class="card i-align" id="openPlacement"><b>Line up tattoos</b><span>Line one tattoo up with another or the middle of the body.</span></button>
 </div>
 <h3 class="shHead">On this device</h3><div class="cards">
-<button class="card i-offline" id="offlineCard" type="button"><b>Use with no internet</b><span id="offlineWord">Checking whether Ink Atlas is ready to open with no internet.</span></button>
+<button class="card i-offline" id="offlineCard" type="button"><b>Use with no internet</b><span id="offlineWord">Checking whether Ink It Through is ready to open with no internet.</span></button>
 <button class="card i-full" id="dblFull" type="button" role="switch" aria-checked="false"><b>Double-tap for the full body</b><span id="dblFullWord">Off. A double tap on empty space leaves the view alone. Full body at the top still works.</span></button>
+<button class="card i-layers" id="simpleCard" type="button" role="switch" aria-checked="false"><b>Simple screen</b><span id="simpleWord">Off. Every tool is on the screen.</span></button>
 </div>
 <h3 class="shHead">Help</h3><div class="cards">
 <button class="card i-spark" id="openNew"><b>New to try</b><span>The newest features and where to find them.</span></button>
+<button class="card i-point" id="openGuide" type="button"><b>Show me how it works</b><span>A tattoo on the body in four taps.</span></button>
+<button class="card i-shield" id="openData" type="button"><b>Privacy and your data</b><span>What is kept, where, and how to delete it.</span></button>
 <button class="card i-check" id="checkVersion" type="button"><b>Which version this is</b><span id="versionWord">Tap to look for a newer one.</span></button>
 </div>
 </div></div>
@@ -1030,7 +1033,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
       <button class="card i-cube" id="cObj" type="button"><b>OBJ with separate ink</b><span>An OBJ with the body and each tattoo as separate pieces.</span></button>
       <button class="card i-eye" id="cModelOpen" type="button"><b>Look at a 3D file</b><span>Open a .glb 3D file to look at. Your project stays as it is.</span></button>
       <button class="card i-doc" id="cV47Source" type="button" hidden><b>Save the old app's original file</b><span>The project exactly as it came from the old Ink Atlas.</span></button>
-      <button class="card i-doc" id="cV47" type="button"><b>Copy for the old Ink Atlas</b><span>A file the old ChatGPT version can open.</span></button>
+      <button class="card i-doc" id="cV47" type="button"><b>Copy for the old Ink Atlas</b><span>A file the first version of Ink Atlas can open.</span></button>
     </div></details>
     <button class="btn quiet" id="cRestore" type="button">Open a backup file, including one from the old Ink Atlas</button>
     <button class="btn quiet" id="cRecover" type="button">Find my saves</button>

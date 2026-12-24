@@ -87,7 +87,7 @@ export function sittingsCalendar(name, plan, stamp = new Date(), wear = '', id =
     'BEGIN:VEVENT', `UID:${ymd(x.date)}-${x.n}-${key}@ink-atlas`, `DTSTAMP:${now}`,
     `DTSTART;VALUE=DATE:${ymd(x.date)}`, `DTEND;VALUE=DATE:${next(x.date)}`,
     `SUMMARY:${esc(plan.sittings.length > 1 ? `${name}: sitting ${x.n} of ${plan.sittings.length} (${x.what})` : `${name}: tattoo sitting (the whole piece)`)}`, // one sitting is not sitting 1 of 1 (QA batch 156)
-    `DESCRIPTION:${esc(`${sittingHours(x)}. Keep it out of pools, the sea, baths and strong sun until ${dayWords(clearOn(x.date))}.${wear ? ' ' + wear : ''} Planned in Ink Atlas.`)}`, 'END:VEVENT'].join('\r\n'));
+    `DESCRIPTION:${esc(`${sittingHours(x)}. Keep it out of pools, the sea, baths and strong sun until ${dayWords(clearOn(x.date))}.${wear ? ' ' + wear : ''} Planned in Ink It Through.`)}`, 'END:VEVENT'].join('\r\n'));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ink Atlas//Sittings//EN', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n').split('\r\n').map(foldLine).join('\r\n') + '\r\n';
 }
 

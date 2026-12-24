@@ -45,7 +45,7 @@ export class PdfPage {
 }
 
 // images: { name: { w, h, channels: 1 | 3, data: Uint8Array (rows from the top) } }
-export async function buildPdf(pages, images, { deflate, title = 'Ink Atlas', subject = '' } = {}) {
+export async function buildPdf(pages, images, { deflate, title = 'Ink It Through', subject = '' } = {}) {
   const enc = new TextEncoder(), parts = [], offsets = [];
   let length = 0;
   const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); length += b.length; };
@@ -60,7 +60,7 @@ export async function buildPdf(pages, images, { deflate, title = 'Ink Atlas', su
   set(pagesObj, async () => [`<< /Type /Pages /Kids [${pageNums.map((p) => `${p.page} 0 R`).join(' ')}] /Count ${pages.length} >>`]);
   set(f1, async () => ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']);
   set(f2, async () => ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']);
-  set(info, async () => [`<< /Title (${esc(title)}) /Subject (${esc(subject)}) /Producer (Ink Atlas) >>`]);
+  set(info, async () => [`<< /Title (${esc(title)}) /Subject (${esc(subject)}) /Producer (Ink It Through) >>`]);
   for (const [name, im] of Object.entries(images)) set(imgNum[name], async () => {
     const z = await deflate(im.data);
     return [`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /${im.channels === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Interpolate false /Filter /FlateDecode /Length ${z.length} >>`, z];

@@ -21,7 +21,7 @@ export default async function (p) {
     assert.deepEqual(plain.out, [], `every toolbar button on screen at ${name}: ${JSON.stringify(plain)}`);
     const small = await p.evaluate(() => [...document.querySelectorAll('#top .toolbar button')].filter((e) => e.offsetWidth && (e.offsetWidth < 44 || e.offsetHeight < 44)).map((e) => e.id));
     assert.deepEqual(small, [], `44 pt toolbar buttons at ${name}`);
-    assert.ok(await p.$eval('#top .brand', (e) => e.getBoundingClientRect().width > 0), `Ink Atlas stays at ${name}`);
+    assert.ok(await p.$eval('#top .brand', (e) => e.getBoundingClientRect().width > 0), `Ink It Through stays at ${name}`);
     await turn(true);
     const r = await look();
     assert.deepEqual(r.out, [], `every toolbar button on screen with Before/after on at ${name}: ${JSON.stringify(r)}`);

@@ -61,7 +61,7 @@ function tintOf(c, f) {
 }
 export function swatchesJson(name, colours) {
   const swatches = colours.slice(0, 30).map((c) => ({ ...rgbToHsb(c), alpha: 1, colorSpace: 0 }));
-  return [{ name: cutText(String(name || 'Ink Atlas'), 60), swatches }];
+  return [{ name: cutText(String(name || 'Ink It Through'), 60), swatches }];
 }
 export function swatchesFile(name, colours) {
   return zipStored([{ name: 'Swatches.json', data: new TextEncoder().encode(JSON.stringify(swatchesJson(name, colours))) }]);

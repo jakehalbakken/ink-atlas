@@ -49,7 +49,7 @@ assert.equal(sleepLine([-0.5, 1.3, 0], [0, 1, 0]), night('on your left side'), '
 assert.equal(sleepLine([0, 1.7, 0], [0, 1, 0]), '', 'top of the head: nothing to say');
 assert.equal(sleepLine(null, [0, 0, 1]), '');
 const icsTips = sittingsCalendar('Rose', planSittings({ lo: 2, hi: 3, sessions: 1 }, { start: '2026-12-05' }), new Date('2026-11-15T00:00:00Z'), 'Wear a T-shirt.');
-assert.ok(icsTips.replace(/\r\n /g, '').includes('Wear a T-shirt. Planned in Ink Atlas.'), 'tips in the calendar');
+assert.ok(icsTips.replace(/\r\n /g, '').includes('Wear a T-shirt. Planned in Ink It Through.'), 'tips in the calendar');
 console.log('sittings-unit: ok');
 // the cost of each sitting at an hourly rate
 import { sittingCost } from '../../src/sittings.js';

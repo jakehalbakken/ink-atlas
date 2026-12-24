@@ -19,7 +19,7 @@ export default async function (p) {
   await p.click('#pvSave'); await p.waitForFunction(() => window.names.length === 1); await wait(150);
   const name = await p.evaluate(() => window.names[0]);
   assert.ok(!lone(name), 'the saved file name has no half emoji: ' + JSON.stringify(name));
-  assert.ok(/^Ink Atlas - a{39} - View 1\.png$/.test(name), 'the name keeps the rest: ' + name);
+  assert.ok(/^Ink It Through - a{39} - View 1\.png$/.test(name), 'the name keeps the rest: ' + name);
   assert.deepEqual(errors, [], 'no page errors');
   console.log('PASS t300 emoji file name: ' + name);
 }

@@ -10,7 +10,7 @@ export default async function (p) {
   };
   const full = { theta: 0, phi: 1.5, r: 5.0, tx: 0, ty: 0.86, tz: 0.02 };
   await p.evaluate(() => { const s = window.__ink.state(); s.tattoos = []; window.__ink.setShape({}); });
-  await look('male_full', full, { figure: 'male', muscle: 0.6, weight: 0.5, fit: {}, genitals: true });
+  await look('male_full', full, { figure: 'male', muscle: 0.6, weight: 0.5, fit: {} });
   await look('male_face', { theta: 0.25, phi: 1.5, r: 0.62, tx: 0, ty: 1.63, tz: 0.08 });
   await look('male_chest', { theta: 0.3, phi: 1.45, r: 1.15, tx: 0, ty: 1.22, tz: 0.05 });
   await look('male_pelvis', { theta: 0.45, phi: 1.5, r: 0.8, tx: 0, ty: 0.9, tz: 0.05 });

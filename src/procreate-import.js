@@ -19,7 +19,7 @@ export async function readZip(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let end = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
-  if (end < 0) throw new Error('That file is not a model Ink Atlas can read.');
+  if (end < 0) throw new Error('That file is not a model Ink It Through can read.');
   const count = dv.getUint16(end + 10, true), out = [];
   let p = dv.getUint32(end + 16, true);
   if (count > 4096) throw new Error('That file has too many parts.');
@@ -92,7 +92,7 @@ export function skinColorOf(pixels, map) {
     b[0]++; b[1] += pixels[o]; b[2] += pixels[o + 1]; b[3] += pixels[o + 2];
   }
   let best = null; for (const b of bins.values()) if (!best || b[0] > best[0]) best = b;
-  if (!best) throw new Error('That picture does not look like an Ink Atlas skin.');
+  if (!best) throw new Error('That picture does not look like an Ink It Through skin.');
   return [Math.round(best[1] / best[0]), Math.round(best[2] / best[0]), Math.round(best[3] / best[0])];
 }
 

@@ -1,6 +1,6 @@
 // Faster picks: the body is searched through a bounding volume tree (three-mesh-bvh). Every ray
 // must land on exactly the same triangle at the same distance as the plain search, on the
-// standing body, after the shape changes, with the genital geometry shown, and in a pose; and a
+// standing body, after the shape changes, with a save that has the old genitals setting, and in a pose; and a
 // body slider step in a big project must get quicker.
 import assert from 'node:assert/strict';
 import big from '../big-project.mjs';
@@ -19,7 +19,7 @@ export default async function (p) {
   await p.evaluate(() => window.__ink.setShape({ weight: 0.85, muscle: 0.2 })); await wait(300);
   await same('heavier');
   await p.evaluate(() => window.__ink.setShape({ figure: 'male', genitals: true })); await wait(300);
-  await same('male with genitals');
+  await same('male, genitals in the save');
   // screen picks in a pose go through the posed copy of the body
   await p.evaluate(() => window.__ink.setPose('twist')); await wait(1500);
   const picks = await p.evaluate(() => { const I = window.__ink, out = []; for (let x = 200; x < innerWidth - 200; x += 37) for (let y = 120; y < innerHeight - 80; y += 41) out.push([x, y]); const run = () => out.map(([x, y]) => { const h = I.hitBody(x, y); return h ? [h.faceIndex, h.point.map((v) => +v.toFixed(5))] : null; }); I.bvh(false); const a = run(); I.bvh(true); const b = run(); return { a, b, posed: I.pose().active }; });

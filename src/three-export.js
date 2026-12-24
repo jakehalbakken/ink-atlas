@@ -40,7 +40,7 @@ export async function exportSceneGlb({THREE,bodyGeometry,bodyMaterial,decals=[],
   const mesh=new THREE.Mesh(geometry(entry.geometry),mat);mesh.name=`Tattoo ${++decalCount}`;group.add(mesh);
  }
  const modelVersion=typeof state.modelVersion==='string'||Number.isFinite(state.modelVersion)?state.modelVersion:'ink-atlas-neutral-v1';
- const name=typeof state.projectName==='string'?cutText(state.projectName,160):'Ink Atlas model';
+ const name=typeof state.projectName==='string'?cutText(state.projectName,160):'Ink It Through model';
  const manifest={format:'glb',units:'meters',projectName:name,modelVersion,heightCm:height,bodyMeshes:1,tattooMeshes:decalCount,textureCount,convertedMultiplyTextures:convertedCount,approximate:true,uvBaked:false,includesReferencePhotos:false,includesNotes:false,limitations};
  // Only this explicit whitelist enters extras. Input object names/userData,
  // references, notes, source image URLs and other project fields are not copied.

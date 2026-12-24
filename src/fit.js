@@ -43,17 +43,19 @@ export const FIT_GROUPS = [
     { key: 'neckLen', label: 'Neck length' },
     { key: 'neckSize', label: 'Neck thickness' },
   ] },
-  { title: 'Genitals', when: 'male', toggle: 'genitals', items: [
-    { key: 'penisLen', label: 'Length' },
-    { key: 'penisGirth', label: 'Girth' },
-    { key: 'testicles', label: 'Testicles' },
-  ] },
 ];
+
+// The male genitals came off the body for everyone (2026-12-24, Jake: "we need to turn off the genitals").
+// An older project can still carry their three sliders and `genitals: true`. Both are kept in the save as
+// they were and change nothing: the sliders only ever moved the genital vertices, which are never drawn,
+// and a scan fitted to that body (shapeOf in scan-store.js) or a Procreate guide sent from it still matches.
+export const RETIRED_FIT_KEYS = ['penisLen', 'penisGirth', 'testicles'];
+// every body slider a save may hold
+export const FIT_KEYS = new Set([...FIT_GROUPS.flatMap((g) => g.items.map((i) => i.key)), ...RETIRED_FIT_KEYS]);
 
 export function fitVisible(when, figure) {
   if (when === 'breasts') return figure !== 'male';
   if (when === 'pecs') return figure !== 'female';
-  if (when === 'male') return figure === 'male';
   return true;
 }
 
