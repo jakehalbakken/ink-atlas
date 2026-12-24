@@ -32,14 +32,14 @@ The app runs in the person's own browser. Someone who knows how to change a web 
 
 Only Jake can do these:
 
-1. Move the app to its own web address. GitHub's rules don't allow a paid app on GitHub Pages.
+1. Say yes to moving the app to its own web address, inkitthrough.com. GitHub's rules don't allow a paid app on GitHub Pages.
 2. Open a Stripe account: his identity, his bank and Stripe's terms.
 3. In Supabase, open SQL Editor, paste `supabase/paywall.sql` and press Run. It charges nobody and changes nothing yet. Supabase's free project sleeps after a quiet week, so it needs the paid one first.
 4. In Supabase, open Edge Functions and make one named `plan`: paste `supabase/functions/plan/index.ts`, switch off Verify JWT, deploy, then under Secrets add `STRIPE_SECRET_KEY` with the key from Stripe. The key goes there and nowhere else.
 5. Agree the terms of sale, refunds and privacy pages. Stripe asks for them, and they are his to approve.
 6. Say who gets full access without paying, and say yes to switching it on.
 
-Claude does the rest: puts the new address in `HOMES` in the function (or the `APP_URLS` secret) before step 4, tries it all with Stripe's test key first, turns `PAYWALL_ON` on in the deploy he says yes to, and gives him the two lines to run in the SQL Editor that day:
+Claude does the rest: checks the new address is the one in `HOMES` in the function (inkitthrough.com, bought 2026-12-24; the `APP_URLS` secret can add another) before step 4, tries it all with Stripe's test key first, turns `PAYWALL_ON` on in the deploy he says yes to, and gives him the two lines to run in the SQL Editor that day:
 
     select public.plan_give('friend@example.com');   -- one for each tester; or plan_give_everyone() for everyone with an account
     select public.plan_switch(true);

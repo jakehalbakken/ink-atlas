@@ -2,7 +2,7 @@
 // PAYWALL in vite.config.js; while that is off none of this is in the built app.
 // Prices are in cents. The server function charges from its own copy (supabase/functions/plan), and
 // tools/tests/plan-unit.mjs fails if the two ever differ.
-export const APP_NAME = 'Ink Atlas';
+export const APP_NAME = 'Ink It Through';
 export const PRO = APP_NAME + ' Pro';
 export const PRICES = { month: 999, year: 5999 };
 export const FREE_PROJECTS = 1;

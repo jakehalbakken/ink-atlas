@@ -17,11 +17,11 @@
 
 // The name on the payment page and the receipts, and the prices in cents. src/plan-config.js shows
 // the same ones in the app; tools/tests/plan-unit.mjs fails if they ever differ.
-export const PRODUCT = 'Ink Atlas Pro';
+export const PRODUCT = 'Ink It Through Pro';
 export const PRICES = { month: { key: 'pro_month', amount: 999 }, year: { key: 'pro_year', amount: 5999 } };
 export const CURRENCY = 'usd';
 // Where the app lives: people are only ever sent back to one of these after paying.
-export const HOMES = ['https://jakehalbakken.github.io/ink-atlas/'];
+export const HOMES = ['https://inkitthrough.com/'];
 
 const STRIPE_VERSION = '2025-03-31.basil';
 const EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.paused', 'customer.subscription.resumed', 'invoice.paid', 'invoice.payment_failed'];

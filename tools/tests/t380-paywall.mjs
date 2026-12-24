@@ -50,13 +50,13 @@ export default async function (p) {
     /* make an account from the sheet, then pay */
     await tap('cUsdz'); await sheet('offer');
     let t = await words(); check('plain prices', t.includes('$59.99') && t.includes('$9.99') && t.includes('Saves 49%') && t.includes('every year until you cancel'), t);
-    await tap('planPick-month'); check('the button says what it costs', (await p.$eval('#planBuy', (e) => e.textContent)) === 'Get Ink Atlas Pro for $9.99 a month' && (await words()).includes('every month until you cancel'));
+    await tap('planPick-month'); check('the button says what it costs', (await p.$eval('#planBuy', (e) => e.textContent)) === 'Get Ink It Through Pro for $9.99 a month' && (await words()).includes('every month until you cancel'));
     await p.screenshot({ path: 'shots/t380-offer.png' });
     await tap('planBuy'); check('signing in comes first', await until(() => document.querySelector('#account:not([hidden]) input[type=email]'), 'form') && (await p.$eval('#account', (e) => e.textContent)).includes('Make your account first'));
     await type('#account input[autocomplete=name]', 'Pat'); await type('#account input[type=email]', 'pat@example.com'); await type('#account input[type=password]', 'tattoos1');
     await btn('Create account'); await until(() => window.__ink.account().view === 'move', 'move'); await wait(600); check('the sheet waits its turn', !(await pw()).open);
     await btn('Add to my account'); check('then comes back where it was', await sheet('offer') && (await pw()).every === 'month' && (await words()).includes('Procreate is part of'));
-    await tap('planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && !!document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink Atlas Pro, $9.99 per month');
+    await tap('planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && !!document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink It Through Pro, $9.99 per month');
     await tap('back'); await ready(); await wait(1500);
     check('going back without paying changes nothing', (await pw()).state === 'free' && !(await pw()).open && !/plan=/.test(p.url()));
     await tap('cUsdz'); await sheet('offer'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page again'); await tap('pay');
