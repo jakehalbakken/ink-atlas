@@ -12,3 +12,4 @@ dist-mm
 /dist-b/
 /dist-dbg/
 /dist-b*/
+dist-domain*/
