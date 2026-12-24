@@ -74,10 +74,10 @@ export default async function (p) {
     await home(); fake.line = null; await openIt('Two'); await until(() => document.querySelector('#account').hidden); await wait(500); assert.equal((await screen()).n, 2);
     await home(); bad = true; fake.line = (b, name) => (bad && /big_7$/.test(name) ? { status: 500 } : null);
     await openIt('Everything'); await until(() => document.querySelector('#acctOpenAgain'), null, 60000); await wait(500);
-    fake.asked.length = 0; let stalls = 1; fake.line = (b, name) => (/big_7$/.test(name) && stalls-- > 0 ? { stall: true } : null);
+    const come = +/(\d+) pictures have come/.exec((await panel()).text)[1]; fake.asked.length = 0; let stalls = 1; fake.line = (b, name) => (/big_7$/.test(name) && stalls-- > 0 ? { stall: true } : null);
     await tap('Try again'); await until(() => document.querySelector('#account').hidden, null, 90000); await wait(800);
     console.log('asked for on Try again:', fake.asked.length);
-    assert.ok(fake.asked.length < 30, 'Try again does not start over: ' + fake.asked.length); assert.ok(stalls < 0, 'a picture that stopped half way was asked for again');
+    assert.ok(fake.asked.length <= N - come + 2, `Try again does not start over: ${fake.asked.length} asked for, ${come} had come`); assert.ok(stalls < 0, 'a picture that stopped half way was asked for again');
     now = await screen(); assert.equal(now.n, N, 'every tattoo is there'); assert.equal(now.name, 'Everything');
     const st = await p.evaluate(() => ({ b: window.__ink.account().bind, lost: window.__ink.lostCount() })); assert.equal(st.b.id, '11111111-1111-4111-8111-111111111111'); assert.equal(st.lost, 0, 'no picture missing');
     const row = (await db("select rev, tattoos, cardinality(image_keys) as k from public.projects where name = 'Everything'"))[0]; assert.deepEqual([row.tattoos, row.k], [N, N], 'the account still has all of it');

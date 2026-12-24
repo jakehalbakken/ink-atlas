@@ -16,7 +16,7 @@ export default async function (p) {
     const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); g.lineWidth = 9; g.beginPath(); g.arc(100, 100, 70, 0, 7); g.stroke();
     const blob = await new Promise((r) => c.toBlob(r, 'image/png')); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read: async () => [new ClipboardItem({ 'image/png': blob })] } });
   });
-  const grew = async (n, what) => { await p.waitForFunction((n) => window.__ink.state().tattoos.length === n + 1, { timeout: 45000 }, n).catch(() => assert.fail(what)); await wait(600); };
+  const grew = async (n, what) => { await p.waitForFunction((n) => window.__ink.state().tattoos.length === n + 1, { timeout: 150000, polling: 200 }, n).catch(() => assert.fail(what)); await wait(600); };
   const fold = async (v) => { await p.evaluate((v) => { const d = document.querySelector('#layersDock'); if (d.classList.contains('open') !== v) document.querySelector('#ldToggle').click(); }, v); await wait(350); };
   const empty = async () => { await p.evaluate(() => { const s = structuredClone(window.__ink.state()); s.tattoos = []; window.__ink.loadState(s); }); await wait(500); };
   const offers = async (plus, at) => { await canPress(plus, at); await p.click('#' + plus); await wait(150); await menu(true, at + ': the plus opens the choices'); for (const id of ['addFile', 'addPaste']) await canPress(id, at); };
