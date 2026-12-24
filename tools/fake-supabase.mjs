@@ -48,7 +48,7 @@ export async function startFakeSupabase({ realtime = true, port = 0, db = 'ink_f
   await pool.query(PLATFORM);
   await pool.query(readFileSync(sql, 'utf8'));
   await pool.query(readFileSync(sql, 'utf8')); // setup.sql must be safe to run twice
-  const files = new Map(), listCalls = [], codes = new Map(), refresh = new Map(), log = [];
+  const files = new Map(), fake = { line: null, asked: [] }, listCalls = [], codes = new Map(), refresh = new Map(), log = [];
 
   // Run fn(client) as this caller, the way PostgREST does: one transaction, role and claims set.
   async function as(uid, fn) {
@@ -178,6 +178,14 @@ export async function startFakeSupabase({ realtime = true, port = 0, db = 'ink_f
           const ok = await as(uid, (c) => c.query('select 1 from storage.objects where bucket_id = $1 and name = $2', [bucket, name])).then((r) => r.rows.length > 0);
           const f = files.get(bucket + '/' + name);
           if (!ok || !f) return send(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+          // a slow or broken line, for the checks: line(bucket, name) gives { ms } to wait first, { hang: true }
+          // never to answer, { stall: true } to stop half way through the picture, { status } to refuse it
+          const slow = (fake.line && fake.line(bucket, name)) || {};
+          fake.asked.push(name);
+          if (slow.ms) await new Promise((r) => setTimeout(r, slow.ms));
+          if (slow.hang) return;
+          if (slow.status) return send(slow.status, { statusCode: String(slow.status), error: 'Internal', message: 'Something broke on the server' });
+          if (slow.stall) { res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': f.type, 'Content-Length': f.body.length }); res.write(f.body.subarray(0, f.body.length >> 1)); return; }
           return send(200, f.body, f.type);
         }
       }
@@ -240,10 +248,11 @@ export async function startFakeSupabase({ realtime = true, port = 0, db = 'ink_f
   const topicsNow = () => [...topics].map(([t, room]) => ({ topic: t, keys: [...room.values()].map((m) => m.key) }));
 
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
-  return {
+  Object.assign(fake, {
     presenceLog, topicsNow, setRealtime(on) { realtime = on; if (!on) for (const c of wss.clients) c.terminate(); },
     url: `http://127.0.0.1:${server.address().port}`, anonKey: jwt({ role: 'anon', exp: Math.floor(Date.now() / 1000) + 86400 * 365 }),
     pool, files, listCalls, codes, log, as,
     async stop() { for (const c of wss.clients) c.terminate(); const closed = new Promise((r) => server.close(r)); if (server.closeAllConnections) server.closeAllConnections(); await closed; await pool.end(); const a = new pg.Client({ database: 'postgres' }); await a.connect(); await a.query(`drop database if exists ${db} with (force)`); await a.end(); },
-  };
+  });
+  return fake;
 }

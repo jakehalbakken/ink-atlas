@@ -2144,7 +2144,7 @@ function toast(msg, action, fn, ms = 5200) {
   if (typeof workDone === 'function') workDone();
   if (!action && typeof msg === 'string' && (msg.endsWith(WHY.update) || msg.endsWith(WHY.load))) { action = 'Reload'; fn = () => { updateReady = true; reloadForUpdate(); }; ms = Math.max(ms, 12000); }
   // a note that says to add a tattoo first carries the Add tattoo button itself, so it is not a dead end (2026-12-14 QA)
-  if (!action && typeof msg === 'string' && msg.startsWith('Add a tattoo first') && !document.body.classList.contains('comment-only')) { action = 'Add tattoo'; fn = () => { closePanels(); $('#add').click(); }; }
+  if (!action && typeof msg === 'string' && msg.startsWith('Add a tattoo first') && !document.body.classList.contains('comment-only')) { action = 'Add tattoo'; fn = () => { closePanels(); setTimeout(() => openAdd($('#add')), 0); }; }
   ms = toastTime(msg, action, ms);
   const t = $('#toast'); t.replaceChildren(el('span', { text: msg })); if (action) t.append(el('button', { type: 'button', text: action, onclick: () => { fn(); t.hidden = true; } }));
   // below a bar that is showing at the top, never behind it
@@ -3523,7 +3523,7 @@ $('#viewLock').addEventListener('click', () => { cancelGesture(); setViewLock(!v
 { let min = false; try { min = localStorage.getItem('ia-sheet-min') === '1'; } catch { /* private mode */ }
   const setMin = (v) => { min = !!v; $('#sheet').classList.toggle('min', min); const b = $('#bSheetMin'); b.setAttribute('aria-expanded', String(!min)); b.setAttribute('aria-label', min ? 'Open the panel' : 'Fold the panel down'); b.title = b.getAttribute('aria-label'); try { localStorage.setItem('ia-sheet-min', min ? '1' : '0'); } catch { /* private mode */ } };
   setMin(min); $('#bSheetMin').addEventListener('click', () => { if (document.body.classList.contains('ld-opts') && layersDock) { layersDock.closeOptions(); return; } setMin(!min); if (min) markTried('sheetMin'); }); }
-$('#emptyAdd').addEventListener('click', () => $('#add').click());
+$('#emptyAdd').addEventListener('click', () => openAdd($('#emptyAdd')));
 $('#emptyDraw').addEventListener('click', () => $('#drawNew').click());
 $('#full').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); select(null); if (viewLocked) lockNote(); else fullBody(); });
 // Before / after: left of the line shows only ink already on the body, right shows the plans too.
@@ -4232,7 +4232,7 @@ function renderNew() {
   }));
 }
 function openNew(on = true) { closePanels(); toggle('#planMenu', false); $('#newPop').hidden = !on; renderNew(); }
-function closePanels() { cancelGesture(); showLook(false); if (simple) { simple.close(); simple.tidy(); } if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
+function closePanels() { cancelGesture(); closeAdd(); showLook(false); if (simple) { simple.close(); simple.tidy(); } if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
 // when every tattoo (or every planned one) is only hidden, say so rather than asking for a new one
 function hiddenWhy(planned = false) {
   const pool = planned ? state.tattoos.filter((t) => t.status !== 'existing') : state.tattoos;
@@ -4474,6 +4474,7 @@ const SHOW = {
   plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
   picsLight: () => [null, 'Nothing to tap: once a picture is saved on this iPad, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
+  plusMenu: () => { layersDock.setOpen(true, true); setTimeout(() => { if ($('#addMenu').hidden) openAdd($('#add')); }, 0); return ['#add', 'Tap the plus, then Paste a picture for something you copied in another app, or Photo or file for Photos, the camera and Files.']; },
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In another app, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink It Through turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
@@ -6459,7 +6460,24 @@ for (const id of ['#baBtn', '#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn', '
 new MutationObserver(renderLook).observe($('#lookMenu'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-pressed'] });
 renderLook();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { if (viewLocked) lockNote(); else fullBody(+b.dataset.view * Math.PI / 2); }));
-$('#add').addEventListener('click', () => $('#file').click());
+// The plus asks where the picture comes from (2026-12-24, Jake: "when you click the plus, the paste the picture
+// option is not even there, and it should be"): the iPad's own list of Photos, camera and Files cannot hold a
+// Paste, so this little menu comes first. It hangs off whichever plus was tapped and closes like the others.
+function closeAdd() { const m = $('#addMenu'); if (m.hidden) return false; m.hidden = true; for (const b of ['#add', '#emptyAdd']) $(b).setAttribute('aria-expanded', 'false'); return true; }
+function openAdd(btn) {
+  if (closeAdd() || commentOnly) return;
+  closePanels(); const at = shown(btn) ? btn : $('#add'), m = $('#addMenu'), box = $('#viewport').getBoundingClientRect(), r = at.getBoundingClientRect(), k = box.width / $('#viewport').offsetWidth || 1;
+  m.hidden = false; at.setAttribute('aria-expanded', 'true');
+  const W = $('#viewport').offsetWidth, H = $('#viewport').offsetHeight, w = m.offsetWidth, h = m.offsetHeight, seen = shown(at);
+  const x = seen ? (r.left + r.width / 2 - box.left) / k - w / 2 : W - w - 8, top = seen ? (r.top - box.top) / k : 80, bottom = seen ? (r.bottom - box.top) / k : 80;
+  m.style.left = Math.max(8, Math.min(W - w - 8, x)) + 'px';
+  m.style.top = Math.max(8, bottom + 8 + h <= H - 8 ? bottom + 8 : top - h - 8) + 'px';
+}
+$('#add').addEventListener('click', () => openAdd($('#add')));
+$('#addFile').addEventListener('click', () => { closeAdd(); $('#file').click(); });
+$('#addPaste').addEventListener('click', () => { closeAdd(); $('#pasteArt').click(); markTried('plusMenu'); });
+for (const kind of ['pointerdown', 'click']) document.addEventListener(kind, (e) => { if (!$('#addMenu').hidden && !e.target.closest('#addMenu,#add,#emptyAdd')) closeAdd(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#addMenu').hidden) { e.stopImmediatePropagation(); e.preventDefault(); const b = document.querySelector('[aria-controls=addMenu][aria-expanded=true]'); closeAdd(); if (b) b.focus(); } }, true);
 $('#file').addEventListener('change', async (e) => {
   const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
   // one undo step for the pictures; a file brought back from Procreate makes its own

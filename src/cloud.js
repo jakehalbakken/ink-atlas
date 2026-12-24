@@ -58,26 +58,48 @@ export const plainError = plain;
 const check = ({ data, error }) => { if (error) throw new Error(plain(error)); return data; };
 // A failed step of a send, in plain words: step says which (a picture, the project), net whether the
 // line dropped or the account was slow, as against the account refusing it.
+// Someone stopped it: nothing went wrong and nothing is said
+export const stopped = () => Object.assign(new Error('Stopped.'), { stopped: true });
 const NO_LINE = /No connection to your account|took too long to answer/;
 export function stepError(e, step) { const m = plain(e), err = new Error(m); err.step = step; err.net = NO_LINE.test(m); return err; }
 export const sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 const stepCheck = (res, step) => { if (res.error) throw stepError(res.error, step); return res.data; };
 
 // A request to the account that hangs (a slow or unreachable server) gives up after a while, so
-// signing in and the account panel say so instead of waiting for ever. Artwork uploads and
-// downloads are left alone, since a big picture on a slow line can take longer.
+// signing in and the account panel say so instead of waiting for ever. The answer itself is read here
+// too: one that starts and then stops part way (a line that drops without saying so, which held the
+// account panel for good on 2026-12-24) is given up on once nothing has come for a while. A picture
+// on a slow line can take as long as it likes, as long as some of it keeps coming.
 export const ACCOUNT_WAIT_MS = 15000;
-function timedFetch(input, init = {}) {
-  const url = typeof input === 'string' ? input : (input && input.url) || '';
-  if (/\/storage\/v1\//.test(url) || init.signal || typeof AbortController === 'undefined') return fetch(input, init);
-  // a big project goes up as one request: it gets a second more for every 100 KB it carries
-  const size = typeof init.body === 'string' ? init.body.length : 0;
-  const c = new AbortController(), t = setTimeout(() => c.abort(), ACCOUNT_WAIT_MS + Math.min(120000, Math.round(size / 100)));
-  return fetch(input, { ...init, signal: c.signal }).catch((e) => { throw c.signal.aborted ? new TypeError('Load failed: the account did not answer in time') : e; }).finally(() => clearTimeout(t));
+export const PICTURE_WAIT_MS = 20000;
+const SLOW = 'Load failed: the account did not answer in time';
+const NO_BODY = [101, 204, 205, 304];
+async function timedFetch(input, init = {}) {
+  if (typeof AbortController === 'undefined') return fetch(input, init);
+  const url = typeof input === 'string' ? input : (input && input.url) || '', method = String(init.method || 'GET').toUpperCase();
+  const stored = /\/storage\/v1\/object\/(?!list\/|sign\/)/.test(url), body = init.body;
+  const size = typeof body === 'string' ? body.length : (body && (body.byteLength || body.size)) || 0;
+  // a big project goes up as one request: it gets a second more for every 100 KB it carries. A picture
+  // going up gets a minute, and a second more for every 15 KB.
+  const first = stored && method === 'GET' ? PICTURE_WAIT_MS : stored && size ? 60000 + Math.round(size / 15) : ACCOUNT_WAIT_MS + Math.min(120000, Math.round(size / 100));
+  const quiet = stored ? PICTURE_WAIT_MS : ACCOUNT_WAIT_MS;
+  const c = new AbortController(), outer = init.signal, stop = () => c.abort(); let slow = false, t = 0;
+  const wait = (ms) => { clearTimeout(t); t = setTimeout(() => { slow = true; c.abort(); }, ms); };
+  if (outer) { if (outer.aborted) c.abort(); else outer.addEventListener('abort', stop, { once: true }); }
+  try {
+    wait(first);
+    const r = await fetch(input, { ...init, signal: c.signal });
+    if (method === 'HEAD' || NO_BODY.includes(r.status) || !r.body || !r.body.getReader) return r;
+    wait(quiet);
+    const rd = r.body.getReader(), parts = [];
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); wait(quiet); }
+    const type = r.headers.get('content-type') || '';
+    return new Response(new Blob(parts, { type }), { status: r.status, statusText: r.statusText, headers: r.headers });
+  } catch (e) { throw slow ? new TypeError(SLOW) : e; } finally { clearTimeout(t); if (outer) outer.removeEventListener('abort', stop); }
 }
 // Gives up on a promise after ms, with the plain no-connection message.
 export function inTime(promise, ms = ACCOUNT_WAIT_MS) {
-  let t; return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('Load failed: the account did not answer in time')), ms); })]).finally(() => clearTimeout(t));
+  let t; return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(SLOW)), ms); })]).finally(() => clearTimeout(t));
 }
 let clientPromise = null;
 function client() {
@@ -174,17 +196,38 @@ export async function openCloud() {
     };
     await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
   }
-  // failed: keys that could not be asked about (no answer, refused), as against simply not there
-  async function downloadArtwork(get, keys) {
-    const images = {}, missing = [], failed = []; let i = 0;
+  // from(path, signal) gives one picture. failed: keys that could not be asked about (no answer,
+  // refused), as against simply not there. opts: signal to stop, progress(come, total) after each one,
+  // got: pictures an earlier try already brought, kept up to date as more come, so trying again carries
+  // on from there; must: a picture that will not come after three tries stops the rest with a stepError.
+  async function downloadArtwork(from, keys, { signal, progress, got, must } = {}) {
+    const images = {}, missing = [], failed = [], todo = []; let i = 0, come = 0, dead = null;
+    for (const k of keys) { if (got && typeof got[k] === 'string') { images[k] = got[k]; come++; } else todo.push(k); }
+    const total = keys.length;
+    if (total && progress) progress(come, total);
     const worker = async () => {
-      while (i < keys.length) {
-        const k = keys[i++];
-        try { const b = await get(pathKey(k)); const u = await blobToData(b); if (typeof u === 'string' && u.startsWith('data:image/')) images[k] = u; else missing.push(k); }
-        catch (e) { missing.push(k); if (!/not.?found|404|400|does not exist/i.test(String((e && e.message) || e) + ' ' + ((e && (e.statusCode || e.status)) || ''))) failed.push(k); }
+      while (i < todo.length && !dead) {
+        const k = todo[i++];
+        for (let attempt = 0; ; attempt++) {
+          if (signal && signal.aborted) throw stopped();
+          if (dead) return;
+          try {
+            const u = await blobToData(await from(pathKey(k), signal));
+            if (typeof u === 'string' && u.startsWith('data:image/')) { images[k] = u; if (got) got[k] = u; } else missing.push(k);
+            break;
+          } catch (e) {
+            if (signal && signal.aborted) throw stopped();
+            if (/not.?found|404|400|does not exist/i.test(String((e && e.message) || e) + ' ' + ((e && (e.statusCode || e.status)) || ''))) { missing.push(k); break; }
+            if (attempt < 2) { await new Promise((r) => setTimeout(r, attempt ? 3000 : 800)); continue; }
+            missing.push(k); failed.push(k);
+            if (must) { dead = stepError(e, 'bringing your pictures'); throw dead; }
+            break;
+          }
+        }
+        come++; if (progress) progress(come, total);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, keys.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
     return { images, missing, failed };
   }
   const row = (state, images, name) => {
@@ -322,17 +365,20 @@ export async function openCloud() {
       const images = r.keys.length ? await this.artwork(r.keys, r.projectId) : {};
       return { ...r, images };
     },
-    // have(key): artwork already on this device, which is not fetched again
-    async load(id, have) {
+    // have(key): artwork already on this device, which is not fetched again. opts as in downloadArtwork.
+    // A picture that is simply not in the account is left out and named in missing; one that could not
+    // be fetched stops the load, so a bad line never opens a project with holes in it.
+    async load(id, have, { signal, progress, got, must = true } = {}) {
       const me = uid();
-      const p = check(await sb.from('projects').select('id,name,state,image_keys,rev,updated_at,owner,shared,owner_name,edited_by').eq('id', id).single());
+      const p = check(await sb.from('projects').select('id,name,state,image_keys,rev,updated_at,owner,shared,owner_name,edited_by').eq('id', id).abortSignal(signal || new AbortController().signal).single());
       const keys = Array.isArray(p.image_keys) ? p.image_keys.filter((k) => typeof k === 'string') : [];
       const mine = p.owner === me;
-      const from = (folder) => async (path) => check(await sb.storage.from('artwork').download(folder + '/' + path));
-      let { images, missing } = await downloadArtwork(from(p.shared ? 'p/' + p.id : me), have ? keys.filter((k) => !have(k)) : keys);
+      const from = (folder) => async (path, s) => check(await sb.storage.from('artwork').download(folder + '/' + path, {}, s ? { signal: s } : undefined));
+      const opts = { signal, progress, got, must };
+      let { images, missing, failed } = await downloadArtwork(from(p.shared ? 'p/' + p.id : me), have ? keys.filter((k) => !have(k)) : keys, opts);
       // the owner's own folder still has anything that was saved before sharing was switched on
-      if (p.shared && mine && missing.length) { const more = await downloadArtwork(from(me), missing); Object.assign(images, more.images); missing = more.missing; }
-      return { id: p.id, name: p.name, rev: p.rev, state: p.state, images, missing, keys, shared: !!p.shared, mine, role: mine ? 'edit' : await this.roleIn(p.id), ownerName: p.owner_name || '', editedBy: p.edited_by || '' };
+      if (p.shared && mine && missing.length) { const more = await downloadArtwork(from(me), missing, { ...opts, progress: null }); Object.assign(images, more.images); missing = more.missing; failed = more.failed; }
+      return { id: p.id, name: p.name, rev: p.rev, state: p.state, images, missing, failed, keys, shared: !!p.shared, mine, role: mine ? 'edit' : await this.roleIn(p.id), ownerName: p.owner_name || '', editedBy: p.edited_by || '' };
     },
     // Someone who can only comment: the project as the account has it with their comments,
     // answers and reference pictures on it (src/merge.js commentsOnto). keys: the project's
@@ -442,22 +488,26 @@ export async function openCloud() {
 }
 
 // Opening a link someone sent works signed out too, so it does not need a session.
-export async function openShare(id) {
+export async function openShare(id, progress) {
   if (!/^[A-Za-z0-9_-]{22,64}$/.test(id || '')) throw new Error('That link is not complete.');
   const sb = await client();
   const d = check(await sb.rpc('get_share', { share_id: id }));
   const s = Array.isArray(d) ? d[0] : d;
   if (!s) throw new Error('That link no longer works. Ask for a new one.');
   const keys = Array.isArray(s.image_keys) ? s.image_keys.filter((k) => typeof k === 'string') : [];
-  const images = {}, missing = []; let i = 0;
+  const images = {}, missing = []; let i = 0, come = 0;
+  if (keys.length && progress) progress(0, keys.length);
   const worker = async () => {
     while (i < keys.length) {
-      const k = keys[i++];
-      try {
-        const url = sb.storage.from('shared-artwork').getPublicUrl(s.folder + '/' + pathKey(k)).data.publicUrl;
-        const res = await fetch(url); if (!res.ok) throw new Error(res.status);
-        const u = await blobToData(await res.blob()); if (typeof u === 'string' && u.startsWith('data:image/')) images[k] = u; else missing.push(k);
-      } catch (e) { missing.push(k); }
+      const k = keys[i++], url = sb.storage.from('shared-artwork').getPublicUrl(s.folder + '/' + pathKey(k)).data.publicUrl;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const res = await timedFetch(url); if (!res.ok) throw Object.assign(new Error('status ' + res.status), { gone: res.status < 500 });
+          const u = await blobToData(await res.blob()); if (typeof u === 'string' && u.startsWith('data:image/')) images[k] = u; else missing.push(k);
+          break;
+        } catch (e) { if (!e.gone && attempt < 1) continue; missing.push(k); break; }
+      }
+      come++; if (progress) progress(come, keys.length);
     }
   };
   await Promise.all(Array.from({ length: Math.min(6, keys.length) }, worker));

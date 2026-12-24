@@ -16,7 +16,7 @@
 //   both changed it, the two are put together (src/merge.js) instead of making a copy.
 // - Signed out, or with accounts not set up, nothing here runs and the app is as it was.
 import { cutText, firstLetter } from './text-fit.js';
-import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime } from './cloud.js';
+import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime, stopped } from './cloud.js';
 import { mergeStates, commentsOnto, withoutComments } from './merge.js';
 import { changesBetween } from './changes.js';
 import { readPrefs, cleanPrefs, decide } from './prefs.js';
@@ -286,10 +286,12 @@ export function createAccount(api) {
   function liveNote(text, always) { const now = Date.now(); if (!always && now - lastNote < 60000) return; lastNote = now; api.toast(text); }
   // Coming back to the app, and every few seconds while a shared project is open: a newer
   // version saved on another device, or by someone else on the project, opens here.
-  let pulling = false;
+  // A try whose pictures did not all come changes nothing and waits half a minute before the next, so a
+  // bad line is not asked for a big project every few seconds.
+  let pulling = false, pullAfter = 0;
   async function pull(look) {
     if (look) lookPending = true;
-    const b = myBind(); if (!b || pushing || pulling) return;
+    const b = myBind(); if (!b || pushing || pulling || opening || (!look && Date.now() < pullAfter)) return;
     pulling = true;
     try {
       let meta; try { meta = await cloud.meta(b.id); } catch (e) { return; }
@@ -323,7 +325,7 @@ export function createAccount(api) {
       setBind({ ...now, rev: p.rev, sig: currentSig(), name: p.name }); setBase(now.id, stateJson());
       api.saveNow(); status('Saved to your account');
       api.toast('Opened the newest version from your account.' + (p.missing.length ? ` ${p.missing.length} artwork file${p.missing.length === 1 ? ' is' : 's are'} still missing.` : ''));
-    } catch (e) { /* stay as we are; the next check tries again */ } finally { pulling = false; }
+    } catch (e) { pullAfter = Date.now() + 30000; /* stay as we are; a later check tries again */ } finally { pulling = false; }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) markSeen(); else if (user()) { pull(true); refreshBadge(); if (stuck && myBind() && myBind().sig !== currentSig()) push(); } });
   window.addEventListener('pagehide', () => markSeen());
@@ -456,14 +458,74 @@ export function createAccount(api) {
     if (following()) { clearTimeout(timer); timer = setTimeout(push, 1500); }
   }
 
-  async function openFromAccount(id, said) {
+  // Brings a project's pictures down on a screen of its own that says how many have come. Cancel, Done and
+  // a tap outside stop it, and nothing on this device or in the account has changed. When the line fails
+  // it says so, and Try again carries on from the pictures that have come. Gives back the project, or null
+  // when it was stopped. first: something to finish before (sending what is on screen).
+  let opening = null;
+  async function bringProject(id, name, { first = null, without = true, back = () => show('home') } = {}) {
+    if (opening) opening.stop();
+    const got = {}, called = name ? `"${name}"` : 'the project';
+    for (let must = true; ;) {
+      const ctl = new AbortController(), me = opening = { stop: () => ctl.abort() };
+      const line = h('p', { id: 'acctOpening', role: 'status', 'aria-live': 'polite', text: first ? 'Saving what is on screen first…' : 'Asking your account for it…' });
+      const bar = h('div', { class: 'acct-bar-fill', hidden: true, role: 'progressbar', 'aria-label': 'Pictures', 'aria-valuemin': '0' }, h('i'));
+      const slow = h('p', { class: 'muted', id: 'acctOpenSlow', hidden: true, text: 'This is taking a while. It is still trying, or you can cancel and come back later.' });
+      const cancel = h('button', { class: 'btn', type: 'button', id: 'acctOpenCancel', text: 'Cancel', onclick: () => { me.stop(); back(); } });
+      busy = false; open(); view = 'opening'; msgEl = null;
+      panel.replaceChildren(header(`Opening ${called}`), line, bar, slow, h('div', { class: 'acct-row' }, cancel)); panel.scrollTop = 0;
+      let quiet = 0; const heard = () => { clearTimeout(quiet); slow.hidden = true; quiet = setTimeout(() => { slow.hidden = false; }, 8000); };
+      heard();
+      const gone = new Promise((_, no) => ctl.signal.addEventListener('abort', () => no(stopped()), { once: true }));
+      try {
+        if (first) { await Promise.race([first(), gone]); first = null; line.textContent = 'Asking your account for it…'; heard(); }
+        const p = await Promise.race([gone, cloud.load(id, null, { signal: ctl.signal, got, must, progress: (n, of) => {
+          if (ctl.signal.aborted) return; heard();
+          line.textContent = `${n} of ${of} picture${of === 1 ? '' : 's'}`; bar.hidden = false;
+          bar.setAttribute('aria-valuemax', String(of)); bar.setAttribute('aria-valuenow', String(n)); bar.firstChild.style.width = (of ? 100 * n / of : 100) + '%';
+        } })]);
+        clearTimeout(quiet); slow.hidden = true; line.textContent = 'Putting it on the body…'; cancel.remove(); opening = null;
+        await new Promise((r) => setTimeout(r, 30)); // the words show before the work starts
+        return p;
+      } catch (e) {
+        clearTimeout(quiet); if (opening === me) opening = null;
+        if (ctl.signal.aborted) return null;
+        ctl.abort(); gone.catch(() => {});
+        // what next: again (with what has come), without the pictures that would not, or not at all
+        const n = Object.keys(got).length;
+        const next = await new Promise((pick) => {
+          opening = { stop: () => pick('no') };
+          const b = (id2, text, what, cls = 'btn') => h('button', { class: cls, type: 'button', id: id2, text, onclick: () => pick(what) });
+          panel.replaceChildren(header(`Opening ${called}`), h('p', { class: 'acct-msg', role: 'status', id: 'acctOpenWhy', text: e && e.step && !e.net ? 'Your account would not hand over some of the pictures.' : plainError(e) }),
+            h('p', { class: 'muted', text: n ? `${n} picture${n === 1 ? ' has' : 's have'} come so far, and Try again carries on from there. Nothing has changed here or in your account.` : 'Nothing has changed here or in your account.' }),
+            h('div', { class: 'acct-row' }, b('acctOpenAgain', 'Try again', 'again', 'btn primary'), without && n ? b('acctOpenWithout', 'Open a copy without the rest', 'without') : null, b('acctOpenCancel', 'Cancel', 'cancel')));
+        });
+        opening = null;
+        if (next === 'no') return null;
+        if (next === 'cancel') { back(); return null; }
+        must = next !== 'without';
+      }
+    }
+  }
+
+  // Open on a project in the list
+  async function openNow(r) {
+    try { await openFromAccount(r.id, '', r.name); } catch (e) { if (view === 'opening') show('home'); msg(plainError(e)); if (root.hidden) api.toast(plainError(e)); }
+  }
+  async function openFromAccount(id, said, name = '') {
     const b = myBind();
     if (b && b.id === id) { close(); if (said) api.toast(said); return; }
-    if (b) await push(); // make sure what is on screen is safe in the account first
+    const p = await bringProject(id, name, { first: b ? push : null }); // what is on screen goes to the account first
+    if (!p) return;
     const safe = myBind() && myBind().sig === currentSig();
-    const p = await cloud.load(id);
     markUp(p);
     await api.open(p.state, p.images, p.name, { keepCopy: !safe, reason: 'Before opening a project from your account' });
+    // opened without some of its pictures: a copy on this device only, so the one in the account keeps them all
+    if (p.failed.length) {
+      setBind(null); follow(false); api.saveNow(); status('Saved on this device only'); close();
+      api.toast(`Opened a copy of "${p.name}" on this device without ${p.failed.length} picture${p.failed.length === 1 ? '' : 's'}. The one in your account is untouched.` + (safe ? '' : ' What was on screen is kept in Projects on this device.'));
+      return;
+    }
     setBind({ uid: user().id, id: p.id, rev: p.rev, sig: currentSig(), name: p.name, shared: p.shared, mine: p.mine, ownerName: p.ownerName, role: p.role }); setBase(p.id, stateJson());
     follow(true);
     const told = p.shared && lookForChanges();
@@ -482,7 +544,7 @@ export function createAccount(api) {
       const role = await cloud.roleIn(j.id);
       await openFromAccount(j.id, role === 'comment'
         ? `You joined "${j.name}"${j.ownerName ? ' with ' + j.ownerName : ''} to comment and answer. Tap a tattoo to say yes or ask for a change.`
-        : `You joined "${j.name}"${j.ownerName ? ' with ' + j.ownerName : ''}. You both see changes as they happen.`);
+        : `You joined "${j.name}"${j.ownerName ? ' with ' + j.ownerName : ''}. You both see changes as they happen.`, j.name);
     } catch (e) { show('home'); msg(plainError(e)); }
   }
   async function makeInvite(role = 'edit') {
@@ -533,8 +595,8 @@ export function createAccount(api) {
   const panel = h('div', { class: 'modal glass acct', role: 'dialog', 'aria-labelledby': 'acctTitle' });
   root.append(panel);
   (document.getElementById('viewport') || document.body).append(root);
-  root.addEventListener('click', (e) => { if (e.target === root && !busy) close(); });
-  root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !busy) close(); });
+  root.addEventListener('click', (e) => { if (e.target === root) close(); });
+  root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
   let homeFilter = 'all';
   let view = 'home', busy = false, mode = 'create', msgEl = null, codeEmail = '', codeMode = 'signup', resetting = false, pendingShare = null, pendingJoin = null, goAfter = null;
   // focus the first field, unless the person is already typing in one
@@ -543,16 +605,22 @@ export function createAccount(api) {
   // back: a leading Back in the sheet's own bar, like a navigation bar, in place of a Back at the bottom
   const header = (title, back) => h('header', { class: back ? 'acct-bar' : null },
     back ? h('button', { class: 'btn quiet acct-back', type: 'button', text: 'Back', onclick: () => { if (!busy) back(); } }) : null,
-    h('h2', { id: 'acctTitle', text: title }), h('button', { class: 'btn acct-close', type: 'button', text: 'Done', onclick: () => { if (!busy) close(); } }));
+    h('h2', { id: 'acctTitle', text: title }), h('button', { class: 'btn acct-close', type: 'button', text: 'Done', onclick: () => close() }));
   const msg = (text, good) => { if (msgEl) { msgEl.textContent = text || ''; msgEl.classList.toggle('good', !!good); } };
-  const run = async (fn, buttons) => {
-    if (busy) return; busy = true; msg('');
-    panel.querySelectorAll('button,input').forEach((b) => { b.disabled = true; });
-    try { await fn(); } catch (e) { msg(plainError(e)); }
-    finally { busy = false; panel.querySelectorAll('button,input').forEach((b) => { b.disabled = false; }); }
+  // One thing at a time: everything but Done is off while it runs. Done puts the panel away and the work
+  // finishes by itself (opening the panel again shows it still going), and a try that fails with the panel
+  // away says so in a toast. After a few seconds it says that it is still going.
+  const run = async (fn) => {
+    if (busy) { msg('Still finishing the last thing. Try again in a moment.'); return; }
+    busy = true; msg('');
+    const all = () => panel.querySelectorAll('button:not(.acct-close),input');
+    all().forEach((b) => { b.disabled = true; });
+    const t = setTimeout(() => { if (busy && msgEl && !msgEl.textContent) msg('Still working on it. You can press Done and carry on, and it finishes by itself.', true); }, 4000);
+    try { await fn(); clearTimeout(t); if (msgEl && /^Still working on it/.test(msgEl.textContent)) msg(''); } catch (e) { msg(plainError(e)); if (root.hidden) api.toast(plainError(e)); }
+    finally { clearTimeout(t); busy = false; all().forEach((b) => { b.disabled = false; }); }
   };
   function open() { root.hidden = false; }
-  function close() { root.hidden = true; goAfter = null; }
+  function close() { root.hidden = true; goAfter = null; if (opening) opening.stop(); }
 
   function show(v, extra) {
     view = v; panel.replaceChildren(); msgEl = h('p', { class: 'acct-msg', role: 'status', 'aria-live': 'polite' });
@@ -727,7 +795,9 @@ export function createAccount(api) {
       }
       if (k === 'open') {
         body.replaceChildren(h('p', { text: `This device has only the samples, and your account has "${p.name}" with ${n_(p.m, p.mw)}. Open it here?` }),
-          h('div', { class: 'acct-row' }, go('Open it here', async () => { await openAccountCopy(myBind()); doneNow(`"${myBind().name}" is open, and saved to your account.`); }, 'acctFixGo')));
+          h('div', { class: 'acct-row' }, h('button', { class: 'btn primary', type: 'button', id: 'acctFixGo', text: 'Open it here', onclick: async () => {
+            try { const b = myBind(), got = await bringProject(b.id, p.name, { without: false, back: () => show('fix') }); if (!got) return; await openAccountCopy(b, got); show('fix'); } catch (e) { show('fix'); msg(plainError(e)); }
+          } })));
         return;
       }
       if (k === 'send') {
@@ -765,8 +835,8 @@ export function createAccount(api) {
     planFix().then(draw, (e) => draw({ kind: 'unreachable', why: plainError(e) }));
   }
   // the account's copy, opened on this device in place of the samples (what is on screen is kept)
-  async function openAccountCopy(b) {
-    const p = await cloud.load(b.id);
+  async function openAccountCopy(b, p) {
+    if (!p) p = await cloud.load(b.id);
     markUp(p);
     await api.open(p.state, p.images, p.name, { keepCopy: true, reason: 'Before opening a project from your account' });
     setBind({ ...b, rev: p.rev, sig: currentSig(), name: p.name, shared: p.shared, mine: p.mine, role: p.role }); setBase(p.id, stateJson());
@@ -846,7 +916,7 @@ export function createAccount(api) {
           h('div', { class: 'acct-name' }, h('b', { text: r.name }), h('small', { text: `${r.tattoos} tattoo${r.tattoos === 1 ? '' : 's'} · ${when(r.updated_at)}${who}${isHere ? ' · open now' : ''}` }),
             r.turn ? h('small', { class: 'acct-turn' + (r.turn.yours ? ' yours' : r.turn.done ? ' done' : ''), text: r.turn.text }) : null),
           h('div', { class: 'acct-actions' },
-            isHere ? null : h('button', { class: 'btn primary', type: 'button', text: 'Open', onclick: () => run(() => openFromAccount(r.id)) }),
+            isHere ? null : h('button', { class: 'btn primary', type: 'button', text: 'Open', onclick: () => openNow(r) }),
             r.mine ? h('button', { class: 'btn', type: 'button', text: 'Rename', onclick: () => renameRow(item, r) }) : null,
             isHere ? null : r.mine ? h('button', { class: 'btn quiet danger', type: 'button', text: 'Remove', onclick: () => removeRow(item, r) })
               : h('button', { class: 'btn quiet danger', type: 'button', text: 'Leave', onclick: () => leaveRow(item, r) })));
@@ -1094,8 +1164,9 @@ export function createAccount(api) {
       if (await connectSaved(shareId || joinId) === false) return;
     }
     if (shareId) {
-      open(); view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), h('p', { text: 'Opening the link…' }));
-      try { const s = await openShare(shareId); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
+      open(); const line = h('p', { id: 'acctOpening', role: 'status', 'aria-live': 'polite', text: 'Opening the link…' });
+      view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), line);
+      try { const s = await openShare(shareId, (n, of) => { line.textContent = `Opening the link: ${n} of ${of} picture${of === 1 ? '' : 's'}`; }); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
       catch (e) { show(user() ? 'home' : 'signin'); msg(plainError(e)); }
     }
   }
@@ -1106,7 +1177,8 @@ export function createAccount(api) {
     // the panel opens at once; reaching the account can take a moment, and at worst says it could not
     if (!cloud) { open(); view = 'busy'; panel.replaceChildren(header('Your account'), h('p', { text: 'Reaching your account…' })); }
     try { await ready(); } catch (e) { if (view === 'busy') close(); api.toast(plainError(e)); return; }
-    open(); show(!user() ? 'signin' : stuckOn ? 'fix' : 'home');
+    open(); if (busy) return; // something is still finishing: shown as it was
+    show(!user() ? 'signin' : stuckOn ? 'fix' : 'home');
   }
   async function openAt(v, note) {
     await ready().catch((e) => { api.toast(plainError(e)); throw e; });

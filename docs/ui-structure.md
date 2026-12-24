@@ -22,7 +22,7 @@ Nothing else floats on the left any more. Panels open from the button that owns 
 Jake: "fix those 3 things". The screen a person sees is one path: add art, place it, Compare, Share.
 
 - Top row: Undo, Redo, Body, Compare, More, Share, the account. Compare holds Before and after, Try other spots, Three sizes, How it ages, On a photo of me and Other layouts. More holds Preview, Plan, Procreate, Draw on the skin, Paste a picture, Find a tool, New to try, Show me how it works, Privacy and your data, and Show every tool.
-- Layers shows Add tattoo and, on each line, its eye and its options. The edit sheet shows Tap to place, Clean up and Lock in place; opening More controls brings the rest back. Body and Share start with a short list and a button for the rest (`.adv`).
+- Layers shows Add tattoo and, on each line, its eye and its options. The edit sheet shows Tap to place, Clean up and Lock in place; opening More controls brings the rest back. Body and Share start with a short list and a button for the rest (`.adv`). The + asks Photo or file, or Paste a picture (2026-12-24).
 - Nothing was removed. `src/simple.js` only hides by region, and `reveal()` shows a hidden control when Show me or Find a tool points at it. Show every tool (or Plan > Simple screen) puts the full screen back, kept per device in `ia-simple`. Someone who can only comment never gets it.
 - A new tool goes on the full screen as before. Decide whether it belongs to the one path; if not, add it to the lists in `simple.js` so it stays tucked away.
 - `src/guide.js` is the four-tap start for someone with no save: body, design, spot, the three moves. Skip is on every step but the last.
@@ -32,7 +32,7 @@ Jake: "fix those 3 things". The screen a person sees is one path: add art, place
 
 | Step | Place | What is in it |
 |---|---|---|
-| Bring in art | Top of Layers: + (Add tattoo), pencil (Procreate) | Upload pictures or backups; the Procreate menu: send the 3D body, bring back drawings as tattoos, draw on one spot, paint controls |
+| Bring in art | Top of Layers: + (Add tattoo: Photo or file, or Paste a picture), pencil (Procreate) | Upload pictures or backups; the Procreate menu: send the 3D body, bring back drawings as tattoos, draw on one spot, paint controls |
 | Place and fit | Body button; edit sheet | Body: figure, match a photo, face, muscle, weight, height, skin tone, hair, beard, body hair, eyes, fine-tune. Edit sheet: see below |
 | Look at it | Preview | Before/after, Pose, Clothes, Aging, Light, How I see it (My eyes, What I can't see, Mirror selfie), Tape measure, Pain map, Open skin, Comments |
 | Plan the sessions | Plan; edit sheet's Plan section | Plan: projects, layouts and checkpoints, layers and groups, artwork library, saved artwork, reference board, artist notes, body pins, photo references, align and symmetry, New to try |

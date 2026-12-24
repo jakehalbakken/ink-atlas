@@ -351,7 +351,7 @@ export function createLayersDock(o) {
       const eye = ib(p.hidden ? EYE_OFF : EYE, `${p.hidden ? 'Show' : 'Hide'} paint on skin`, () => o.change((s) => { if (s.paint) s.paint.hidden = !s.paint.hidden; }), 'ld-eye' + (p.hidden ? ' off' : ''));
       line.append(pick, eye, el('span')); row.append(line); row.id = 'ldPaint'; list.append(row);
     }
-    if (!all.length && !state.paint) list.append(el('p', 'ld-empty', 'Tap + to add a picture of a tattoo, or the pencil to draw one in Procreate. Each one shows here as a layer.'));
+    if (!all.length && !state.paint) list.append(el('p', 'ld-empty', 'Tap + to add a picture of a tattoo from Photos or Files, or to paste one you copied. Each one shows here as a layer.'));
     list.scrollTop = keep;
     // A line's options open inside the list. With the edit panel under Layers the list can be only three
     // lines tall, which hid nearly all of them (Zoom to it, Duplicate, Delete...), so while they are open
