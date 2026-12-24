@@ -1,7 +1,7 @@
 // Offline mode: which photo tool files are kept, the room check that protects saves, and the words.
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-const { visionFiles, MODELS, roomFor, offlineWords, toolError, TOOL_OFFLINE, VISION_MB, KEEP_FREE_MB } = await import('../../src/offline.js');
+const { visionFiles, MODELS, roomFor, offlineWords, toolError, TOOL_OFFLINE, VISION_MB, KEEP_FREE_MB, asksFirst } = await import('../../src/offline.js');
 // every model the app loads is in the list, and every file named exists in public/vision or the runtime
 const src = readdirSync(new URL('../../src/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL('../../src/' + f, import.meta.url), 'utf8')).join('\n');
 import { readFileSync } from 'node:fs';
@@ -33,4 +33,6 @@ Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, confi
 assert.equal(toolError(new Error('Failed to fetch')).message, TOOL_OFFLINE);
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 assert.equal(toolError(new Error('Failed to fetch')).message, 'Failed to fetch');
+assert.equal(asksFirst(390, 844, false), true, 'a phone is asked'); assert.equal(asksFirst(820, 1180, false), false, 'an iPad is not'); assert.equal(asksFirst(1180, 820, true), true, 'saving data is asked');
+assert.match(offlineWords({ sw: true, core: true, phase: 'ask', online: true }), /Tap to get the photo tools/);
 console.log('PASS offline-unit: photo tool files, room check, words');

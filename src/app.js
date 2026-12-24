@@ -50,7 +50,7 @@ import { createSimple, readSimple, driven } from './simple.js';
 import { createGuide, GUIDE_SPOTS } from './guide.js';
 import { showNo3D } from './no-3d.js';
 import { createYourData } from './your-data.js';
-import { createReport, reportFacts } from './report.js';
+import { createReport, reportFacts, linkReportMail } from './report.js';
 import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName, peekFileName } from './share.js';
 import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
@@ -7088,6 +7088,7 @@ $('#openReport').addEventListener('click', () => { toggle('#planMenu', false); o
 const offline = startOffline({ toast: (t) => toast(t), busy: () => busyEditing(), onWords: (w, s) => { const e = $('#offlineWord'); if (e) e.textContent = w; if (!s.online) markTried('offline'); } });
 $('#offlineCard').addEventListener('click', () => {
   markTried('offline'); const s = offline.state();
+  if (s.phase === 'ask' && s.online) { offline.getTools(); toast('Getting the photo tools ready. You can keep working.'); return; }
   if (s.core && s.phase !== 'ready' && s.phase !== 'getting' && s.online) offline.check();
   toast(!s.sw ? offline.words() : s.online
     ? 'With no internet, Ink It Through still opens here, and every tattoo, edit and save works and stays on this device. Your account, sending links and invites wait until you are back online.'
@@ -9432,7 +9433,7 @@ function startAccount() {
       clearHistory(); commit(); fullBody();
     },
     rename(name) { state.projectName = name; commit(); },
-    backup: () => $('#cBackup').click(), openPolicy: () => yourData.open('policy'),
+    backup: () => $('#cBackup').click(), openPolicy: () => yourData.open('policy'), reportLink: (link) => { location.href = linkReportMail(link).href; },
     setSaved, toast, saveNow: () => save(), tried: (id = 'accounts') => markTried(id),
     // who else has the shared project open, and the tattoo each has selected
     setPeers(list) { peersHere = Array.isArray(list) ? list : []; renderTray(); applyFollow(); peerPoints(); renderTyping(); },

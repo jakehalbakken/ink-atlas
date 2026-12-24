@@ -1,6 +1,6 @@
 // Report a problem: the device in plain words, and a mail with those facts and nothing else (src/report.js)
 import assert from 'node:assert/strict';
-import { deviceWords, reportFacts, reportMail, REPORT_TO } from '../../src/report.js';
+import { deviceWords, reportFacts, reportMail, linkReportMail, REPORT_TO } from '../../src/report.js';
 const UA = {
   chromePad: 'Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.103 Mobile/15E148 Safari/604.1',
   safariPad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
@@ -22,4 +22,5 @@ assert.equal(u.protocol, 'mailto:'); assert.equal(u.pathname, REPORT_TO);
 const q = new URLSearchParams(u.search.replace(/\+/g, '%2B')); assert.equal(q.get('subject'), 'A problem in Ink It Through');
 assert.equal(q.get('body').replace(/\r\n/g, '\n'), m.body); assert.match(m.body, /^The plus & "paste"\nwent away\?\n/); assert.match(m.body, /Version: Dec 24, 9:00 AM at inkitthrough\.com\nDevice: iPad, iPadOS 18\.2\n/);
 assert.match(reportMail('', f).body, /^What I was doing:/); assert.ok(reportMail('x'.repeat(9000), f).href.length < 2200, 'short enough for a mail link');
+const l = linkReportMail('https://inkitthrough.com/?share=abc_DEF-123'); assert.ok(l.body.includes('\nhttps://inkitthrough.com/?share=abc_DEF-123\n')); assert.equal(new URLSearchParams(new URL(l.href).search).get('body').replace(/\r\n/g, '\n'), l.body);
 console.log('PASS report-unit');

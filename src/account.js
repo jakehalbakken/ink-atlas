@@ -16,6 +16,7 @@
 //   both changed it, the two are put together (src/merge.js) instead of making a copy.
 // - Signed out, or with accounts not set up, nothing here runs and the app is as it was.
 import { logo } from './logo.js';
+import { REPORT_TO } from './report.js';
 import { cutText, firstLetter } from './text-fit.js';
 import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime, stopped } from './cloud.js';
 import { mergeStates, commentsOnto, withoutComments } from './merge.js';
@@ -1135,7 +1136,9 @@ export function createAccount(api) {
           else { pendingShare = s.name; mode = 'create'; show('signin', `"${s.name}" is open on this device. Make a free account to keep it and open it on your other devices.`); }
           api.saveNow();
         }) }),
-        h('button', { class: 'btn', type: 'button', text: 'Not now', onclick: () => close() })));
+        h('button', { class: 'btn', type: 'button', text: 'Not now', onclick: () => close() })),
+      // a picture used without asking, or worse: it opens a mail with this link in it, sent by the person themselves
+      api.reportLink ? h('button', { class: 'btn quiet', type: 'button', id: 'acctReportLink', text: 'Report this link', onclick: () => { api.reportLink(location.origin + location.pathname + '?share=' + s.id); msg(`That opens an email to ${REPORT_TO} with this link in it. Nothing goes until you send it.`, true); } }) : null);
   }
 
   // A session saved on this device: reach the account and pick up where it left off. Opened with no

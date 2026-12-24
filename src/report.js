@@ -23,6 +23,12 @@ export function reportMail(text, facts) {
   return { subject: 'A problem in Ink It Through', body, href: `mailto:${REPORT_TO}?subject=${encodeURIComponent('A problem in Ink It Through')}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}` };
 }
 
+// someone reporting a copy that was sent to them: the link itself, so it can be looked at and turned off
+export function linkReportMail(link) {
+  const subject = 'A link to look at', body = `This Ink It Through link shows something that should not be there:\n${link}\n\nWhat is wrong with it (a picture used without asking, something illegal, something else):\n`;
+  return { subject, body, href: `mailto:${REPORT_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}` };
+}
+
 // o: { el, facts() -> reportFacts(...), go(href), toast }
 export function createReport(o) {
   const { el } = o;
