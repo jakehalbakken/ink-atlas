@@ -30,6 +30,8 @@ export default async function (p) {
     const s2 = await ink(); assert.ok(s2.pos[0][1] < s.pos[0][1] - 0.2, 'it moved to the calf');
     assert.equal(await p.$eval('#guide [data-spot=calf]', (e) => e.getAttribute('aria-pressed')), 'true');
     // the tattoo is on screen and clear of the card
+    // (the view glides there, slowly on a busy machine)
+    await p.waitForFunction(() => { const h = document.querySelector('#guide').getBoundingClientRect(), q = window.__ink.projectPoint(window.__ink.state().tattoos[0].pos), k = JSON.stringify([Math.round(q.x), Math.round(q.y)]), same = window.__at === k; window.__at = k; return same && q.x > 0 && q.x < innerWidth && q.y > 0 && !(q.x > h.left && q.x < h.right && q.y > h.top && q.y < h.bottom); }, { timeout: 15000, polling: 400 }).catch(() => 0);
     const at = await p.evaluate(() => { const h = document.querySelector('#guide').getBoundingClientRect(), q = window.__ink.projectPoint(window.__ink.state().tattoos[0].pos); return { q, h: [h.left, h.top, h.right, h.bottom], w: innerWidth, hh: innerHeight }; });
     const c = at.q; assert.ok(c.x > 0 && c.x < at.w && c.y > 0 && c.y < at.hh && !(c.x > at.h[0] && c.x < at.h[2] && c.y > at.h[1] && c.y < at.h[3]), `${name}: the tattoo is in sight: ${JSON.stringify(at)}`);
     // Back, another design: one tattoo, not two
