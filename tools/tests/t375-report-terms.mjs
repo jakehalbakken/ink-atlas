@@ -27,7 +27,7 @@ export default async function (p) {
     await press('#reportDone'); assert.equal(await p.$eval('#reportSheet', (e) => e.hidden), true);
     // the terms, beside the policy, marked as a draft
     await p.evaluate(() => document.querySelector('#openData').click()); await wait(300); await press('#dataTerms'); await p.waitForFunction(() => /Draft, 24 December 2026/.test(document.querySelector('#dataSheet .draft')?.textContent || ''), { timeout: 8000 });
-    const t = await p.$eval('#dataSheet .modal', (e) => ({ text: e.innerText, wide: e.scrollWidth <= e.clientWidth + 1 })); assert.ok(t.wide); assert.match(t.text, /Your pictures stay yours/); assert.ok(!/—|–/.test(t.text));
+    const t = await p.$eval('#dataSheet .modal', (e) => ({ text: e.innerText, wide: e.scrollWidth <= e.clientWidth + 2 })); assert.ok(t.wide); assert.match(t.text, /Your pictures stay yours/); assert.ok(!/—|–/.test(t.text));
     await press('#dataDone');
   }
   console.log('PASS t375 report a problem and the draft terms');

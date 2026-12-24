@@ -75,7 +75,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-adds{display:flex;gap:4px}#layersDock.rail .ld-adds{flex-direction:column;padding-bottom:4px}
 #layersDock .ld-adds .btn{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;font-size:0;gap:0;justify-content:center;border-radius:var(--r-md,14px)}
 #layersDock .ld-adds .btn::before{width:22px;height:22px;margin:0}
-#layersDock .ld-adds .btn:not(.primary){background:var(--fill);border-color:transparent}
+#layersDock .ld-adds .btn:not(.primary){background:var(--fill);border-color:transparent}#layersDock .ld-adds .btn.primary{color:var(--on-accent)}
 #layersDock .ld-tag{font-style:normal}#layersDock .ld-tag.rv-ok{color:var(--good,#5fd39a)}#layersDock .ld-tag.rv-chg{color:var(--warn,#ffb35c)}
 #layersDock .ld-thumb{position:relative;overflow:visible}#layersDock .ld-thumb img{border-radius:10px}
 #layersDock .ld-thumb b{position:absolute;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/18px var(--body);text-align:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}

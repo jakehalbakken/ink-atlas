@@ -130,7 +130,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--stencil);outlin
 #top>*{pointer-events:auto}
 .brand{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:52px;padding:0 14px;border-radius:var(--r-lg);flex:none}
 .brand b{display:block;line-height:0}.ink-logo{display:block;height:28px;width:81px;color:var(--text);flex:none}
-@media (max-width:900px){.brand .ink-logo{height:34px;width:99px}}body.guiding #top .brand{visibility:hidden}
+@media (max-width:900px){.brand .ink-logo{height:34px;width:99px}}body.guiding #top .brand{visibility:hidden}@media (max-height:640px){:is(#no3d,#guide) .ink-logo{display:none}}
 .boot-logo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);height:88px;width:88px;color:var(--text);opacity:.9;pointer-events:none}body.booted .boot-logo{opacity:0;transition:opacity .3s}@media (prefers-reduced-motion:reduce){body.booted .boot-logo{transition:none}}
 .brand small{color:var(--muted);font-size:12px;font-weight:500}
 .brand small.bad{color:var(--danger);font-weight:600}
