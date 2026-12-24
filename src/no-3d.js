@@ -1,6 +1,7 @@
 // A browser that can't show 3D (WebGL switched off, blocked or worn out) used to leave the page on
 // Loading for good, with buttons that did nothing (2026-12-24). Now one plain screen says so, and what
 // usually fixes it. Nothing here touches what is saved on the device.
+import { logo } from './logo.js';
 export function showNo3D(doc = document) {
   if (doc.getElementById('no3d')) return;
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids); return n; };
@@ -9,11 +10,12 @@ export function showNo3D(doc = document) {
   again.addEventListener('click', () => doc.defaultView.location.reload());
   const head = el('h1', { id: 'no3dTitle', textContent: "This browser can't show 3D right now", tabIndex: -1 });
   const box = el('div', { id: 'no3d' }, el('div', {},
-    head, el('p', { textContent: 'Ink It Through draws the body in 3D, so it needs that to open. One of these usually fixes it:' }),
+    logo(56), head, el('p', { textContent: 'Ink It Through draws the body in 3D, so it needs that to open. One of these usually fixes it:' }),
     el('ul', {}, ...['Close other tabs and apps, then try again.', 'Update your browser, or open this page in another one.', 'On a computer, turn on graphics or hardware acceleration in the browser\'s settings.'].map((t) => el('li', { textContent: t }))),
     el('p', { textContent: 'Anything you saved on this device is still here.' }), again));
   box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'no3dTitle');
   const view = doc.getElementById('viewport'); if (view) view.inert = true; // the buttons behind it can do nothing yet
   const saved = doc.getElementById('saved'); if (saved) saved.textContent = '';
+  doc.getElementById('bootLogo')?.remove();
   doc.body.append(box); head.focus({ preventScroll: true });
 }

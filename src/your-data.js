@@ -1,7 +1,7 @@
 // Privacy and your data (2026-12-24, Jake: "fix those 3 things", the third being trust): one plain
 // sheet that says what Ink Atlas keeps and where, takes the face photo and body scan off the device,
 // turns off links that were sent, and leads to deleting the account. The privacy policy itself
-// (public/privacy.html) and the licences page made at build time open inside it, so they read with no
+// (public/privacy.html), the draft terms of use (public/terms.html) and the licences page made at build time open inside it, so they read with no
 // internet too. What this says has to stay true to the code: change both together.
 
 export const KEPT_HERE = 'Your tattoos, body shape and saves are kept in this browser, on this device. Nothing leaves it unless you sign in, send a link or save a file.';
@@ -32,7 +32,7 @@ export function createYourData(o) {
       ...(on ? [head('In your account'), el('div', { class: 'cards' }, ...(st.signedIn
         ? [card('link', 'Links I sent', 'See each copy you sent by link, and turn any of them off.', () => { close(); a.showLinks(); }, { id: 'dataLinks' }), card('trash', 'Delete my account', 'Your projects, pictures, backups and links, for good.', () => { close(); a.showDelete(); }, { id: 'dataDelete', cls: ' danger' })]
         : [card('person', 'Sign in to see or delete your account', 'Without one, nothing of yours is on our server.', () => { close(); a.showDelete(); }, { id: 'dataDelete' })]))] : []),
-      head('The small print'), el('div', { class: 'cards' }, card('doc', 'Privacy policy', 'What is kept, where, who can see it and for how long.', () => doc('Privacy policy', 'privacy.html'), { id: 'dataPolicy' }), card('note', 'Licences', 'The open work Ink It Through is built with.', () => doc('Licences', 'licences.html'), { id: 'dataLicences' })),
+      head('The small print'), el('div', { class: 'cards' }, card('doc', 'Privacy policy', 'What is kept, where, who can see it and for how long.', () => doc('Privacy policy', 'privacy.html'), { id: 'dataPolicy' }), card('doc', 'Terms of use', 'What you can expect from the app, and what it asks of you.', () => doc('Terms of use', 'terms.html'), { id: 'dataTerms' }), card('note', 'Licences', 'The open work Ink It Through is built with.', () => doc('Licences', 'licences.html'), { id: 'dataLicences' })),
     ]);
     sheet.querySelector('.modal').scrollTop = 0;
   }
@@ -42,8 +42,10 @@ export function createYourData(o) {
       const r = await fetch(file); if (!r.ok) throw new Error(r.status);
       const m = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('main'); if (!m) throw new Error('empty');
       box.replaceChildren(...m.childNodes);
+      // one of these pages naming another opens it here, not over the app
+      for (const a of box.querySelectorAll('a[href$="privacy.html"]')) a.addEventListener('click', (e) => { e.preventDefault(); doc('Privacy policy', 'privacy.html'); });
     } catch (e) { box.replaceChildren(el('p', { text: 'That page could not be opened. Check your connection and try again.' })); }
     sheet.querySelector('.modal').scrollTop = 0;
   }
-  return { open(page) { from = document.activeElement; home(); sheet.hidden = false; if (page === 'policy') doc('Privacy policy', 'privacy.html'); sheet.querySelector('#dataDone').focus({ preventScroll: true }); }, close, get isOpen() { return !sheet.hidden; } };
+  return { open(page) { from = document.activeElement; home(); sheet.hidden = false; if (page === 'policy') doc('Privacy policy', 'privacy.html'); if (page === 'terms') doc('Terms of use', 'terms.html'); sheet.querySelector('#dataDone').focus({ preventScroll: true }); }, close, get isOpen() { return !sheet.hidden; } };
 }

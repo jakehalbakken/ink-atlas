@@ -10,7 +10,6 @@
     "build:domain": "vite build --base / --outDir ../dist-domain/site --emptyOutDir && cp hosting/_headers hosting/404.html dist-domain/site/ && cp hosting/wrangler.jsonc dist-domain/",
     "preview": "vite preview --host",
     "mesh": "python3 -I tools/mesh.py data-src src/body.js",
-    "icons": "node tools/icons.mjs",
     "shot": "node tools/shot.mjs",
     "uv": "python3 -I tools/uv.py data-src src/body-uv.js",
     "build:accounts-test": "VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-accounts --emptyOutDir",

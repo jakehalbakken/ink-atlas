@@ -1,4 +1,4 @@
-import './preview.js'; // first: a preview copy keeps its own storage (see preview.js)
+import { PREVIEW } from './preview.js'; // first: a preview copy keeps its own storage (see preview.js)
 import { visibleInkAt, rankedInkHits, cycleInkHit } from './ink-picking.js';
 import * as THREE from 'three';
 import { INDEX, COUNTS, EYES, MARKS, shapePositions, shapePositionsV1, legacyPositions, shapeWithJoints } from './mesh.js';
@@ -50,6 +50,7 @@ import { createSimple, readSimple, driven } from './simple.js';
 import { createGuide, GUIDE_SPOTS } from './guide.js';
 import { showNo3D } from './no-3d.js';
 import { createYourData } from './your-data.js';
+import { createReport, reportFacts } from './report.js';
 import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName, peekFileName } from './share.js';
 import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
@@ -4317,6 +4318,7 @@ const SHOW = {
   newName: () => ['#views', 'Ink Atlas is called Ink It Through now. Everything you made is where you left it.'],
   simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
   guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
+  report: () => { toggle('#planMenu', true); return ['#openReport', 'Say what went wrong, then Open the email. It shows every line that goes with it, and none of your tattoos or photos do.']; },
   yourData: () => { toggle('#planMenu', true); return ['#openData', 'What is kept and where, with a way to delete your face photo, your body scan, links you sent and your account.']; },
   offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink It Through is ready to open and work here with no internet. Tap it for what works offline.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
@@ -7072,6 +7074,14 @@ if ('serviceWorker' in navigator) {
   setInterval(checkForUpdate, 15 * 60 * 1000);
 }
 $('#projectsBtn').addEventListener('click', () => {cancelGesture();toggle('#planMenu',true);});
+// Report a problem (report.js): a mail the person reads and sends themselves, never sent by the app
+let report = null;
+function openReport() {
+  if (!report) report = createReport({ el, toast, go: (href) => { markTried('report'); location.href = href; },
+    facts: () => reportFacts({ built: builtAt, host: location.host + (PREVIEW ? ' (preview)' : ''), ua: navigator.userAgent, touch: navigator.maxTouchPoints, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, home: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, online: navigator.onLine }) });
+  report.open();
+}
+$('#openReport').addEventListener('click', () => { toggle('#planMenu', false); openReport(); });
 // Offline mode (2026-12-22, Jake: "I need an offline mode"; offline.js): the app is kept on the device by
 // the service worker, the photo tools are fetched in the background, and Plan > On this device says
 // how ready it is. Going offline says once that everything keeps working and saving here.
@@ -9283,7 +9293,7 @@ function tick(now) {
   startSimple(opened);
   $('#coach').hidden = seen || first;
   $('#coachOk').addEventListener('click', () => { $('#coach').hidden = true; if (guide.isOpen) guide.end(false); try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ } });
-  booted = true; watchFilePanels();
+  booted = true; document.body.classList.add('booted'); setTimeout(() => { const b = $('#bootLogo'); if (b) b.remove(); }, 400); watchFilePanels();
   try { pickUpWhereYouWere(); } catch (e) { /* never holds the app back */ }
   requestAnimationFrame(tick);
   startAccount();
@@ -9314,6 +9324,7 @@ function startSimple(opened) {
       { icon: 'find', title: 'Find a tool', run: () => openFind(true) },
       { icon: 'spark', title: 'New to try', run: () => { closePanels(); openNew(true); } },
       { icon: 'point', title: 'Show me how it works', run: () => { closePanels(); guide.open(); } },
+      { icon: 'chat', title: 'Report a problem', run: () => { closePanels(); openReport(); } },
       { icon: 'shield', title: 'Privacy and your data', run: () => { markTried('yourData'); yourData.open(); } },
       '-',
       { icon: 'layers', id: 'moreAll', title: 'Show every tool', run: () => { simple.set(false); toast('Every tool is showing. Plan > Simple screen puts the short version back.'); } },

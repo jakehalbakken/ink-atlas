@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-ink-32.png">
 <title>Privacy policy</title>
 <style>
 :root{color-scheme:light dark}
 body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:Canvas;color:CanvasText}
 main{max-width:680px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px 0 8px}
+picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{padding-top:20px!important}h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px 0 8px}
 .draft{padding:12px 14px;border-radius:12px;background:#8883;font-weight:600}
 </style>
 </head>
 <body>
+<!-- outside main: the app shows only main, under its own bar -->
+<picture><source srcset="logo-on-dark.svg" media="(prefers-color-scheme:dark)"><img src="logo-on-light.svg" alt="Ink It Through" height="56"></picture>
 <main>
 <h1>Privacy policy</h1>
 <p class="draft">Draft, 24 December 2026. This is how the app works today. The final version will also say which business runs Ink It Through, which country the server is in and the minimum age.</p>
@@ -62,9 +65,13 @@ h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px
 <li><b>We</b> can reach what is stored on the server when we need to fix a problem or the law requires it. We do not look through your projects otherwise.</li>
 </ul>
 
+<h2>If you write to us</h2>
+<p>Report a problem opens an email in your own mail app. It holds what you type, the version of the app, the kind of device and browser, and the screen size. It never holds your tattoos, photos or projects, and nothing goes until you send it. We keep your message and address to answer you and fix the problem.</p>
+
 <h2>Companies that help run it</h2>
 <ul>
 <li>Supabase stores accounts, projects and pictures.</li>
+<li>Cloudflare passes on email sent to hello@inkitthrough.com, and Google holds the mailbox it arrives in.</li>
 <li>Cloudflare delivers the app at inkitthrough.com, and GitHub delivers it at its older github.io address. Like any website, they see your internet address when you open it.</li>
 </ul>
 

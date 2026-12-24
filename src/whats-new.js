@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'report', date: '2026-12-24', show: 'report', title: 'Report a problem', how: 'Open More, or Plan and then Help, and tap Report a problem. Say what went wrong and tap Open the email. It goes from your own mail app with the version and your device in it, and none of your tattoos or photos.' },
   { id: 'plusMenu', date: '2026-12-24', show: 'plusMenu', title: 'Paste a picture from the plus', how: 'Copy a picture in another app. Back in Ink It Through, tap the plus in Layers, then Paste a picture. Photo or file, in the same menu, opens Photos, the camera and Files as before.' },
   { id: 'newName', date: '2026-12-24', show: 'newName', title: 'Ink Atlas is now Ink It Through', how: 'Only the name changed. Your projects, saves, links and account are the same, and the address has not moved. The icon on your home screen may keep the old name until you add it again.' },
   { id: 'simpleScreen', date: '2026-12-24', show: 'simpleScreen', title: 'A simpler screen', how: 'The screen now shows what you need to add a tattoo, place it, Compare and Share. Everything else is still here, under More at the top. To have every tool on the screen again, tap More, then Show every tool, or switch Simple screen off in Plan.' },

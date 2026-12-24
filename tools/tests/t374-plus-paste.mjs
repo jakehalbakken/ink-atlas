@@ -23,7 +23,7 @@ export default async function (p) {
   const run = async (who, sizes, screens) => {
     for (const simple of screens) for (const [name, w, h] of sizes) {
       await p.evaluate((v) => localStorage.setItem('ia-simple', v), simple); await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready(); await clipboard();
-      const at = `${who}, ${name}, ${simple === '1' ? 'simple' : 'every tool'}`; await empty();
+      const at = `${who}, ${name}, ${simple === '1' ? 'simple' : 'every tool'}`; await empty(); await fold(false); // an open Layers covers the card on a phone
       if (await p.$eval('#emptyAdd', (e) => e.getClientRects().length > 0)) { await offers('emptyAdd', at + ', empty card'); await p.click('#addPaste'); await grew(0, at + ': paste from the empty card'); await p.evaluate(() => window.__ink.select(null)); await wait(300); await empty(); }
       for (const open of [true, false]) {
         await p.evaluate(() => window.__ink.select(null)); await fold(open); const here = `${at}, Layers ${open ? 'open' : 'folded'}, ${await count()} tattoos`;

@@ -4,6 +4,7 @@
 // Add tattoo card. It never runs over a saved project, a shared link or an invite, and More > Show me how
 // it works runs it again on the project on screen without touching what is already there.
 
+import { logo } from './logo.js';
 const CSS = `
 #guide{position:fixed;z-index:6;right:24px;top:50%;transform:translateY(-50%);width:380px;max-height:calc(100% - 32px);padding:20px;display:flex;flex-direction:column;gap:14px;background:var(--panel-solid);border-radius:var(--r-lg);overflow-y:auto;overscroll-behavior:contain}
 #guide[hidden]{display:none}#guide:not([hidden]){animation:ia-fade .25s ease-out}
@@ -64,7 +65,7 @@ export function createGuide(o) {
     const s = steps[step](), had = card.contains(document.activeElement) && document.activeElement, was = had && (had.dataset.spot || had.textContent);
     card.replaceChildren(...[
       el('div', { class: 'g-top' }, el('div', { class: 'g-dots', role: 'img', 'aria-label': `Step ${step + 1} of ${steps.length}` }, ...steps.map((_, i) => el('i', { class: i <= step ? 'on' : '' }))), step < 3 ? btn('Skip', () => end(false), 'btn quiet', { id: 'gSkip' }) : null),
-      el('h2', { text: s.title, tabindex: '-1' }), el('p', { text: s.text }), ...s.body,
+      step ? null : logo(48), el('h2', { text: s.title, tabindex: '-1' }), el('p', { text: s.text }), ...s.body,
       el('div', { class: 'g-foot' }, step ? btn('Back', () => go(step - 1), 'btn', { id: 'gBack' }) : null, s.next ? btn(s.next, () => (step === 3 ? end(true) : go(step + 1)), 'btn primary', { id: 'gNext' }) : null),
       !step && o.signIn() ? btn('I already have an account', () => { const f = o.signIn(); end(false); f && f(); }, 'btn quiet', { id: 'gSignIn' }) : null].filter(Boolean));
     if (was) { const again = [...card.querySelectorAll('button')].find((b) => (b.dataset.spot || b.textContent) === was); if (again) again.focus({ preventScroll: true }); }
