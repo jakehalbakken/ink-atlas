@@ -188,7 +188,7 @@ export function texturedBody({ THREE, bodyGeometry, scale = 1 }) {
 const num = (n) => String(Math.round(n * 1e6) / 1e6);
 export function objText(geometry) {
   const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), t = geometry.getAttribute('uv'), I = geometry.index.array;
-  const out = ['# Ink Atlas body with tattoos painted into the skin texture. Units: meters, Y up.', 'mtllib model.mtl', 'o body', 'usemtl skin'];
+  const out = ['# Ink It Through body with tattoos painted into the skin texture. Units: meters, Y up.', 'mtllib model.mtl', 'o body', 'usemtl skin'];
   for (let i = 0; i < p.count; i++) out.push(`v ${num(p.getX(i))} ${num(p.getY(i))} ${num(p.getZ(i))}`);
   for (let i = 0; i < t.count; i++) out.push(`vt ${num(t.getX(i))} ${num(t.getY(i))}`);
   for (let i = 0; i < n.count; i++) out.push(`vn ${num(n.getX(i))} ${num(n.getY(i))} ${num(n.getZ(i))}`);
@@ -240,7 +240,7 @@ export async function exportPaintedModel({ THREE, renderer, bodyGeometry, skinCo
       { name: 'model.obj', data: enc.encode(objText(geometry)) },
       { name: 'model.mtl', data: enc.encode('newmtl skin\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nillum 1\nmap_Kd skin.png\n') },
       { name: 'skin.png', data: new Uint8Array(await png.arrayBuffer()) },
-      { name: 'README.txt', data: enc.encode('Ink Atlas body with your tattoos painted into one skin texture (skin.png).\nUnzip, keep the three files together, and open model.obj in your 3D app.\nUnits are meters. The body is in its standing pose.\n') },
+      { name: 'README.txt', data: enc.encode('Ink It Through body with your tattoos painted into one skin texture (skin.png).\nUnzip, keep the three files together, and open model.obj in your 3D app.\nUnits are meters. The body is in its standing pose.\n') },
       { name: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 2)) },
     ];
     return { blob: zipStored(files), name: 'ink-atlas-model-obj.zip', size: bakedSize, inked };

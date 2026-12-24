@@ -52,7 +52,7 @@ const n = (v) => (Math.round(v * 100) / 100).toString();
 function bytes(s) { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
 
 // pages: from layoutPrint. art: id -> { name, note, jpeg: { width, height, data: Uint8Array } }.
-export function buildPrintPdf(pages, art, { title = 'Ink Atlas', page = PAGE } = {}) {
+export function buildPrintPdf(pages, art, { title = 'Ink It Through', page = PAGE } = {}) {
   if (!pages.length) throw new Error('Nothing to print');
   const chunks = [], offsets = [];
   let length = 0;

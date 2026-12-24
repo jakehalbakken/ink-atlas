@@ -22,7 +22,7 @@ export default async function(p){
     await p.waitForFunction(()=>{const t=document.querySelector('#toast');return !t.hidden&&/Could not/.test(t.textContent);},{timeout:15000});
     const text=await p.$eval('#toast',e=>e.textContent);
     assert.ok(text.startsWith('Could not open '+name+'. '),`${sel} names the tool it could not open: ${text}`);
-    assert.ok(/Ink Atlas was updated while it was open\. Reload to use this\.$|Part of the app didn.t load\. Check the internet, or close the app and open it again\.$/.test(text.replace(/Reload$/,'')),`${sel} says what happened and what to do: ${text}`);
+    assert.ok(/Ink It Through was updated while it was open\. Reload to use this\.$|Part of the app didn.t load\. Check the internet, or close the app and open it again\.$/.test(text.replace(/Reload$/,'')),`${sel} says what happened and what to do: ${text}`);
     assert.equal(await p.$eval('#toast button',b=>b.textContent).catch(()=>null),'Reload',`${sel} offers Reload`);
     assert.ok(!jargon.test(text.replace(/Undo|Show me/g,'')),`${sel} has no code words: ${text}`);
     assert.equal(await p.$('.placement-draft'),null,`${sel} opened nothing half made`);

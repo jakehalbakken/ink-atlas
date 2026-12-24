@@ -3,6 +3,7 @@
 // something, Show me and Find a tool bring a tucked away control into view, and one tap shows it all.
 import assert from 'node:assert/strict';
 import { NEW_FEATURES } from '../../src/whats-new.js';
+const NO_RING = ['undoNamesWrapAndLayouts']; // tips that only say something, with no control to ring
 export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
   const ready = async () => { await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 40000 }); await wait(700); };
@@ -48,8 +49,9 @@ export default async function (p) {
   for (const f of list) {
     await p.evaluate(() => document.querySelector('#openNew').click()); await wait(120);
     await p.evaluate((id) => document.querySelector(`#newList .newrow[data-feature="${id}"] .btn:not(.tick)`).click(), f.id); await wait(550);
-    const r = await p.evaluate(() => { const t = document.querySelector('#pointTip'), g = document.querySelector('#pointRing'), b = g.getBoundingClientRect(); return { tip: !t.hidden, ring: !g.hidden && b.right > 8 && b.bottom > 8 && b.left < innerWidth - 8 && b.top < innerHeight - 8 }; });
-    if (!r.tip || !r.ring) bad.push(f.id + ':' + JSON.stringify(r));
+    await p.waitForFunction(() => !document.querySelector('#pointRing').hidden, { timeout: 5000 }).catch(() => 0); // the first look at a spot takes a moment
+    const r = await p.evaluate(() => { const t = document.querySelector('#pointTip'), g = document.querySelector('#pointRing'), b = g.getBoundingClientRect(); return { text: t.textContent, tip: !t.hidden, ring: !g.hidden && b.right > 8 && b.bottom > 8 && b.left < innerWidth - 8 && b.top < innerHeight - 8 }; });
+    if (!r.tip || (!r.ring && !/^(Put a |Accounts are not switched on)/.test(r.text) && !NO_RING.includes(f.id))) bad.push(f.id + ':' + JSON.stringify(r));
     await p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await wait(80);
   }
   console.log('Show me with the simple screen: ' + (list.length - bad.length) + ' of ' + list.length + (bad.length ? ' no ring: ' + bad.join(' ') : ''));

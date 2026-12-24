@@ -22,8 +22,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 // Returns { state, dropped, replace } where `replace` lists tattoo ids whose position
 // was unusable (the caller puts them back on the body) and `dropped` counts pieces left out.
 export function cleanState(raw, hasImage) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.tattoos)) throw new Error('Not an Ink Atlas project');
-  let s; try { s = JSON.parse(JSON.stringify(raw)); } catch (e) { throw new Error('Not an Ink Atlas project'); }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.tattoos)) throw new Error('Not an Ink It Through project');
+  let s; try { s = JSON.parse(JSON.stringify(raw)); } catch (e) { throw new Error('Not an Ink It Through project'); }
   const v = num(s.v) && s.v >= 1 ? Math.floor(s.v) : 1;
   s.app = 'ink-atlas-proto'; s.v = v;
   s.skin = Number.isInteger(s.skin) && s.skin >= 0 && s.skin <= 4 ? s.skin : 1;

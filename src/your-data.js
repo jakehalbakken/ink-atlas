@@ -32,7 +32,7 @@ export function createYourData(o) {
       ...(on ? [head('In your account'), el('div', { class: 'cards' }, ...(st.signedIn
         ? [card('link', 'Links I sent', 'See each copy you sent by link, and turn any of them off.', () => { close(); a.showLinks(); }, { id: 'dataLinks' }), card('trash', 'Delete my account', 'Your projects, pictures, backups and links, for good.', () => { close(); a.showDelete(); }, { id: 'dataDelete', cls: ' danger' })]
         : [card('person', 'Sign in to see or delete your account', 'Without one, nothing of yours is on our server.', () => { close(); a.showDelete(); }, { id: 'dataDelete' })]))] : []),
-      head('The small print'), el('div', { class: 'cards' }, card('doc', 'Privacy policy', 'What is kept, where, who can see it and for how long.', () => doc('Privacy policy', 'privacy.html'), { id: 'dataPolicy' }), card('note', 'Licences', 'The open work Ink Atlas is built with.', () => doc('Licences', 'licences.html'), { id: 'dataLicences' })),
+      head('The small print'), el('div', { class: 'cards' }, card('doc', 'Privacy policy', 'What is kept, where, who can see it and for how long.', () => doc('Privacy policy', 'privacy.html'), { id: 'dataPolicy' }), card('note', 'Licences', 'The open work Ink It Through is built with.', () => doc('Licences', 'licences.html'), { id: 'dataLicences' })),
     ]);
     sheet.querySelector('.modal').scrollTop = 0;
   }

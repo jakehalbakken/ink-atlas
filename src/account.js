@@ -592,7 +592,7 @@ export function createAccount(api) {
       });
     } }, mode === 'create' ? name : null, email, pass, go);
     put(header(mode === 'create' ? 'Make your account' : 'Sign in'),
-      h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink Atlas still works without one, on this device only.' }),
+      h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink It Through still works without one, on this device only.' }),
       tabs, form, msgEl,
       !emailCodes ? null : h('button', { class: 'btn quiet', type: 'button', id: mode === 'create' ? 'acctCodeSignup' : 'acctForgot', text: mode === 'create' ? 'Sign up with an emailed code instead' : 'Forgot your password? Email me a code', onclick: () => {
         const em = email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { msg('Type your email address first.'); email.focus(); return; }
@@ -924,7 +924,7 @@ export function createAccount(api) {
         : `Send this link to one person, like your partner. When they open it and sign in, they join "${api.projectName()}". You both see the same tattoos and each other's changes as they happen.` }),
       box,
       h('div', { class: 'acct-row' },
-        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Join my Ink Atlas project', url }).catch(() => {}) }) : null,
+        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Join my Ink It Through project', url }).catch(() => {}) }) : null,
         h('button', { class: canShare ? 'btn' : 'btn primary', type: 'button', text: 'Copy link', onclick: async () => { try { await navigator.clipboard.writeText(url); msg('Link copied.', true); } catch (e) { box.select(); msg('Select the link and copy it.'); } } })),
       msgEl,
       h('p', { class: 'muted', text: role === 'comment' ? 'Each link is for one person and works for 14 days. They can comment, answer and add reference pictures, not change the tattoos. You can let them edit, or take them off, any time.' : 'Each link is for one person and works for 14 days. They can change the tattoos; only you can rename or remove the project. You can take them off any time.' }));
@@ -997,7 +997,7 @@ export function createAccount(api) {
         stuck = ''; stuckOn = false; for (const k of Object.keys(localStorage)) if (/^ia-(cloud-|prefs-|auth)/.test(k)) ls.set(k, null);
         status('Saved on this device'); renderBtn(); close();
         const rest = r.left ? ` ${r.left} picture${r.left === 1 ? '' : 's'} from shared projects could not be removed, and nobody can open ${r.left === 1 ? 'it' : 'them'} any more.` : '';
-        api.toast(r.login && !r.left ? 'Your account is deleted. What is on this device is still here.' : `Your projects, links and backups are deleted.${rest}${r.login ? '' : ' Your email address is still on the list of sign-ins until the owner of Ink Atlas removes it.'}`);
+        api.toast(r.login && !r.left ? 'Your account is deleted. What is on this device is still here.' : `Your projects, links and backups are deleted.${rest}${r.login ? '' : ' Your email address is still on the list of sign-ins until the owner of Ink It Through removes it.'}`);
       }); } }, h('label', { class: 'muted', for: 'acctDeleteWord', text: 'Type DELETE to confirm' }), word, go),
       msgEl);
   }
@@ -1028,7 +1028,7 @@ export function createAccount(api) {
       h('p', { text: 'Send this link. They open it, see your project and can save their own copy in their own account.' }),
       box,
       h('div', { class: 'acct-row' },
-        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Ink Atlas: ' + api.projectName(), url }).catch(() => {}) }) : null,
+        canShare ? h('button', { class: 'btn primary', type: 'button', text: 'Share link', onclick: () => navigator.share({ title: 'Ink It Through: ' + api.projectName(), url }).catch(() => {}) }) : null,
         h('button', { class: canShare ? 'btn' : 'btn primary', type: 'button', text: 'Copy link', onclick: async () => { try { await navigator.clipboard.writeText(url); msg('Link copied.', true); } catch (e) { box.select(); msg('Select the link and copy it.'); } } })),
       msgEl,
       h('p', { class: 'muted', text: 'It sends a copy of the project as it is now. Your later changes do not change their copy, and they cannot change yours.' }));
@@ -1100,7 +1100,7 @@ export function createAccount(api) {
     }
     if (shareId) {
       open(); view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), h('p', { text: 'Opening the link…' }));
-      try { const s = await openShare(shareId); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink Atlas project.'); show('shared', s); }
+      try { const s = await openShare(shareId); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
       catch (e) { show(user() ? 'home' : 'signin'); msg(plainError(e)); }
     }
   }

@@ -1,4 +1,6 @@
-# Ink Atlas
+# Ink It Through (was Ink Atlas)
+
+The name people see is Ink It Through since 2026-12-24 (Jake picked it). Only the wording changed: the repo, the web address, every storage key and database name (`ia-*`, `ink-atlas-*`), the `app: 'ink-atlas-proto'` mark in saves and backups, and the marks a Procreate file is matched by (`Skin, Ink Atlas sleeve XXXX`, `(Ink Atlas CODE)`) keep the old name on purpose. Never rename those: saves and files already out there depend on them. "The old Ink Atlas" in the app still means v47.
 
 iPad-first 3D tattoo placement studio. The owner is Jake. He plans tattoos on a 3D body: imports art of existing and planned pieces, places them, compares options, and sends references to his artist.
 

@@ -1322,7 +1322,7 @@ function setSaved(text, bad, onTap) {
   savedTap = typeof onTap === 'function' ? onTap : null;
   const b = n.parentElement; if (!b) return;
   b.classList.toggle('tap', !!savedTap);
-  if (savedTap) { b.setAttribute('role', 'button'); b.tabIndex = 0; b.setAttribute('aria-label', 'Ink Atlas. ' + text); }
+  if (savedTap) { b.setAttribute('role', 'button'); b.tabIndex = 0; b.setAttribute('aria-label', 'Ink It Through. ' + text); }
   else { b.removeAttribute('role'); b.removeAttribute('tabindex'); b.removeAttribute('aria-label'); }
 }
 { const b = document.querySelector('#top .brand'); if (b) { b.addEventListener('click', () => { if (savedTap) savedTap(); }); b.addEventListener('keydown', (e) => { if (savedTap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); savedTap(); } }); } }
@@ -4248,7 +4248,7 @@ function needTattoo() {
 }
 var infoQuietUntil = 0, infoByShow = false; // More controls opened by a Show me: pointed at, not tried
 const SHOW = {
-  fileNames: () => { toggle('#share', true); return ['#cView', 'Tap Picture of this view, then Save or share. The file is named for this project and what it is, with a number that goes up by one each time, like View 1, View 2. Every file you save from Ink Atlas is named this way.']; },
+  fileNames: () => { toggle('#share', true); return ['#cView', 'Tap Picture of this view, then Save or share. The file is named for this project and what it is, with a number that goes up by one each time, like View 1, View 2. Every file you save from Ink It Through is named this way.']; },
   bodyPhotos: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Tap Match photos of me and pick a few photos of you at once: straight on, side on and your back.']; },
   onPhoto: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a photo of you where your shoulders and hips show. Your planned tattoos land on your skin in it.']; },
   wrapGrab: () => { const t = sel() || state.tattoos.find((x) => !x.hidden && isWrap(x)) || state.tattoos.find((x) => !x.hidden && wrapInfo(x)); if (!t) return [null, 'Put a long piece on an arm or leg, tap Wrap it round under its name, then drag it anywhere on it: sideways turns it round, up or down slides it along.']; if (sel() !== t) select(t.id, true); else revealTattoo(t); renderSheet(); return $('#wrapRow').hidden ? [null, 'Move the tattoo onto an arm or leg: Wrap it round shows under its name. Then drag it anywhere on it, even round the back.'] : [$('#wrapFit').hidden ? '#wrapRow' : '#wrapFit', $('#wrapFit').hidden ? 'It goes all the way round. Drag it anywhere on it: sideways turns it round the limb, up or down slides it along.' : 'Tap Wrap it round: the long side goes round the limb with the ends meeting at the back. Then drag it anywhere on it, sideways to turn it, up or down to slide it.']; },
@@ -4273,7 +4273,7 @@ const SHOW = {
   deleteOne: () => { showLayersFoot(); return ['#ldSelect', 'Tap Select, pick one tattoo that is on your skin and tap Delete. The question now says Undo brings it back.']; },
   painWord: () => { showLook(true); return ['#painBtn', 'Tap Pain map, then a spot that reads about 8 out of 10. It now says very high, like every other 8.']; },
   saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
-  changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
   distanceWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far its finest lines stay clear. A distance near a metre now reads 1 m, not 100 cm.']; },
@@ -4281,12 +4281,12 @@ const SHOW = {
   messageMarks: () => { toggle('#share', true); return ['#cMessage', 'Every planned tattoo in a few lines of text. A note that ends in a question or an exclamation now keeps its own mark, with no full stop after it.']; },
   undoMany: () => ['#undo', 'Mark a few tattoos on your skin at once, or tap Looks good on all, then tap Undo. It now says what you did to all of them.'],
   undoArt: () => ['#undo', 'Trim a tattoo to its ink or clean it up, then tap Undo. It now says Undid the artwork of and the name, not Undid moving.'],
-  changesPlan: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also shows a note your artist or client wrote about the whole plan when their answers were brought in.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changesGone: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a deleted comment, a reference picture taken off the board and a tattoo going back to an earlier design.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changesFolders: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo put in or taken out of a folder, a renamed folder and a change in the order of the layers.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changesWraps: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo locked or unlocked, and a measured wrap added, removed or changed.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changesNotes: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a changed note for the artist, new sitting dates, who did a tattoo and paint on the body.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changesLook: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a bend, a blend or colour change and ink made stronger or fainter.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  changesPlan: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also shows a note your artist or client wrote about the whole plan when their answers were brought in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesGone: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a deleted comment, a reference picture taken off the board and a tattoo going back to an earlier design.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesFolders: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo put in or taken out of a folder, a renamed folder and a change in the order of the layers.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesWraps: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo locked or unlocked, and a measured wrap added, removed or changed.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesNotes: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a changed note for the artist, new sitting dates, who did a tattoo and paint on the body.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesLook: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a bend, a blend or colour change and ink made stronger or fainter.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   findTwins: () => { openFind(true); return ['#findQ', 'Type a tattoo’s name. Two tattoos with the same name each get a line, with where it sits.']; },
   answersByName: () => { $('#ansNote').textContent = ''; toggle('#answers', true); return ['#ansText', 'Paste a reply that answers tattoos by name, like Rose copy: yes. Each name goes to the tattoo it names, and a name two tattoos share asks for their numbers instead.']; },
   planTwins: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; planSitsRender(t); if (!$('#planSits').hidden) return ['#planSits', 'Every planned piece’s sittings in date order. Two pieces with the same name now still warn when one lands while the other is fresh.']; return [null, 'Give two or more planned tattoos a first sitting date in More controls. The plan then warns when one lands while another is still fresh, even when they share a name.']; },
@@ -4311,10 +4311,11 @@ const SHOW = {
   fittedName: () => { toggle('#planMenu', true); return ['#openPhotoFit', 'Tap Line up with your photos, change the height and tap Save as a new project. Do it again on that copy: its name keeps one fitted copy ending.']; },
   bodyPins: () => { toggle('#planMenu', true); return ['#openBodyTools', 'Tap Pins and drawing on the body. Tap Save notes and drawing without changing anything: Undo stays as it was.']; },
   artLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Every picture in the project shows on its card, and Show original sources shows what you first added.']; },
+  newName: () => ['#views', 'Ink Atlas is called Ink It Through now. Everything you made is where you left it.'],
   simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
   guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
   yourData: () => { toggle('#planMenu', true); return ['#openData', 'What is kept and where, with a way to delete your face photo, your body scan, links you sent and your account.']; },
-  offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink Atlas is ready to open and work here with no internet. Tap it for what works offline.']; },
+  offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink It Through is ready to open and work here with no internet. Tap it for what works offline.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
   dblFull: () => { toggle('#planMenu', true); return ['#dblFull', dblFull ? 'Double-tap for the full body is on. Tap it here to turn it off, so a stray double tap never moves the view. Full body at the top always works.' : 'Double-tap for the full body is off, so a stray double tap never moves the view. Tap it here to turn it back on. Full body at the top always works.']; },
   viewLock: () => ['#viewLock', 'Tap the lock to keep this view. Dragging, pinching, double-tap and the view buttons leave the camera where it is until you tap the lock again. Taps still pick tattoos.'],
@@ -4334,26 +4335,26 @@ const SHOW = {
   shelfCounts: () => { toggle('#planMenu', true); return ['#openProjects', 'Tap Projects. Each saved project says how many of your tattoos it holds, leaving out the samples, and how many are waiting to be placed.']; },
   layouts: () => { toggle('#planMenu', true); return ['#openPlanning', 'Tap Layouts and views. Name the layout on the body and tap Save; each saved one has Open, and the dots beside it hold Rename, What’s different and Archive.']; },
   measuredWrap: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap. Your ankle numbers are filled in to start; change any of them there.']; },
-  together: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone and send the link to a friend or your artist. Once they join, you both see the same tattoos and each other\'s changes as they happen.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  together: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone and send the link to a friend or your artist. Once they join, you both see the same tattoos and each other\'s changes as they happen.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   answer: () => {
     if (workingTogether()) { const t = needTattoo(); if (!t) return null; return ['#approveRow', 'On a project you work on together, tap Looks good or Ask for a change. Everyone on it sees your answer.']; }
-    return account && account.configured ? ['#accountBtn', 'Open a project you work on together, then select a tattoo: Looks good and Ask for a change are under its name.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.'];
+    return account && account.configured ? ['#accountBtn', 'Open a project you work on together, then select a tattoo: Looks good and Ask for a change are under its name.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.'];
   },
-  commentInvite: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone, then Comments only. They can comment, answer and add reference pictures, but your tattoos stay where you put them.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  changes: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this lists what the others changed since you last looked. Tap Show on a line to see it.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  ownCopy: () => { const b = account && account.configured && account.status() && account.status().bind; return account && account.configured ? (account.showTogether(), b && b.shared ? ['#acctCopy', 'Make my own copy puts this project in your own account as a separate project. Change it freely there; the shared one stays as it is for everyone on it.'] : ['#acctTogether', 'On a project someone shared with you, Make my own copy shows here. It gives you your own project to change freely, and the shared one stays as it is.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']; },
-  pointAt: () => (peersHere.length ? ['#showSpotBtn', 'Tap Point, then the spot on the body you want to show them.'] : account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, a Point button shows at the top. Tap it, then the body, to show them a spot.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  followView: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, Follow their view is on their row here. Your screen then turns with theirs until you touch the body.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  hereNow: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else on a project you work on together has it open, they are listed here, with the tattoo they are looking at. Their initial also shows by your account button.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  prefsSync: () => (account && account.configured ? (account.status().signedIn ? account.showPrefs() : account.showTogether(), account.status().signedIn ? ['#acctPrefs', 'Hair, beard, body hair, eye colour, light and your hourly rate come with you to every device you sign in on. Turn Same on every device off here to keep this device its own.'] : ['#acctTogether', 'Sign in here. Your hair, light and the other body settings then follow you to every device you sign in on.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  glance: () => (account && account.configured ? (account.showTogether(), ['#acctGlance', 'Every project you own or were invited to, with whose turn it is. Your turn shows only the ones waiting on you.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  commentInvite: () => (account && account.configured ? (account.showTogether(), ['#acctInvite', 'Tap Invite someone, then Comments only. They can comment, answer and add reference pictures, but your tattoos stay where you put them.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changes: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this lists what the others changed since you last looked. Tap Show on a line to see it.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  ownCopy: () => { const b = account && account.configured && account.status() && account.status().bind; return account && account.configured ? (account.showTogether(), b && b.shared ? ['#acctCopy', 'Make my own copy puts this project in your own account as a separate project. Change it freely there; the shared one stays as it is for everyone on it.'] : ['#acctTogether', 'On a project someone shared with you, Make my own copy shows here. It gives you your own project to change freely, and the shared one stays as it is.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']; },
+  pointAt: () => (peersHere.length ? ['#showSpotBtn', 'Tap Point, then the spot on the body you want to show them.'] : account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, a Point button shows at the top. Tap it, then the body, to show them a spot.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  followView: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, Follow their view is on their row here. Your screen then turns with theirs until you touch the body.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  hereNow: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else on a project you work on together has it open, they are listed here, with the tattoo they are looking at. Their initial also shows by your account button.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  prefsSync: () => (account && account.configured ? (account.status().signedIn ? account.showPrefs() : account.showTogether(), account.status().signedIn ? ['#acctPrefs', 'Hair, beard, body hair, eye colour, light and your hourly rate come with you to every device you sign in on. Turn Same on every device off here to keep this device its own.'] : ['#acctTogether', 'Sign in here. Your hair, light and the other body settings then follow you to every device you sign in on.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  glance: () => (account && account.configured ? (account.showTogether(), ['#acctGlance', 'Every project you own or were invited to, with whose turn it is. Your turn shows only the ones waiting on you.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   refs: () => {
     toggle('#planMenu', true); return ['#openRefs', sel() ? 'Tap Reference board to add pictures for the selected tattoo or the whole project. Everyone on a shared project sees them.' : 'Tap Reference board, then Add pictures. Select a tattoo first to pin pictures to it.'];
   },
   pins: () => { showLook(true); return ['#pinsBtn', 'Tap Comments, then the spot on the body the comment is about.']; },
   pinFind: () => { if (pinNotes().length >= 4) { pinsOn(); pins.open = null; pins.forTattoo = null; pins.list = true; renderPins(); return ['#pinListFind', 'Type a word, a name or a tattoo to find the comments about it.']; } showLook(true); return ['#pinsBtn', 'Once there are a few comments, tap Comments, then List, and type in Find a comment.']; },
   pinReplies: () => { const n = pinNotes()[0]; if (n) { pinsOn(); openPin(n.id); return ['#pinResolve', 'Reply under the comment, or tap Resolve when it is sorted.']; } showLook(true); return ['#pinsBtn', 'Tap Comments and pin one first. Tap its pin to reply or resolve it.']; },
-  forgot: () => (account && account.configured ? (account.showForgot(), ['#acctForgot', 'Type your email, then tap here. We email you a code to sign in and set a new password.']) : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  forgot: () => (account && account.configured ? (account.showForgot(), ['#acctForgot', 'Type your email, then tap here. We email you a code to sign in and set a new password.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   room: () => { showLook(true); return ['#roomBtn', 'Tap Open skin to see where you still have room, and how big a piece fits there.']; },
   roomFit: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for it shows in green everywhere this tattoo fits. Tap a green spot to move it there.']; },
   versions: () => { const t = state.tattoos.find((q) => (q.versions || []).length && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bProcreate', 'Edit this tattoo in Procreate and bring it back: the earlier artwork is kept as a version you can compare and go back to.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; renderVersions(t); return ['#verBox', 'Tap a version to see it on the body, then Use this one or Side by side.']; },
@@ -4457,7 +4458,7 @@ const SHOW = {
   inkColours: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkSliders', 'Slide Hue, Saturation, Brightness or Contrast and the ink changes on the body as you go. Recolour and Invert are just under. Your artwork file stays as it is.']; },
   relaxedArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=relaxedSides]', 'Tap Arms relaxed at sides. The upper arms hang straight down with a small natural bend at the elbow, palms to your thighs, and your tattoos go with the skin. Standing puts you back.']; },
   elbowDetail: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=relaxedSides]', 'Tap Arms relaxed at sides, then Back or Left in the view buttons and zoom in on an elbow: the point of the elbow, the bumps either side and the crease in front are on the skin now.']; },
-  barFits: () => ['#shareBtn', 'Share and every button up here stay on screen, even on an iPad mini upright or with Ink Atlas beside another app.'],
+  barFits: () => ['#shareBtn', 'Share and every button up here stay on screen, even on an iPad mini upright or with Ink It Through beside another app.'],
   posedShape: () => { toggle('#bodyPop', true); return ['#rWeight', 'Pick a pose under Preview > Pose first, then slide Weight or Muscle here. The posed body follows the slider without stalling between frames.']; },
   bentJoint: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=guard]', 'Tap Boxing guard, or Squat under Legs. The skin over the point of the elbow and the knee cap now stretches evenly across the joint, so ink there bends with it instead of one line turning into a thick smeared bar.']; },
   seatedHands: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=seated]', 'Tap Seated to see how the hands sit over the thighs.']; },
@@ -4471,12 +4472,12 @@ const SHOW = {
   picsLight: () => [null, 'Nothing to tap: once a picture is saved on this iPad, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In another app, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
-  accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink Atlas turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
-  account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink Atlas yet.']),
+  accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink It Through turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  account: () => (account && account.configured ? ['#accountBtn', 'Tap here to make your account or sign in. Share, then Send to someone, makes a link to a copy.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   paint3d: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dSend', 'Send the 3D body, paint it in Procreate, then bring back your drawing.']; },
   layers3d: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dLayers', 'Send the 3D body with each tattoo separate. In Procreate, open Layers: Skin and each tattoo are their own groups to paint on.']; },
   layersBack: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dBack', 'Paint on a tattoo\'s own texture set in the separate-tattoo body, export it from Procreate as USDZ, then pick it here. That tattoo gets the new artwork in place.']; },
-  healedLook: () => { showLook(false); toggle('#agePop', true); return ['#healedRow', 'Tick this to see every tattoo the way it looks once healed, every time you open Ink Atlas.']; },
+  healedLook: () => { showLook(false); toggle('#agePop', true); return ['#healedRow', 'Tick this to see every tattoo the way it looks once healed, every time you open Ink It Through.']; },
   paintLayers: () => { renderPcMenu(); toggle('#pcMenu', true); return ['#pm3dBack', 'Paint each tattoo on its own layer in Procreate, share it as Procreate, then pick it here.']; },
   otherSide: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bOtherSide', 'Copy to other side puts a mirrored twin on the other side.']; },
   duplicate: () => { if (!needTattoo()) return null; return ['#bDup', 'Duplicate puts a copy beside it to move and size.']; },
@@ -6979,7 +6980,7 @@ function pickUpWhereYouWere() {
   const t = h.sel ? state.tattoos.find((q) => q.id === h.sel) : null;
   if (!viewLocked && Array.isArray(h.cam) && h.cam.length === 7 && h.cam.every(Number.isFinite)) { const [theta, phi, roll, r, tx, ty, tz] = h.cam; Object.assign(goal, { theta, phi, roll, r, tx, ty, tz }); Object.assign(cur, goal); needsRender = true; }
   if (t) select(t.id, false);
-  if (h.why === 'update') { toast('Ink Atlas is on the newest version now. Everything is as you left it.'); return; }
+  if (h.why === 'update') { toast('Ink It Through is on the newest version now. Everything is as you left it.'); return; }
   // closed without saying goodbye: the iPad ran it out of memory (or the browser itself was closed)
   try { const list = JSON.parse(localStorage.getItem(CRASH_KEY) || '[]'); list.push({ at: h.at, build: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '', layers: state.tattoos.length, showing: state.tattoos.filter((q) => !q.hidden).length }); localStorage.setItem(CRASH_KEY, JSON.stringify(list.slice(-20))); } catch { /* only a note */ }
   toast('The page was closed, most likely to free memory. Your work is saved up to the last second' + (t ? `, and ${t.name || 'your tattoo'} is still picked.` : '.'), null, null, 8000);
@@ -6989,7 +6990,7 @@ function offerUpdate() {
   if (updateToastShown || !updateReady) return;
   if (busyEditing()) { setTimeout(offerUpdate, 20000); return; } // ask once the workspace is closed
   updateToastShown = true;
-  toast('A new version of Ink Atlas is ready.', 'Reload', reloadForUpdate, 15000); // long enough to read and reach; leaving the screen applies it anyway
+  toast('A new version of Ink It Through is ready.', 'Reload', reloadForUpdate, 15000); // long enough to read and reach; leaving the screen applies it anyway
 }
 // Once he has started working, a new version never reloads the page by itself while he is in it, nor
 // the moment it leaves the screen: on an iPad a swipe to the Dock, Control Centre, a notification or
@@ -7020,7 +7021,7 @@ canvas.addEventListener('webglcontextrestored', () => { needsRender = true; toas
 // gone from the server. Say so plainly instead of failing quietly, and reload only on a tap.
 addEventListener('vite:preloadError', (e) => {
   e.preventDefault(); preloadFailAt = Date.now();
-  toast('Ink Atlas was updated while it was open. Reload to use this.', 'Reload', () => { updateReady = true; reloadForUpdate(); }, 12000);
+  toast('Ink It Through was updated while it was open. Reload to use this.', 'Reload', () => { updateReady = true; reloadForUpdate(); }, 12000);
 });
 if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) onUpdateReady(); }); }
 const builtAt = (() => { try { return new Date(__BUILD_TIME__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } })();
@@ -7058,7 +7059,7 @@ $('#offlineCard').addEventListener('click', () => {
   markTried('offline'); const s = offline.state();
   if (s.core && s.phase !== 'ready' && s.phase !== 'getting' && s.online) offline.check();
   toast(!s.sw ? offline.words() : s.online
-    ? 'With no internet, Ink Atlas still opens here, and every tattoo, edit and save works and stays on this device. Your account, sending links and invites wait until you are back online.'
+    ? 'With no internet, Ink It Through still opens here, and every tattoo, edit and save works and stays on this device. Your account, sending links and invites wait until you are back online.'
     : "You're offline now. Everything you do keeps saving on this device. Your account, sending links and invites wait until you're back online.", null, null, 9000);
 });
 $('#dblFull').addEventListener('click', () => { dblFull = !dblFull; try { localStorage.setItem('ia-dbl-full', dblFull ? 'on' : 'off'); } catch {} lastTap.t = 0; showDblFull(); markTried('dblFull'); toast(dblFull ? 'Double-tap empty space for the full body is on.' : 'Double-tap for the full body is off. Full body at the top still works.'); });
@@ -8201,7 +8202,7 @@ async function artistSheet() {
   g.fillStyle = '#fbfaf8'; g.fillRect(0, 0, c.width, c.height);
   const bx = 50, by = 50, bw = 980, bh = 1200; const s = Math.max(bw / view.width, bh / view.height); const sw = bw / s, sh = bh / s;
   g.drawImage(view, (view.width - sw) / 2, (view.height - sh) / 2, sw, sh, bx, by, bw, bh);
-  g.fillStyle = '#17181d'; g.font = '600 46px "Bricolage Grotesque", system-ui, sans-serif'; g.fillText('Ink Atlas placement sheet', 1080, 104);
+  g.fillStyle = '#17181d'; g.font = '600 46px "Bricolage Grotesque", system-ui, sans-serif'; g.fillText('Ink It Through placement sheet', 1080, 104);
   g.font = '24px Figtree, system-ui, sans-serif'; g.fillStyle = '#5b6070';
   const inch = state.heightCm / 2.54; g.fillText(`${new Date().toLocaleDateString()}  ·  body height ${Math.floor(inch / 12)} ft ${Math.round(inch % 12)} in`, 1080, 146);
   let y = 200; const list = state.tattoos.filter((t) => !t.hidden && viewShows(t)).slice(0, 7);
@@ -8432,8 +8433,8 @@ async function buildPalette() {
     } catch (_) { /* a picture that will not open adds no colours */ }
   }
   const colours = [...skinSet(skinColor()), ...inkColours(pics, { max: 12 })];
-  const name = 'Ink Atlas ' + (state.projectName || 'My tattoos');
-  return { name, colours, blob: swatchesFile(name, colours), file: (state.projectName || 'Ink Atlas').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) + ' colours.swatches' };
+  const name = 'Ink It Through ' + (state.projectName || 'My tattoos');
+  return { name, colours, blob: swatchesFile(name, colours), file: (state.projectName || 'Ink It Through').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) + ' colours.swatches' };
 }
 $('#cSwatches').addEventListener('click', async () => {
   markTried('palette');
@@ -8604,7 +8605,7 @@ async function bringBackPaintedNow(file) {
     const { extractPaint } = await import('./paint-layer.js');
     const { image, painted, body: bodyPx } = extractPaint({ ...r, size: r.S });
     window.__lastPaint = { painted, body: bodyPx };
-    if (bodyPx && painted / bodyPx > 0.9) { toast("That model doesn't look like the 3D body from Ink Atlas. Send the 3D body from here, paint on that one, then bring it back."); return null; }
+    if (bodyPx && painted / bodyPx > 0.9) { toast("That model doesn't look like the 3D body from Ink It Through. Send the 3D body from here, paint on that one, then bring it back."); return null; }
     if (!painted) {
       if (!state.paint) { toast('No paint found on that model.'); return { painted: 0 }; }
       snapshot(); delete state.paint; commit();
@@ -8715,7 +8716,7 @@ async function bringBackNow(file) {
   // a sleeve canvas sent from here (Plan a whole sleeve) comes back layer by layer onto its limb
   const psd = /\.psd$/i.test(file.name) || /photoshop/i.test(file.type || '');
   if (psd || /\.(procreate|zip)$/i.test(file.name)) { const r = await sleeveBackNow(file); if (r) return r.added; }
-  if (psd) { toast('That PSD is not a sleeve sent from Ink Atlas. Use Procreate > Plan a whole sleeve to send one, draw on it, and bring that file back.'); return []; }
+  if (psd) { toast('That PSD is not a sleeve sent from Ink It Through. Use Procreate > Plan a whole sleeve to send one, draw on it, and bring that file back.'); return []; }
   let layered = /\.procreate$/i.test(file.name);
   if (!layered && /\.zip$/i.test(file.name)) { // Files can rename it; Procreate's own file is a zip with its document inside
     try { const { readZip } = await import('./procreate-import.js'); layered = (await readZip(new Uint8Array(await file.arrayBuffer()))).some((e) => e.name === 'Document.archive'); } catch { /* not a zip */ }
@@ -9193,7 +9194,7 @@ function adoptState() {
 // Ink or a comment an older project had on the genitals goes to the nearest skin (groin-ink.js).
 function groinInk() {
   const n = rehomeGroinInk(state, bodyGeo.attributes.position.array, bodyGeo.attributes.normal.array, INDEX, COUNTS);
-  if (n.tattoos) setTimeout(() => toast(`${n.tattoos === 1 ? 'A tattoo was' : `${n.tattoos} tattoos were`} on a part of the body Ink Atlas no longer shows, so ${n.tattoos === 1 ? 'it now sits' : 'they now sit'} on the nearest skin, same size.`, null, null, 9000), 1500);
+  if (n.tattoos) setTimeout(() => toast(`${n.tattoos === 1 ? 'A tattoo was' : `${n.tattoos} tattoos were`} on a part of the body Ink It Through no longer shows, so ${n.tattoos === 1 ? 'it now sits' : 'they now sit'} on the nearest skin, same size.`, null, null, 9000), 1500);
 }
 /* ---------- loop ---------- */
 let last = performance.now(), inkBusyUntil = 0;
@@ -9277,7 +9278,7 @@ function startSimple(opened) {
     compare: [
       { icon: 'ba', title: 'Before and after', sub: 'Drag a line between now and planned', run: click('#baBtn'), on: () => beforeAfter.on },
       { icon: 'target', title: 'Try other spots', sub: 'The same tattoo on 20 places', run: onTattoo('#bSpots') },
-      { icon: 'three', title: 'Three sizes', sub: 'Smaller, as it is and bigger', run: onTattoo('#cSizes') },
+      { icon: 'three', title: 'Three sizes', sub: 'Smaller, as it is and bigger', run: () => { closePanels(); if (!needTattoo()) return; toggle('#share', true); const c = $('#cSizes'); simple.reveal(c); c.scrollIntoView({ block: 'center' }); c.click(); } },
       { icon: 'age', title: 'How it ages', sub: 'Healed, 10 and 20 years on', run: click('#ageBtn') },
       { icon: 'photo', title: 'On a photo of me', sub: 'Your tattoos on your own picture', run: click('#onPhotoBtn') },
       { icon: 'stack', title: 'Other layouts', sub: 'Keep versions of the plan side by side', run: click('#openPlanning') },

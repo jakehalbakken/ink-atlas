@@ -42,7 +42,7 @@ function licences() {
         ...list.map(([n, p]) => `<h2>${n}</h2><pre>${esc(text(p))}</pre>`),
         ...['Bricolage-Grotesque', 'Figtree'].map((f) => `<h2>${f.replace('-', ' ')} (typeface)</h2><pre>${esc(readFileSync(resolve(projectRoot, 'public/fonts/OFL-' + f + '.txt'), 'utf8').trim())}</pre>`),
       ];
-      this.emitFile({ type: 'asset', fileName: 'licences.html', source: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Licences</title><style>:root{color-scheme:light dark}main{max-width:720px;margin:0 auto;padding:24px 20px;font:16px/1.5 system-ui}pre{white-space:pre-wrap;font-size:12px}</style><main><h1>Licences</h1><p>Ink Atlas is built with this open work. Thank you to everyone who made it.</p>${parts.join('')}</main></html>` });
+      this.emitFile({ type: 'asset', fileName: 'licences.html', source: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Licences</title><style>:root{color-scheme:light dark}main{max-width:720px;margin:0 auto;padding:24px 20px;font:16px/1.5 system-ui}pre{white-space:pre-wrap;font-size:12px}</style><main><h1>Licences</h1><p>Ink It Through is built with this open work. Thank you to everyone who made it.</p>${parts.join('')}</main></html>` });
     },
   };
 }
@@ -93,8 +93,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png', 'maskable-512.png'],
       manifest: {
-        name: PREVIEW ? 'Ink Atlas Preview' : 'Ink Atlas',
-        short_name: PREVIEW ? 'Ink Preview' : 'Ink Atlas',
+        name: PREVIEW ? 'Ink It Through Preview' : 'Ink It Through',
+        short_name: PREVIEW ? 'Ink Preview' : 'Ink It Through',
         description: 'iPad-first 3D tattoo placement studio.',
         theme_color: '#17181d',
         background_color: '#17181d',

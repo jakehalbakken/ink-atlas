@@ -53,6 +53,6 @@ export function backupBody({ projectId, name, state, imageKeys, shared = false, 
 }
 export function readBackupBody(text) {
   let j; try { j = JSON.parse(text); } catch (e) { throw new Error('That backup could not be read.'); }
-  if (!j || j.kind !== 'daily-backup' || !j.state || typeof j.state !== 'object' || !Array.isArray(j.state.tattoos)) throw new Error('That file is not an Ink Atlas backup.');
+  if (!j || j.kind !== 'daily-backup' || !j.state || typeof j.state !== 'object' || !Array.isArray(j.state.tattoos)) throw new Error('That file is not an Ink It Through backup.');
   return { state: j.state, keys: Array.isArray(j.image_keys) ? j.image_keys.filter((k) => typeof k === 'string') : [], projectId: String(j.projectId || ''), name: String(j.name || 'My tattoos'), savedAt: j.savedAt || null, shared: !!j.shared };
 }

@@ -13,7 +13,7 @@ export default async function(p){
  const out=await p.evaluate(async()=>{const name=Object.keys(window.saved).find(n=>/\.swatches$/.test(n)),b=new Uint8Array(await window.saved[name].arrayBuffer()),v=new DataView(b.buffer);
   const n=v.getUint16(26,true),e=v.getUint16(28,true),size=v.getUint32(18,true);return {name,entry:new TextDecoder().decode(b.slice(30,30+n)),json:JSON.parse(new TextDecoder().decode(b.slice(30+n+e,30+n+e+size)))};});
  assert.equal(out.entry,'Swatches.json');
- const pal=out.json[0];assert.match(pal.name,/^Ink Atlas/);
+ const pal=out.json[0];assert.match(pal.name,/^Ink It Through/);
  const skin=await p.evaluate(()=>{const s=window.__ink.state();return s.skinHex||['#f1d3bd','#e0b394','#c6916c','#9a6644','#6a422a'][s.skin??1];});
  const rgb=[1,3,5].map(i=>parseInt(skin.slice(i,i+2),16)),mx=Math.max(...rgb)/255;
  assert.ok(Math.abs(pal.swatches[0].brightness-mx)<1e-6,'first swatch is the skin tone');

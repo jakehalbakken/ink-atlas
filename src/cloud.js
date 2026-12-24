@@ -51,7 +51,7 @@ const plain = (e) => {
   if (/invite no longer works/i.test(m)) return 'That invite no longer works. Ask for a new one.';
   if (/only the owner can do that/i.test(m)) return 'Only the person who owns this project can do that.';
   if (/not change the tattoos/i.test(m)) return 'You can comment and answer on this project, but not change the tattoos.';
-  if (/column .*(role|summary)|summary.*(does not exist|not find)|could not find.*(role|summary)/i.test(m)) return 'This needs the latest account setup. Ask the owner of this Ink Atlas to run the setup step again.';
+  if (/column .*(role|summary)|summary.*(does not exist|not find)|could not find.*(role|summary)/i.test(m)) return 'This needs the latest account setup. Ask the owner of this Ink It Through to run the setup step again.';
   return m;
 };
 export const plainError = plain;
@@ -81,7 +81,7 @@ export function inTime(promise, ms = ACCOUNT_WAIT_MS) {
 }
 let clientPromise = null;
 function client() {
-  if (!cloudConfigured) return Promise.reject(new Error('Accounts are not switched on for this copy of Ink Atlas.'));
+  if (!cloudConfigured) return Promise.reject(new Error('Accounts are not switched on for this copy of Ink It Through.'));
   if (!clientPromise) clientPromise = import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'ia-auth' }, global: { fetch: timedFetch } }));
   return clientPromise;
 }
