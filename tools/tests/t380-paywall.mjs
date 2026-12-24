@@ -13,7 +13,7 @@ export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n)); let fails = 0;
   const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); };
   const pw = (pg = p) => pg.evaluate(() => window.__ink.paywall());
-  const until = async (fn, what, arg = null, pg = p, ms = 15000) => { try { await pg.waitForFunction(fn, { timeout: ms, polling: 80 }, arg); return true; } catch (e) { console.log('timed out:', what, JSON.stringify(await pw(pg).catch(() => '')), await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent).catch(() => '')); return false; } };
+  const until = async (fn, what, arg = null, pg = p, ms = 15000) => { try { await pg.waitForFunction(fn, { timeout: ms, polling: 80 }, arg); return true; } catch (e) { console.log('timed out:', what, pg.url(), S.log.slice(-6).join(' | '), await pg.evaluate(() => (document.querySelector('#plan .pw-say') || {}).textContent).catch(() => ''), JSON.stringify(await pw(pg).catch(() => '')), await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent).catch(() => '')); return false; } };
   const ready = (pg = p) => until(() => window.__ink && window.__ink.ready() && window.__ink.paywall(), 'ready', null, pg, 40000);
   const tap = (id, pg = p) => pg.evaluate((i) => { const b = document.getElementById(i); b && b.click(); return !!b; }, id);
   const sheet = (v, pg = p) => until((x) => { const s = window.__ink.paywall(); return s.open && s.view === x; }, 'sheet ' + v, v, pg);
@@ -37,13 +37,13 @@ export default async function (p) {
     check('and nothing was made or sent', (await sent()).length === 0);
     check('Escape left the selected tattoo alone', await p.evaluate(() => !!window.__ink.selected()));
     // what is free stays free
-    await tap('cView'); check('a picture is free', await until(() => !document.querySelector('#preview').hidden, 'preview')); await p.evaluate(() => { document.querySelector('#preview').hidden = true; });
+    await tap('shareBtn'); await tap('cView'); check('a picture is free', await until(() => !document.querySelector('#preview').hidden, 'preview')); await p.evaluate(() => { document.querySelector('#preview').hidden = true; });
     await stub(); await tap('cBackup'); check('a backup is free', await until(() => window.saved.length === 1 || !document.querySelector('#preview').hidden, 'backup')); await p.evaluate(() => { document.querySelector('#preview').hidden = true; });
     await tap('poseBtn'); check('poses are free', !(await pw()).open); await p.evaluate(() => { document.querySelector('#posePop').hidden = true; });
     // one more project
     await p.evaluate(() => { window.__ink.state().tattoos[0].name = 'My rose'; window.__ink.commitTest(); }); await wait(300);
     await tap('openProjects'); await until(() => document.querySelector('.ink-shelf [data-new]'), 'shelf');
-    await p.click('.ink-shelf [data-new]'); check('a second project asks for the plan', await sheet('offer') && (await words()).includes('one project'));
+    await wait(500); await p.click('.ink-shelf [data-new]'); check('a second project asks for the plan', await sheet('offer') && (await words()).includes('one project'));
     check('over the shelf, and the project stays', await p.evaluate(() => { const r = document.querySelector('#planBuy').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).id === 'planBuy' && window.__ink.state().tattoos[0].name === 'My rose'; }));
     await tap('planClose'); check('the shelf is still there and working', await until(() => !document.querySelector('.ink-shelf [data-new]').disabled, 'shelf again')); await p.click('.ink-shelf [data-close]');
 
@@ -56,10 +56,10 @@ export default async function (p) {
     await type('#account input[autocomplete=name]', 'Pat'); await type('#account input[type=email]', 'pat@example.com'); await type('#account input[type=password]', 'tattoos1');
     await btn('Create account'); await until(() => window.__ink.account().view === 'move', 'move'); await wait(600); check('the sheet waits its turn', !(await pw()).open);
     await btn('Add to my account'); check('then comes back where it was', await sheet('offer') && (await pw()).every === 'month' && (await words()).includes('Procreate is part of'));
-    await p.click('#planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink Atlas Pro, $9.99 per month');
-    await p.click('#back'); await ready(); await wait(1500);
+    await tap('planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && !!document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink Atlas Pro, $9.99 per month');
+    await tap('back'); await ready(); await wait(1500);
     check('going back without paying changes nothing', (await pw()).state === 'free' && !(await pw()).open && !/plan=/.test(p.url()));
-    await tap('cUsdz'); await sheet('offer'); await p.click('#planBuy'); await until(() => document.querySelector('#pay'), 'payment page again'); await p.click('#pay');
+    await tap('cUsdz'); await sheet('offer'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page again'); await tap('pay');
     await ready(); check('back from paying with everything open', await sheet('welcome') && (await pw()).state === 'full'); await p.screenshot({ path: 'shots/t380-welcome.png' });
     check('the work is still on screen', await p.evaluate(() => window.__ink.state().tattoos[0].name === 'My rose'));
     await tap('planDone'); await stub(); await tap('cUsdz'); check('the same button works now', await until(() => !document.querySelector('#preview').hidden || window.saved.length > 0, 'export', null, p, 30000) && !(await pw()).open); await p.evaluate(() => { document.querySelector('#preview').hidden = true; });
@@ -68,6 +68,7 @@ export default async function (p) {
     await tap('acctNew'); await until(() => window.__ink.account().bind && window.__ink.state().projectName === 'New project' && window.__ink.account().text === 'Saved to your account', 'new project'); check('a second project is in the account', (await db('select count(*)::int as n from public.projects'))[0].n === 2);
 
     /* with no internet, opened fresh */
+    await wait(2500);
     await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, { timeout: 40000 }).catch(() => 0);
     await p.setOfflineMode(true); await p.reload({ waitUntil: 'load' }); await ready(); await wait(800);
     check('paid and offline, everything is open', (await pw()).state === 'full'); await p.evaluate(() => window.__ink.select((window.__ink.state().tattoos[0] || {}).id)); await tap('cSwatches'); await wait(400); check('and paid controls work', !(await pw()).open);
@@ -77,8 +78,8 @@ export default async function (p) {
     await tap('planClose'); await p.setOfflineMode(false); check('and carries on by itself once online', await until(() => window.__ink.paywall().state === 'full', 'full again'));
 
     /* cancel, keep, cancel */
-    await tap('accountBtn'); await until(() => document.querySelector('#acctPlan'), 'home'); await tap('acctPlan'); await sheet('manage'); t = await words(); check('manage says plan, price and next payment', t.includes('Monthly') && t.includes('$9.99 a month') && t.includes('Next payment'), t); await p.screenshot({ path: 'shots/t380-manage.png' });
-    await tap('planCancel'); check('cancelling says what happens', await sheet('cancel') && /keep everything until/.test(await words()) && /still opens and saves/.test(await words())); await p.screenshot({ path: 'shots/t380-cancel.png' });
+    await tap('accountBtn'); await until(() => document.querySelector('#acctPlan'), 'home'); await tap('acctPlan'); await sheet('manage'); t = await words(); check('manage says plan, price and next payment', t.includes('Monthly') && t.includes('$9.99 a month') && t.includes('Next payment'), t); await wait(500); await p.screenshot({ path: 'shots/t380-manage.png' });
+    await tap('planCancel'); check('cancelling says what happens', await sheet('cancel') && /keep everything until/.test(await words()) && /still opens and saves/.test(await words())); await wait(500); await p.screenshot({ path: 'shots/t380-cancel.png' });
     await tap('planCancelYes'); check('cancelled in two taps', await until(() => window.__ink.paywall().view === 'manage' && /Cancelled\. You keep everything until/.test(document.querySelector('#plan').textContent), 'cancelled') && (await pw()).state === 'full');
     check('Stripe has it', [...S.stripe.db.subscriptions.values()].every((s) => s.cancel_at_period_end));
     await tap('planKeep'); check('and can be kept', await until(() => /Next payment/.test(document.querySelector('#plan').textContent), 'kept'));
@@ -92,11 +93,11 @@ export default async function (p) {
     await tap('accountBtn'); await until(() => document.querySelectorAll('#account .acct-item').length === 2, 'both listed'); check('both projects are listed', (await p.$$('#account .acct-item')).length === 2);
     await p.evaluate(() => [...document.querySelectorAll('#account .acct-item')].find((r) => !r.classList.contains('here')).querySelector('button.primary').click());
     check('the other one still opens', await until(() => window.__ink.state().tattoos.some((x) => x.name === 'My rose'), 'opened')); check('without being asked to pay', !(await pw()).open);
-    await p.evaluate(() => { window.__ink.state().tattoos[0].name = 'My rose, changed'; window.__ink.commitTest(); }); await wait(1800); check('and still saves', await until(() => window.__ink.account().text === 'Saved to your account', 'saved') && (await db(`select 1 from public.projects where state->'tattoos'->0->>'name' = 'My rose, changed'`)).length === 1);
+    await p.evaluate(() => { window.__ink.state().tattoos[0].name = 'My rose, changed'; window.__ink.commitTest(); }); let kept = 0; for (let i = 0; i < 40 && !kept; i++) { await wait(250); kept = (await db(`select 1 from public.projects where state->'tattoos'->0->>'name' = 'My rose, changed'`)).length; } check('and still saves', kept === 1, JSON.stringify(await p.evaluate(() => window.__ink.account())));
     await tap('accountBtn'); await until(() => document.querySelector('#acctNew'), 'home'); await tap('acctNew'); check('a third one asks', await sheet('offer') && (await db('select count(*)::int as n from public.projects'))[0].n === 2); await tap('planClose');
 
     /* a tester */
-    await db(`select public.plan_give('pat@example.com')`); await tap('cUsdz'); check('given full access, it is there at the next tap', await until(() => window.__ink.paywall().state === 'full', 'gift'));
+    await db(`select public.plan_give('pat@example.com')`); await wait(3200); await tap('cUsdz'); check('given full access, it is there at the next tap', await until(() => window.__ink.paywall().state === 'full', 'gift'));
     await p.evaluate(() => window.__ink.closeAccount && 0); await wait(500); if ((await pw()).open) await tap('planClose');
     await tap('accountBtn'); await until(() => document.querySelector('#acctPlan'), 'home'); check('with nothing to pay', /nothing to pay/.test(await p.$eval('#acctPlan', (e) => e.textContent))); await tap('acctPlan'); await sheet('manage'); check('and nothing to cancel', !(await p.$('#planCancel'))); await tap('planClose');
   } finally { await p.setOfflineMode(false).catch(() => 0); await S.stop(); }

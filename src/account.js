@@ -106,7 +106,7 @@ export function createAccount(api) {
   function ready() {
     if (!cloudReady) cloudReady = openCloud().then((c) => {
       cloud = c;
-      c.onChange((u, event) => { renderBtn(); if (event === 'USER_UPDATED') return; if (PLAN && api.planUser) api.planUser(); if (u) afterSignIn(event); else { setBind(null); ls.set(FOLLOW, null); ls.set(ASKED, null); if (!root.hidden) show('signin'); } });
+      c.onChange((u, event) => { renderBtn(); if (event === 'USER_UPDATED') return; if (PLAN && !u && api.planUser) api.planUser(); if (u) afterSignIn(event); else { setBind(null); ls.set(FOLLOW, null); ls.set(ASKED, null); if (!root.hidden) show('signin'); } });
       renderBtn(); return c;
     }).catch((e) => { cloudReady = null; throw e; });
     return cloudReady;
@@ -512,6 +512,7 @@ export function createAccount(api) {
   async function afterSignIn() {
     const u = user();
     if (api.tried) api.tried();
+    if (PLAN && api.planUser) api.planUser();
     syncPrefs(false);
     if (bind && bind.uid !== u.id) setBind(null);
     refreshBadge();

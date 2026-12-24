@@ -35,7 +35,7 @@ const CSS = `
 #plan .pw-top{display:flex;justify-content:flex-end;margin:-6px -10px -30px 0;position:relative;z-index:1}
 #plan .pw-x{border-radius:22px;width:44px;padding:0;border:0;background:transparent;color:var(--muted)}#plan .pw-x i{display:grid;place-items:center;width:30px;height:30px;border-radius:15px;background:var(--fill-strong)}
 #plan .pw-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
-#plan .pw-icon{width:76px;height:76px;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.28);margin-bottom:8px}
+#plan .pw-icon{width:76px;height:76px;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.28);margin-bottom:8px}
 #plan h2{font:700 28px/1.15 var(--body);letter-spacing:-.02em}
 #plan .pw-lead{color:var(--muted);font-size:16px}
 #plan .pw-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
@@ -55,7 +55,8 @@ const CSS = `
 #plan .pw-group .btn{width:100%;min-height:50px;border:0;border-radius:0;background:transparent;justify-content:flex-start;padding:0 16px;font-weight:500;font-size:16px;color:var(--stencil)}#plan .pw-group .btn+.btn{border-top:1px solid var(--line)}#plan .pw-group .btn.danger{color:var(--danger)}
 #plan .btn:disabled,#plan .pw-pick:disabled{opacity:.55}
 @media (max-width:520px){#plan{padding:0;align-items:flex-end}#plan .modal{border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));gap:14px}#plan .pw-icon{width:60px;height:60px;border-radius:14px;margin-bottom:4px}#plan h2{font-size:25px}}
-@media (max-height:700px){#plan .modal{gap:12px}#plan .pw-icon{width:52px;height:52px;border-radius:13px;margin-bottom:2px}#plan .pw-list{gap:9px}#plan .pw-pick{min-height:80px;padding:10px 12px}}
+@media (max-height:860px){#plan .modal{gap:13px;padding-top:16px;padding-bottom:18px}#plan .pw-icon{width:58px;height:58px;border-radius:14px;margin-bottom:3px}#plan h2{font-size:25px}#plan .pw-list{gap:9px}#plan .pw-pick{min-height:82px;padding:11px 14px}}
+@media (max-height:760px){#plan .modal{gap:11px}#plan .pw-icon{width:46px;height:46px;border-radius:12px}#plan .pw-list{gap:6px}#plan .pw-list span{display:none}#plan .pw-list b{line-height:26px}#plan .pw-pick{min-height:76px;padding:9px 12px}}
 body.plan-free .card[data-pro] b::after{content:'Pro';display:inline-block;margin-left:8px;padding:2px 7px;border-radius:7px;background:var(--stencil-soft);color:var(--text);font:650 12px/1.3 var(--body);vertical-align:1px}
 `;
 
@@ -94,7 +95,11 @@ export function startPaywall(api) {
     return asking;
   }
   const refresh = () => { if (!document.hidden && uid() && Date.now() - askedAt > 6e5) ask(); };
-  document.addEventListener('visibilitychange', refresh); addEventListener('online', () => { askedAt = 0; refresh(); });
+  document.addEventListener('visibilitychange', refresh); 
+  // the line can take a moment to be any use after it comes back, so no answer is asked for again
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function persist() { for (const ms of [0, 2500, 6000, 20000]) { await pause(ms); if (!uid() || navigator.onLine === false) return; const at = askedAt; if (await ask() || askedAt > at) return; } }
+  addEventListener('online', () => { if (uid()) persist(); });
 
   /* ---------- a paid control is tapped ---------- */
   // Ahead of every other listener, so the control's own work never starts. False stops it.
@@ -146,7 +151,7 @@ export function startPaywall(api) {
     const paint = () => { picks.forEach((p) => { const on = p.id === 'planPick-' + every; p.setAttribute('aria-checked', String(on)); p.tabIndex = on ? 0 : -1; }); buy.textContent = `Get ${PRO} for ${every === 'year' ? money(PRICES.year) + ' a year' : money(PRICES.month) + ' a month'}`; fine.textContent = terms(); };
     paint();
     // something may have changed since the account was last asked, like full access being given
-    if (s.signedIn && Date.now() - askedAt > 3e4) { const at = shown; ask().then((p) => { if (p && p.full && at === shown && !busy) { close(); api.toast(`${PRO} is on. Tap it again.`); } }); }
+    if (s.signedIn && Date.now() - askedAt > 3e3) { const at = shown; ask().then((p) => { if (p && p.full && at === shown && !busy) { close(); api.toast(`${PRO} is on. Tap it again.`); } }); }
     const group = el('div', { class: 'pw-picks', role: 'radiogroup', 'aria-label': 'How to pay', onkeydown: (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); every = every === 'year' ? 'month' : 'year'; write(PICK, every); paint(); picks.find((p) => p.tabIndex === 0).focus(); } }, picks);
     return [head(PRO, LEAD[reason]),
       el('ul', { class: 'pw-list' }, order.map((k) => el('li', {}, el('div', { html: PARTS[k].glyph }), el('div', {}, el('b', { text: PARTS[k].title }), el('span', { text: PARTS[k].text }))))),
@@ -167,7 +172,7 @@ export function startPaywall(api) {
     after = why; d.signIn(mode, mode === 'create' ? `Make your account first, so ${PRO} is yours on every device.` : `Sign in with the account that has ${PRO}.`);
   }
   async function signedIn() {
-    askedAt = 0; const p = await ask(); if (after == null) return; const why = after; after = null;
+    askedAt = 0; const p = await ask(); if (!p) persist(); if (after == null) return; const why = after; after = null;
     for (let i = 0; i < 1500 && door() && door().inTheWay(); i++) await new Promise((r) => setTimeout(r, 400)); // still answering what the account asks after signing in
     if (!uid()) return;
     if (p && p.full) { api.toast(`${PRO} is on for this account.`); return; }
@@ -239,7 +244,7 @@ export function startPaywall(api) {
   }
   const what = new URLSearchParams(location.search).get('plan');
   if (what === 'done' || what === 'back') returned(what);
-  mark(); if (door() && uid()) ask();
+  mark(); if (uid()) persist();
 
   return {
     may, mayAdd, accountRow, open, signedIn, full: () => now().state === 'full', changed: mark,
