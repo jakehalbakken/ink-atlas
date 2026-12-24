@@ -48,6 +48,7 @@ import { openStore } from './store.js';
 import { sampleSun, sampleSprig, sampleMoon, sampleWave } from './sample-art.js';
 import { createSimple, readSimple, driven } from './simple.js';
 import { createGuide, GUIDE_SPOTS } from './guide.js';
+import { showNo3D } from './no-3d.js';
 import { createYourData } from './your-data.js';
 import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName, peekFileName } from './share.js';
 import { makeNamer } from './export-names.js';
@@ -235,7 +236,9 @@ const liftInline = (s) => (hasInlineSessions(s) ? liftSessions(s, putPicture) : 
 const stage = $('#stage');
 // No multisampling on a sharp (2x) screen: the pixels are already small, and four samples a pixel on an
 // iPad Pro screen held about 180 MB of graphics memory the page is closed for (2026-12-03 audit).
-const renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, alpha: false });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, alpha: false }); }
+catch (e) { showNo3D(); throw e; } // nothing below can run without it, and nothing saved has been read or written yet
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 stage.appendChild(renderer.domElement);
 const canvas = renderer.domElement;
@@ -9346,7 +9349,7 @@ function startSimple(opened) {
     move: (on) => { if (on) { const t = state.tattoos.find((x) => x.id === mine); if (t) { selectedId = t.id; renderUI(); } } needsRender = true; },
     fullBody: () => fullBody(0.25), layout: placeChrome,
     opening: () => { fresh = looksBlank(state) && !state.tattoos.length; mine = null; closePanels(); select(null); },
-    signIn: () => { const b = $('#accountBtn'); return b.hidden || (account && account.signedIn && account.signedIn()) ? null : () => b.click(); },
+    signIn: () => { const b = $('#accountBtn'); return b.hidden || (account && account.signedIn && account.signedIn()) ? null : () => (account && account.haveAccount ? account.haveAccount() : b.click()); },
     finished: (done, placed) => {
       try { localStorage.setItem('ia-coach', '1'); } catch (e) { /* no storage */ }
       if (fresh) noUndo(); markTried('guide');

@@ -1179,4 +1179,5 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 ## Ready for other people (2026-12-24, live)
 - Male genitals off everywhere, older projects open with every tattoo in place (`genitals-default-unit`). Built and tested headless.
 - Guided first open, simple screen, Privacy and your data, Links I sent, Delete my account, licences page. Built and tested headless (t368, t369, t370, `accounts-rls-unit`). Not checked on the iPad.
+- First visit fixes (2026-12-24, found on inkitthrough.com, on the branch, not live yet): I already have an account opens sign in (t371); a browser that can't show 3D says so instead of staying on Loading (t372).
 - Waiting on Jake: read the policy draft (it lists what the final version still has to say); run `supabase/setup.sql` once more so deleting an account also removes the sign-in.

@@ -1082,12 +1082,7 @@ export function createAccount(api) {
     return true;
   }
   async function start() {
-    btn.addEventListener('click', async () => {
-      // the panel opens at once; reaching the account can take a moment, and at worst says it could not
-      if (!cloud) { open(); view = 'busy'; panel.replaceChildren(header('Your account'), h('p', { text: 'Reaching your account…' })); }
-      try { await ready(); } catch (e) { if (view === 'busy') close(); api.toast(plainError(e)); return; }
-      open(); show(!user() ? 'signin' : stuckOn ? 'fix' : 'home');
-    });
+    btn.addEventListener('click', () => openAccount());
     const q = new URLSearchParams(location.search), shareId = q.get('share'), joinId = q.get('join');
     if (shareId || joinId) { q.delete('share'); q.delete('join'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
     // a session saved on this device (or arriving from an email link) loads the client at once;
@@ -1105,6 +1100,14 @@ export function createAccount(api) {
     }
   }
 
+  // the account button, and I already have an account on the first screen (which = 'signin')
+  async function openAccount(which) {
+    if (which) mode = which;
+    // the panel opens at once; reaching the account can take a moment, and at worst says it could not
+    if (!cloud) { open(); view = 'busy'; panel.replaceChildren(header('Your account'), h('p', { text: 'Reaching your account…' })); }
+    try { await ready(); } catch (e) { if (view === 'busy') close(); api.toast(plainError(e)); return; }
+    open(); show(!user() ? 'signin' : stuckOn ? 'fix' : 'home');
+  }
   async function openAt(v, note) {
     await ready().catch((e) => { api.toast(plainError(e)); throw e; });
     open(); if (user()) { show(v); return; }
@@ -1135,7 +1138,7 @@ export function createAccount(api) {
         return { images: r.images, why: n === keys.length ? 'found' : r.failed ? 'partly' : n ? 'found' : 'none' };
       } catch (e) { return { images: {}, why: 'unreachable' }; }
     },
-    signIn: async () => { try { await ready(); } catch (e) { api.toast(plainError(e)); return; } open(); show(user() ? 'home' : 'signin'); },
+    signIn: () => openAccount(), haveAccount: () => openAccount('signin'),
     push, pull, displayName: () => (user() && cloud ? cloud.displayName() : ''),
     // the selected tattoo changed: tell anyone else here
     nudge: () => liveTrack(), here: () => liveOthers.slice(), people,
