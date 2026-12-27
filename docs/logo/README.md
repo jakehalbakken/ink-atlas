@@ -1,8 +1,7 @@
-# Ink It Through, the chosen logo (45, picked Dec 24)
+# Ink It Through, the logo (53, picked by Jake 2026-12-27; it replaced 45)
 
-- `svg/` and `png/`: `45` is the symbol with the name, `symbol only`, `name only`. Each comes `for white` (black ink) and `for black` (white ink). See-through background.
-- `icons on black/` (recommended) and `icons on white/`: `favicon.svg`, `favicon-32.png` (simpler drawing for tiny sizes), `apple-touch-icon.png` (180), `pwa-192.png`, `pwa-512.png`, `maskable-512.png`, `icon-1024.png`. The names match the app's `public/` folder.
-- `link-preview-1200x630.png`: the picture shown when someone shares the address.
-- Colors: black `#0d0d0f`, white `#ffffff`, red `#ff3b30`. Red is only on the symbol's needle, never in the letters.
-- `source/`: the scripts that draw it all. Letters start from Inter Tight ExtraBold (open licence).
-- Not checked by a trademark lawyer.
+- `53`: the symbol with the name. `symbol`: the symbol alone. `name`: the name alone. Each comes `for-white` (black ink) and `for-black` (white ink), see-through background.
+- 170 px wide or more: the logo with the name. Under that the gaps round the k close up, so use the symbol alone (`src/logo.js` does this by itself).
+- In the app: `#inkMark` and `#inkLogo` in `src/index.html` and `public/logo-on-*.svg` are these drawings with fewer points. Icons are white ink on black, with a thicker needle at 32 px.
+- Colours: black `#0d0d0f`, white `#ffffff`, red `#ff3b30`. Red is only on the needle's ends, never in the letters.
+- Letters start from Inter Tight ExtraBold (open licence). Not checked by a trademark lawyer.

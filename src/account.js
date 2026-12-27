@@ -661,7 +661,7 @@ export function createAccount(api) {
         } else await cloud.signIn(em, pw);
       });
     } }, mode === 'create' ? name : null, email, pass, go);
-    put(header(mode === 'create' ? 'Make your account' : 'Sign in'), logo(52),
+    put(header(mode === 'create' ? 'Make your account' : 'Sign in'), logo(64),
       h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink It Through still works without one, on this device only.' }),
       tabs, form, msgEl,
       !emailCodes ? null : h('button', { class: 'btn quiet', type: 'button', id: mode === 'create' ? 'acctCodeSignup' : 'acctForgot', text: mode === 'create' ? 'Sign up with an emailed code instead' : 'Forgot your password? Email me a code', onclick: () => {
@@ -1121,7 +1121,7 @@ export function createAccount(api) {
 
   function sharedView(s) {
     const n = countText(s.state);
-    put(header('Someone sent you a project'), logo(52),
+    put(header('Someone sent you a project'), logo(64),
       h('p', { text: `${s.fromName || 'Someone'} sent you "${s.name}", ${n}.` }),
       s.missing.length ? h('p', { class: 'muted', text: `${s.missing.length} artwork file${s.missing.length === 1 ? '' : 's'} could not be fetched and will be left out.` }) : null,
       h('p', { class: 'muted', text: 'Opening it keeps what is on screen now in Projects on this device.' }),
@@ -1169,7 +1169,7 @@ export function createAccount(api) {
     }
     if (shareId) {
       open(); const line = h('p', { id: 'acctOpening', role: 'status', 'aria-live': 'polite', text: 'Opening the link…' });
-      view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), logo(52), line);
+      view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), logo(64), line);
       try { const s = await openShare(shareId, (n, of) => { line.textContent = `Opening the link: ${n} of ${of} picture${of === 1 ? '' : 's'}`; }); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
       catch (e) { show(user() ? 'home' : 'signin'); msg(plainError(e)); }
     }

@@ -42,7 +42,7 @@ function licences() {
         ...list.map(([n, p]) => `<h2>${n}</h2><pre>${esc(text(p))}</pre>`),
         ...['Bricolage-Grotesque', 'Figtree'].map((f) => `<h2>${f.replace('-', ' ')} (typeface)</h2><pre>${esc(readFileSync(resolve(projectRoot, 'public/fonts/OFL-' + f + '.txt'), 'utf8').trim())}</pre>`),
       ];
-      this.emitFile({ type: 'asset', fileName: 'licences.html', source: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Licences</title><style>:root{color-scheme:light dark}main{max-width:720px;margin:0 auto;padding:24px 20px;font:16px/1.5 system-ui}pre{white-space:pre-wrap;font-size:12px}picture{display:block;max-width:720px;margin:0 auto;padding:24px 20px 0}</style><picture><source srcset="logo-on-dark.svg" media="(prefers-color-scheme:dark)"><img src="logo-on-light.svg" alt="Ink It Through" height="48"></picture><main><h1>Licences</h1><p>Ink It Through is built with this open work. Thank you to everyone who made it.</p>${parts.join('')}</main></html>` });
+      this.emitFile({ type: 'asset', fileName: 'licences.html', source: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Licences</title><style>:root{color-scheme:light dark}main{max-width:720px;margin:0 auto;padding:24px 20px;font:16px/1.5 system-ui}pre{white-space:pre-wrap;font-size:12px}picture{display:block;max-width:720px;margin:0 auto;padding:24px 20px 0}</style><picture><source srcset="logo-on-dark.svg" media="(prefers-color-scheme:dark)"><img src="logo-on-light.svg" alt="Ink It Through" height="68"></picture><main><h1>Licences</h1><p>Ink It Through is built with this open work. Thank you to everyone who made it.</p>${parts.join('')}</main></html>` });
     },
   };
 }
@@ -91,7 +91,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icon-ink.svg', 'icon-ink-32.png', 'icon-ink-180.png', 'icon-ink-192.png', 'icon-ink-512.png', 'icon-ink-maskable.png'],
+      includeAssets: ['icon-blot.svg', 'icon-blot-32.png', 'icon-blot-180.png', 'icon-blot-192.png', 'icon-blot-512.png', 'icon-blot-maskable.png'],
       manifest: {
         name: PREVIEW ? 'Ink It Through Preview' : 'Ink It Through',
         short_name: PREVIEW ? 'Ink Preview' : 'Ink It Through',
@@ -103,9 +103,9 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         icons: [
-          { src: 'icon-ink-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-ink-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-ink-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-blot-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-blot-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-blot-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

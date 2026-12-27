@@ -65,7 +65,7 @@ export function createGuide(o) {
     const s = steps[step](), had = card.contains(document.activeElement) && document.activeElement, was = had && (had.dataset.spot || had.textContent);
     card.replaceChildren(...[
       el('div', { class: 'g-top' }, el('div', { class: 'g-dots', role: 'img', 'aria-label': `Step ${step + 1} of ${steps.length}` }, ...steps.map((_, i) => el('i', { class: i <= step ? 'on' : '' }))), step < 3 ? btn('Skip', () => end(false), 'btn quiet', { id: 'gSkip' }) : null),
-      step ? null : logo(48), el('h2', { text: s.title, tabindex: '-1' }), el('p', { text: s.text }), ...s.body,
+      step ? null : logo(64), el('h2', { text: s.title, tabindex: '-1' }), el('p', { text: s.text }), ...s.body,
       el('div', { class: 'g-foot' }, step ? btn('Back', () => go(step - 1), 'btn', { id: 'gBack' }) : null, s.next ? btn(s.next, () => (step === 3 ? end(true) : go(step + 1)), 'btn primary', { id: 'gNext' }) : null),
       !step && o.signIn() ? btn('I already have an account', () => { const f = o.signIn(); end(false); f && f(); }, 'btn quiet', { id: 'gSignIn' }) : null].filter(Boolean));
     if (was) { const again = [...card.querySelectorAll('button')].find((b) => (b.dataset.spot || b.textContent) === was); if (again) again.focus({ preventScroll: true }); }

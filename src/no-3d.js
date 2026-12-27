@@ -10,7 +10,7 @@ export function showNo3D(doc = document) {
   again.addEventListener('click', () => doc.defaultView.location.reload());
   const head = el('h1', { id: 'no3dTitle', textContent: "This browser can't show 3D right now", tabIndex: -1 });
   const box = el('div', { id: 'no3d' }, el('div', {},
-    logo(56), head, el('p', { textContent: 'Ink It Through draws the body in 3D, so it needs that to open. One of these usually fixes it:' }),
+    logo(64), head, el('p', { textContent: 'Ink It Through draws the body in 3D, so it needs that to open. One of these usually fixes it:' }),
     el('ul', {}, ...['Close other tabs and apps, then try again.', 'Update your browser, or open this page in another one.', 'On a computer, turn on graphics or hardware acceleration in the browser\'s settings.'].map((t) => el('li', { textContent: t }))),
     el('p', { textContent: 'Anything you saved on this device is still here.' }), again));
   box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'no3dTitle');
