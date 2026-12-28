@@ -47,6 +47,8 @@ import { cleanState, imageKeysFor, REACTIONS, SUGGEST_KEYS, waitingOf } from './
 import { openStore } from './store.js';
 import { sampleSun, sampleSprig, sampleMoon, sampleWave } from './sample-art.js';
 import { createSimple, readSimple, driven } from './simple.js';
+import { followTextSize } from './text-size.js';
+import { bodyWords, pieceWords } from './say.js';
 import { createGuide, GUIDE_SPOTS } from './guide.js';
 import { showNo3D } from './no-3d.js';
 import { createYourData } from './your-data.js';
@@ -427,6 +429,7 @@ function aimView(pos, normal, ext) {
 { const vpEl = document.getElementById('viewport'); if (vpEl) vpEl.addEventListener('scroll', () => { if (vpEl.scrollLeft || vpEl.scrollTop) vpEl.scrollTo(0, 0); }, { passive: true });
   addEventListener('scroll', () => { const d = document.scrollingElement; if (d && (d.scrollLeft || d.scrollTop)) d.scrollTo(0, 0); }, { passive: true }); }
 function viewportBox() { const e = $('#viewport'), r = e.getBoundingClientRect(); return { left: r.left, top: r.top, k: (e.offsetWidth && r.width / e.offsetWidth) || 1 }; }
+followTextSize();
 function placeChrome() {
   if (typeof fitLookLabel === 'function') try { fitLookLabel(); } catch {}
   const body = document.body, v = $('#views'), tb = $('#top .toolbar'), br = $('#top .brand');
@@ -1534,6 +1537,19 @@ const skinColor = () => state.skinHex || SKINS[state.skin] || SKINS[1];
 let tried = readTried(); // features from New to try that were tried on this device
 let skinOwnOpen = false, skinSlide = false; // the own-tone sliders: open, and mid-drag
 const sel = () => state.tattoos.find((t) => t.id === selectedId) || null;
+// For someone who can't see the body (2026-12-28): the 3D view carries what is on it in words, and a change
+// to the picked tattoo (picked, moved, sized, turned, by any button or key) is said once it settles
+let sayTimer = 0, saidKey = '';
+function saySoon() { clearTimeout(sayTimer); sayTimer = setTimeout(sayNow, 700); }
+function sayNow() {
+  if (!document.body.classList.contains('booted') || document.hidden) return;
+  const place = (t) => { try { return areaOfTattoo(t) || ''; } catch { return ''; } };
+  const on = state.tattoos.filter((t) => !t.hidden && viewShows(t)); $('#stage').setAttribute('aria-label', bodyWords(on.map((t, i) => ({ name: t.name, place: i < 8 ? place(t) : '' }))));
+  const t = sel(), key = t ? [t.id, ...t.pos.map((x) => x.toFixed(4)), t.width.toFixed(4), (t.rot || 0).toFixed(3)].join() : ''; if (key === saidKey) return;
+  const was = saidKey.split(',')[0]; saidKey = key; if (!t) return;
+  let at = null; try { at = whereOf(t); } catch { /* no place there */ }
+  $('#say').textContent = pieceWords({ name: t.name, line: at ? at.line : place(t), size: sizeText(t), turn: Math.round((t.rot || 0) * 180 / Math.PI), picked: was !== t.id });
+}
 function select(id, focus) { if (id && selfV.mode === 'seen') { selfV.focus = id; selfText(); return; } if (id && selfV.mode) selfOff(); if (id && tape.on) tapeOff(); if (id && pain.on) painOff(); if (id && room.on) roomDone(); if(selectedId!==id)$('#editorAdvanced').open=false;if(tapPlaceId!==id)tapPlaceId=null; const was = selectedId; selectedId = id; const t = sel(); syncDecals(); renderUI(); if (t && was !== id && layersDock) layersDock.reveal(t.id); if (was !== id && account && account.nudge) account.nudge(); if (t && focus && !viewLocked) requestAnimationFrame(() => { if (sel() !== t || gest) return; if (inSight(t)) keepClearOfPanels(t, true); else focusTattoo(t); }); }
 // the size said as an everyday thing: about the size of a credit card
 function likeOf(t0) { if (!t0) return ''; const t = shownSize(t0), k = (state.heightCm || 175) / 175, w = t.width * 100 * k / 2.54; return sizeLikeText(w, w / t.aspect); }
@@ -2128,7 +2144,7 @@ function renderBody() {
   syncFitUI();
   $('#rHeight').value = Math.round(state.heightCm); { const inch = state.heightCm / 2.54, ft = Math.floor((inch + 0.05) / 12), ins = Math.max(0, inch - ft * 12); $('#hText').textContent = `${ft} ft ${ins.toFixed(1).replace(/\.0$/, '')} in  ·  ${(+state.heightCm.toFixed(1))} cm`; }
 }
-function renderUI() { needsRender = true; if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId); tuckHair(); renderProcreateBar(); $('#cV47Source').hidden=!state.v47Source; $('#openUnplaced').hidden=!(state.unplacedTattoos||[]).length; renderTray(); renderSheet(); renderBody(); refreshUndo(); if (room && room.on) roomRefresh(); renderPins(); followInkLook(); if (warpPanel) warpPanel.refresh(); renderSheetWarp(); spotsFollow(); }
+function renderUI() { needsRender = true; saySoon(); if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId); tuckHair(); renderProcreateBar(); $('#cV47Source').hidden=!state.v47Source; $('#openUnplaced').hidden=!(state.unplacedTattoos||[]).length; renderTray(); renderSheet(); renderBody(); refreshUndo(); if (room && room.on) roomRefresh(); renderPins(); followInkLook(); if (warpPanel) warpPanel.refresh(); renderSheetWarp(); spotsFollow(); }
 // how long a message needs to be read: about 200 words a minute plus a moment to notice it, and
 // longer with a button to press (2026-12-01 QA: an 18-word message such as Ask for approval's went in
 // 5 seconds, before it could be read). Never shorter than the caller asked, at most 16 seconds.
@@ -2614,10 +2630,16 @@ function setWidthInches(value) {
 }
 $('#exactWidth').addEventListener('change', () => setWidthInches(+$('#exactWidth').value));
 document.querySelectorAll('[data-inch]').forEach(b => b.addEventListener('click',()=>setWidthInches(+b.dataset.inch)));
+// 2 mm to line a piece up, 1 cm to get it somewhere (someone placing it by buttons alone)
+let nudgeMm = 2;
+$('#nudgeStep').addEventListener('click', () => {
+  nudgeMm = nudgeMm === 2 ? 10 : 2; const w = nudgeMm === 2 ? '2 mm' : '1 cm'; $('#nudgeStep').textContent = 'Step: ' + w; markTried('nudgeStep');
+  document.querySelectorAll('[data-nudge]').forEach((b) => b.setAttribute('aria-label', `Nudge ${b.textContent.toLowerCase()} ${w}`));
+});
 document.querySelectorAll('[data-nudge]').forEach(b => b.addEventListener('click',()=>{
- const t=sel(); if(!t) return; const [x,y]=b.dataset.nudge.split(',').map(Number), f=frameOf(t);
+ const t=sel(); if(!t) return; const [x,y]=b.dataset.nudge.split(',').map((n)=>n*nudgeMm/2), f=frameOf(t);
  const p=new V3(...t.pos).addScaledVector(f.right,x*.002*175/state.heightCm).addScaledVector(f.up,y*.002*175/state.heightCm).addScaledVector(f.n,.03);
- const h=surfaceAt(p,f.n.clone().negate()); if(!h) return; snapshot();t.pos=h.pos;t.normal=h.normal;commit();
+ const h=surfaceAt(p,f.n.clone().negate()); if(!h) { toast('It can\'t go further that way.'); return; } snapshot();t.pos=h.pos;t.normal=h.normal;commit();
 }));
 // With a keyboard (an iPad keyboard case): the arrows move the selected tattoo along the skin the
 // way they point on screen (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D
@@ -4476,6 +4498,7 @@ const SHOW = {
   plainNames: () => { layersDock.setOpen(true, true); return ['#ldList', 'A tattoo whose file name was only a code now shows here by where it sits, like Left thigh piece. Tap a selected line to rename it.']; },
   picsLight: () => [null, 'Nothing to tap: once a picture is saved on this device, the page keeps it outside its own memory, so a big project has more room for placing and Clean up.'],
   legReach: () => [null, 'Select a tattoo on the outside of a thigh. With the arms hanging, the line under its name now talks about your leg, not your arm.'],
+  nudgeStep: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#nudgeStep', 'Tap this to switch between 2 mm and 1 cm, then use Left, Right, Up or Down.']; },
   plusMenu: () => { layersDock.setOpen(true, true); setTimeout(() => { if ($('#addMenu').hidden) openAdd($('#add')); }, 0); return ['#add', 'Tap the plus, then Paste a picture for something you copied in another app, or Photo or file for Photos, the camera and Files.']; },
   paste: () => { layersDock.setOpen(true, true); return ['#pasteArt', 'In another app, press and hold the picture and tap Copy. Come back and tap this. A sheet of several designs offers Split them.']; },
   accountFix: () => (account && account.configured ? ['#accountBtn', 'When your project could not go to your account, the line under Ink It Through turns red and this button carries a !. Tap either one to see why and put it there.'] : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),

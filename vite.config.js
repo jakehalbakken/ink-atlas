@@ -27,6 +27,19 @@ function visionRuntime() {
 
 const projectRoot = import.meta.dirname;
 
+// Text that follows the device's text size (src/text-size.js): every px font size in the page's styles and
+// in the ones the modules write becomes calc(Npx * var(--ts, 1)). With --ts at 1, or in a file that leaves
+// the app, it reads as before. Canvas fonts (g.font = ...) are not styles and stay as they are.
+export const scaleFonts = (code) => code.replace(/(\bfont(?:-size)?:(?:[\w.]+ )*)(\d+(?:\.\d+)?px)(?![\w.])/g, '$1calc($2*var(--ts,1))');
+function textScale() {
+  const own = resolve(projectRoot, 'src') + '/', skip = /\/(body|body-uv|text-size)\.js$/;
+  return {
+    name: 'text-scale', enforce: 'pre',
+    transform(code, id) { const f = id.split('?')[0]; if (!f.startsWith(own) || !f.endsWith('.js') || skip.test(f)) return null; const out = scaleFonts(code); return out === code ? null : { code: out, map: null }; },
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replace(/<body[\s\S]*$|<style>[\s\S]*?<\/style>/g, (part) => (part.startsWith('<style') ? scaleFonts(part) : part.replace(/style="[^"]*"/g, scaleFonts))) },
+  };
+}
+
 // The notices the open work in the app asks to travel with it, gathered from the packages themselves at
 // build time into licences.html (Privacy and your data > Licences).
 function licences() {
@@ -86,6 +99,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    textScale(),
     visionRuntime(),
     licences(),
     VitePWA({

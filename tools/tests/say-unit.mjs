@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { bodyWords, pieceWords } from '../../src/say.js';
+import { textScale } from '../../src/text-size.js';
+assert.match(bodyWords([]), /no tattoos/);
+assert.match(bodyWords([{ name: 'Rose', place: 'Left forearm' }]), /^3D body with 1 tattoo: Rose, left forearm\. /);
+const many = bodyWords(Array.from({ length: 103 }, (_, i) => ({ name: 'T' + i }))); assert.ok(many.includes('103 tattoos') && many.includes('and 95 more') && many.length < 260, many);
+assert.equal(pieceWords({ name: 'Rose', line: 'Left forearm, outside', size: '≈ 3.0 × 2.5 in  ·  8 × 6 cm', turn: 0, picked: true }), 'Rose picked. Left forearm, outside. 3.0 by 2.5 inches.');
+assert.equal(pieceWords({ name: '', line: '', size: '', turn: -15 }), 'Tattoo. Turned 15 degrees right.');
+assert.equal(pieceWords({ name: 'A', turn: 270 }), 'A. Turned 90 degrees right.');
+assert.equal(textScale({}), 1); assert.equal(textScale({ apple: 13 }), 1); assert.equal(textScale({ apple: 17, medium: 16 }), 1); assert.equal(textScale({ apple: 19 }), 1.12); assert.equal(textScale({ apple: 53 }), 1.35); assert.equal(textScale({ medium: 20 }), 1.25);
+console.log('PASS say-unit');

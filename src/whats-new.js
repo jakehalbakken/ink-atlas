@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'nudgeStep', date: '2026-12-28', show: 'nudgeStep', title: 'Nudge a tattoo 1 cm at a time', how: 'Pick a tattoo, open More controls and then Precise placement. Tap Step: 2 mm to switch to 1 cm, then Left, Right, Up or Down. With a screen reader on, each move also says where the tattoo is now.' },
   { id: 'report', date: '2026-12-24', show: 'report', title: 'Report a problem', how: 'Open More, or Plan and then Help, and tap Report a problem. Say what went wrong and tap Open the email. It goes from your own mail app with the version and your device in it, and none of your tattoos or photos.' },
   { id: 'plusMenu', date: '2026-12-24', show: 'plusMenu', title: 'Paste a picture from the plus', how: 'Copy a picture in another app. Back in Ink It Through, tap the plus in Layers, then Paste a picture. Photo or file, in the same menu, opens Photos, the camera and Files as before.' },
   { id: 'newName', date: '2026-12-24', show: 'newName', title: 'Ink Atlas is now Ink It Through', how: 'Only the name changed. Your projects, saves, links and account are the same, and the address has not moved. The icon on your home screen may keep the old name until you add it again.' },

@@ -36,7 +36,7 @@ export default async function (p) {
     const { q, ctx } = await newcomer(1180, 820);
     await press(q, '#gSkip'); await wait(400); await q.evaluate(() => document.querySelector('#accountBtn').click());
     await q.waitForFunction(() => document.querySelector('#account .acct-seg'), { timeout: 20000 });
-    assert.equal((await form(q)).title, 'Make your account'); await ctx.close();
+    assert.equal((await form(q)).title, 'Make your account'); assert.match(await q.$eval('#acctAge', (e) => e.textContent), /18 or older/); await ctx.close();
     console.log('PASS t371 I already have an account opens sign in');
   } finally { await fake.stop(); }
 }

@@ -4,20 +4,22 @@
 // (public/privacy.html), the draft terms of use (public/terms.html) and the licences page made at build time open inside it, so they read with no
 // internet too. What this says has to stay true to the code: change both together.
 
+import { pinchText } from './text-size.js';
+
 export const KEPT_HERE = 'Your tattoos, body shape and saves are kept in this browser, on this device. Nothing leaves it unless you sign in, send a link or save a file.';
 export const NOT_KEPT = 'Photos you use to match your body, your skin or your hair, or to see tattoos on you, are read on this device and dropped when you are done. They are never sent anywhere.';
 
 // o: { el, face() -> bool, scan() -> bool, removeFace(), removeScan(), account() -> account.js or null }
 export function createYourData(o) {
   const { el } = o;
-  document.head.append(el('style', { text: '#dataSheet{z-index:40}#dataSheet .modal{max-width:620px}#dataSheet .d-doc{display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.5}#dataSheet .d-doc :is(h1,h2,h3,p,ul){margin:0}#dataSheet .d-doc h1{display:none}#dataSheet .d-doc h2{font-size:17px;margin-top:10px}#dataSheet .d-doc ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}#dataSheet .d-doc a{color:var(--stencil)}#dataSheet .d-doc pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,monospace;margin:0;color:var(--muted)}#dataSheet .d-doc .draft{padding:10px 12px;border-radius:12px;background:var(--fill);font-weight:600}#dataSheet .modal>p{margin:0;color:var(--muted);line-height:1.45}#dataSheet .danger b{color:var(--danger)}' }));
+  document.head.append(el('style', { text: '#dataSheet{z-index:40}#dataSheet .modal{max-width:620px}#dataSheet .d-doc{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.5}#dataSheet .d-doc :is(h1,h2,h3,p,ul){margin:0}#dataSheet .d-doc h1{display:none}#dataSheet .d-doc h2{font-size:17px;margin-top:10px}#dataSheet .d-doc ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}#dataSheet .d-doc a{color:var(--stencil)}#dataSheet .d-doc pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,monospace;margin:0;color:var(--muted)}#dataSheet .d-doc .draft{padding:10px 12px;border-radius:12px;background:var(--fill);font-weight:600}#dataSheet .modal>p{margin:0;color:var(--muted);line-height:1.45}#dataSheet .danger b{color:var(--danger)}' }));
   const title = el('h2', { id: 'dataTitle' }), body = el('div', { style: 'display:contents' });
   const back = el('button', { class: 'btn', type: 'button', text: 'Back', onclick: () => home() });
   const sheet = el('div', { id: 'dataSheet', class: 'scrim' }, el('div', { class: 'modal glass', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dataTitle' }, el('header', {}, back, title, el('button', { class: 'btn', type: 'button', id: 'dataDone', text: 'Done', onclick: close })), body));
   sheet.hidden = true; sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
   sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   (document.querySelector('#viewport') || document.body).append(sheet);
-  let from = null;
+  let from = null; const pinch = pinchText(sheet.querySelector('.modal'), () => body.querySelector('.d-doc.page'));
   function close() { sheet.hidden = true; if (from && from.isConnected && from.getClientRects().length) from.focus({ preventScroll: true }); }
   const card = (icon, name, sub, run, props = {}) => el('button', { class: 'card i-' + icon + (props.cls || ''), type: 'button', id: props.id, onclick: run }, el('b', { text: name }), el('span', { text: sub }));
   const head = (t) => el('h3', { class: 'shHead', text: t });
@@ -37,7 +39,7 @@ export function createYourData(o) {
     sheet.querySelector('.modal').scrollTop = 0;
   }
   async function doc(name, file) {
-    title.textContent = name; back.hidden = false; const box = el('div', { class: 'd-doc' }, el('p', { text: 'Opening…' })); body.replaceChildren(box);
+    title.textContent = name; back.hidden = false; const box = el('div', { class: 'd-doc page' }, el('p', { text: 'Opening…' })); body.replaceChildren(box); pinch.apply();
     try {
       const r = await fetch(file); if (!r.ok) throw new Error(r.status);
       const m = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('main'); if (!m) throw new Error('empty');

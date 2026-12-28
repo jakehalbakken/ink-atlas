@@ -664,6 +664,7 @@ export function createAccount(api) {
     put(header(mode === 'create' ? 'Make your account' : 'Sign in'), logo(64),
       h('p', { class: 'muted', text: note || 'Keep your projects in your account and open them on any device. Ink It Through still works without one, on this device only.' }),
       tabs, form, msgEl,
+      mode === 'create' ? h('p', { class: 'muted', id: 'acctAge', text: 'You need to be 18 or older to use Ink It Through.' }) : null,
       !emailCodes ? null : h('button', { class: 'btn quiet', type: 'button', id: mode === 'create' ? 'acctCodeSignup' : 'acctForgot', text: mode === 'create' ? 'Sign up with an emailed code instead' : 'Forgot your password? Email me a code', onclick: () => {
         const em = email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { msg('Type your email address first.'); email.focus(); return; }
         run(async () => { codeMode = mode === 'create' ? 'signup' : 'reset'; await cloud.sendCode(em, mode === 'create'); codeEmail = em; show('code'); });
