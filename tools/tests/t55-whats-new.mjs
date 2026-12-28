@@ -67,7 +67,7 @@ export default async function(p){
   ev('pointerdown',1,60,700);ev('pointerdown',2,160,700);for(let i=1;i<=6;i++){ev('pointermove',1,60+i*12,700-i*4);ev('pointermove',2,160+i*12,700-i*4);}ev('pointerup',1,132,676);ev('pointerup',2,232,676);});await wait(200);
  assert.equal(await count(),N-2,'a two-finger move ticks pan');
  // kept on this device
- await p.reload();await ready();assert.equal(await count(),N-2,'ticks kept after reopening');
+ await p.reload({timeout:120000});await ready();assert.equal(await count(),N-2,'ticks kept after reopening');
  await open();assert.deepEqual(await p.$$eval('#newList .newrow.done',a=>a.map(e=>e.dataset.feature).sort()),['light','pan']);
  // tick the rest: the button goes, the Plan menu still opens the list
  for(const f of NEW_FEATURES)await p.$eval(`#newList .newrow[data-feature="${f.id}"] .tick[aria-checked="false"]`,e=>e.click()).catch(()=>{});

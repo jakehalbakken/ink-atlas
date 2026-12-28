@@ -18,8 +18,8 @@ export default async function (p) {
     const at = `${w}x${h}`;
     await p.setViewport({ width: w, height: h, hasTouch: true, deviceScaleFactor: 1 }); await wait(1200);
     if (w >= 700 && !(await p.evaluate(() => document.querySelector('#layersDock').classList.contains('open')))) { await p.click('#ldToggle'); await wait(500); }
-    await p.click('#views [data-view="0"]'); await p.waitForFunction(() => window.__ink.settled(), { timeout: 10000 }); await wait(300);
-    await p.click('#drawSkin'); await wait(500);
+    await p.click('#views [data-view="0"]'); await p.waitForFunction(() => window.__ink.settled(), { timeout: 40000 }); await wait(300);
+    await p.click('#drawSkin'); await wait(500); await p.$eval('#paintBar', (b) => Promise.all(b.getAnimations().map((a) => a.finished))); // it rises 22 px as it opens
     const pts = await p.evaluate(() => { const I = window.__ink; const q = (o) => { const hit = I.surfaceHit(o, [0, 0, -1]); return hit && I.projectPoint(hit.pos); }; return { chest: q([0.06, 1.3, 0.5]), belly: q([0.03, 1.06, 0.5]) }; });
     const bar = await p.$eval('#paintBar', (b) => { const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
     assert.ok(bar.bottom <= h + 1 && bar.top >= 0, `${at}: the paint bar is on screen ${JSON.stringify(bar)}`);

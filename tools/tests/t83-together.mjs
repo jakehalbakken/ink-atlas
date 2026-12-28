@@ -128,10 +128,10 @@ export default async function (p) {
     assert.ok((await p.evaluate(() => window.__ink.cam()))[2] < -0.5, 'and her view no longer moves his');
     assert.ok(camAfter[2] < -0.5);
     await p.evaluate(() => document.querySelector('[data-view="0"]').click()); // back to the front for the rest
-    for (let i = 0, last = ''; i < 40; i++) { const c = JSON.stringify(await p.evaluate(() => window.__ink.cam())); if (c === last) break; last = c; await wait(400); } // let his view settle
+    const settle = async (pg) => { await wait(1500); for (let i = 0, same = 0, last = ''; i < 60 && same < 4; i++) { const c = JSON.stringify(await pg.evaluate(() => window.__ink.cam())); same = c === last ? same + 1 : 0; last = c; await wait(400); } }; // a slow machine can read the same view twice before the turn starts, or in the middle of it
+    await settle(p);
 
     // Liv points at a spot: a ring with her name shows there on Jake's screen, then fades
-    const settle = async (pg) => { for (let i = 0, last = ''; i < 40; i++) { const c = JSON.stringify(await pg.evaluate(() => window.__ink.cam())); if (c === last) break; last = c; await wait(400); } };
     await settle(q);
     assert.equal((await p.evaluate(() => window.__ink.points())).button, true, 'Point shows for Jake with Liv here');
     assert.equal((await q.evaluate(() => window.__ink.points())).button, true, 'and for Liv');

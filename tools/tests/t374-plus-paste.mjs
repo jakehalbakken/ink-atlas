@@ -22,7 +22,7 @@ export default async function (p) {
   const offers = async (plus, at) => { await canPress(plus, at); await p.click('#' + plus); await wait(150); await menu(true, at + ': the plus opens the choices'); for (const id of ['addFile', 'addPaste']) await canPress(id, at); };
   const run = async (who, sizes, screens) => {
     for (const simple of screens) for (const [name, w, h] of sizes) {
-      await p.evaluate((v) => localStorage.setItem('ia-simple', v), simple); await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready(); await clipboard();
+      await p.evaluate((v) => localStorage.setItem('ia-simple', v), simple); await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load', timeout: 120000 }); await ready(); await clipboard();
       const at = `${who}, ${name}, ${simple === '1' ? 'simple' : 'every tool'}`; await empty(); await fold(false); // an open Layers covers the card on a phone
       if (await p.$eval('#emptyAdd', (e) => e.getClientRects().length > 0)) { await offers('emptyAdd', at + ', empty card'); await p.click('#addPaste'); await grew(0, at + ': paste from the empty card'); await p.evaluate(() => window.__ink.select(null)); await wait(300); await empty(); }
       for (const open of [true, false]) {
@@ -41,7 +41,7 @@ export default async function (p) {
   if (await p.evaluate(() => document.querySelector('#accountBtn').getClientRects().length > 0)) {
     const { startFakeSupabase } = await import('../fake-supabase.mjs'), fake = await startFakeSupabase({ port: 54329 });
     try {
-      await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready();
+      await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load', timeout: 120000 }); await ready();
       await p.click('#accountBtn'); await p.waitForSelector('#account input[type=email]'); await wait(200);
       await p.type('#account input[autocomplete=name]', 'Jake'); await p.type('#account input[type=email]', 'jake@example.com'); await p.type('#account input[type=password]', 'tattoos1'); await p.click('#account button[type=submit]');
       await p.waitForFunction(() => window.__ink.account().signedIn, { timeout: 20000 }); await p.waitForFunction(() => window.__ink.account().view === 'move', { timeout: 20000 });

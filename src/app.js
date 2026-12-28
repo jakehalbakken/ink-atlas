@@ -4535,7 +4535,7 @@ const SHOW = {
 // Sort by area, Fold all and Select sit at the foot of Layers, which steps aside while the edit
 // sheet is up: Show me lets the selected tattoo go so the button it rings is there to tap
 function showLayersFoot() { if (selectedId) select(null); layersDock.setOpen(true, true); }
-let coachTimer = 0, coachArmed = 0;
+let coachTimer = 0, coachArmed = 0, coachRun = 0;
 function showMe(f) {
   closePanels();
   infoQuietUntil = performance.now() + 1000; const r = SHOW[f.show]?.(); if ($('#editorAdvanced').open) infoByShow = true; if (!r) return;
@@ -4580,8 +4580,9 @@ function coach(target, text) {
   cancelAnimationFrame(coachTimer);
   // the tip stays about 8 seconds on screen: time the page spent busy (opening a panel, a first
   // measurement) does not count, so on a slow device it is never gone before it is seen
-  let scrolled = 0, shown = 0, last = 0;
+  let scrolled = 0, shown = 0, last = 0; const run = ++coachRun;
   const place = () => {
+    if (run !== coachRun) return; // put away, or another tip took over, before the first frame came
     const now = performance.now(); if (last) shown += Math.min(now - last, 100); last = now;
     if (shown > 8000) return endCoach();
     const n = target && (typeof target === 'string' ? document.querySelector(target) : target), vis = n && n.isConnected && n.getClientRects().length && !n.hidden;
@@ -4601,7 +4602,7 @@ function coach(target, text) {
   };
   coachTimer = requestAnimationFrame(() => requestAnimationFrame(place));
 }
-function endCoach() { cancelAnimationFrame(coachTimer); $('#pointRing').hidden = true; $('#pointTip').hidden = true; }
+function endCoach() { coachRun++; cancelAnimationFrame(coachTimer); $('#pointRing').hidden = true; $('#pointTip').hidden = true; }
 document.addEventListener('pointerdown', () => { if (!$('#pointTip').hidden && performance.now() > coachArmed) endCoach(); }, true);
 /* ---------- Find a tool: type what you want and be taken to it ---------- */
 // The list is read from the panels themselves at the moment of the search (every button, slider
