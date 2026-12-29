@@ -13,7 +13,9 @@ export default async function (p) {
   await p.waitForFunction(() => !document.querySelector('#toast').hidden && /Saved/.test(document.querySelector('#toast').textContent), { timeout: 10000 });
   // Share closes once the file is handed off; open it again while the message still shows: the message drops to the bottom
   if (await p.evaluate(() => !document.querySelector('#cObjBaked').offsetParent)) await p.click('#shareBtn');
-  await wait(); await p.evaluate(() => { document.querySelector('#shMore').open = true; });
+  // (opening another tool puts a message without a button away since 2026-12-29, so it is put back: a save that
+  // finishes while Share is open shows it there)
+  await wait(); await p.evaluate(() => { document.querySelector('#shMore').open = true; document.querySelector('#toast').hidden = false; });
   // the last card under it still takes the tap
   const hit = await p.evaluate(() => {
     const t = document.querySelector('#toast').getBoundingClientRect();

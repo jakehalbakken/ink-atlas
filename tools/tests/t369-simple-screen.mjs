@@ -3,7 +3,7 @@
 // something, Show me and Find a tool bring a tucked away control into view, and one tap shows it all.
 import assert from 'node:assert/strict';
 import { NEW_FEATURES } from '../../src/whats-new.js';
-const NO_RING = ['legReach', 'undoNamesWrapAndLayouts']; // tips that only say something, with no control to ring
+const NO_RING = ['legReach', 'undoNamesWrapAndLayouts', 'picsLight', 'keys']; // tips that only say something, with no control to ring
 export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
   const ready = async () => { await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 40000 }); await wait(700); };

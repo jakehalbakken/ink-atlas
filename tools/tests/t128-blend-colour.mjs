@@ -65,7 +65,7 @@ export default async function (p) {
   await p.click('#lkDone'); await wait(300); assert.equal(await p.$eval('#inkLook', (n) => n.hidden), true, 'Done closes it');
   await p.evaluate(() => window.__ink.layersDock().setOpen(true)); await wait(400);
   const mode = await p.$eval(`#layersDock .ld-row[data-id="${sun.id}"] .ld-mode`, (b) => ({ text: b.textContent, label: b.getAttribute('aria-label'), w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height }));
-  assert.equal(mode.text, 'CB'); assert.match(mode.label, /Colour burn/); assert.ok(mode.w >= 44 && mode.h >= 44, '44pt mode button');
+  assert.equal(mode.text, 'CB'); assert.match(mode.label, /Color burn/); assert.ok(mode.w >= 44 && mode.h >= 44, '44pt mode button');
   await p.click(`#layersDock .ld-row[data-id="${sun.id}"] .ld-mode`); await wait(400);
   assert.equal(await p.$eval('#inkLook', (n) => n.hidden), false, 'the letter opens Blend and color');
   assert.equal(await p.$eval('#lkModes [data-blend=colorBurn]', (b) => b.getAttribute('aria-pressed')), 'true');

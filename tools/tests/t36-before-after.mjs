@@ -34,13 +34,14 @@ export default async function(p){
  const s=(await p.evaluate(()=>window.__ink.beforeAfter())).split;
  assert.ok(Math.abs(s-(box.x-236)/1180)<.01,`line follows the finger (${s})`);
  assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.goal)),cam,'dragging the line does not move the view');
- // the edit sheet sits above the line
- await p.evaluate(()=>{const r=document.querySelector('#sheet').getBoundingClientRect();window.__ink.setBeforeAfterSplit((r.x+r.width/2)/window.innerWidth);});await wait(100);
- const sheetHit=await p.evaluate(()=>{const r=document.querySelector('#sheet').getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!(e&&e.closest('#sheet'));});
- assert.ok(sheetHit,'edit sheet is above the line');
+ // the edit sheet and Layers step aside while comparing, and the way out sits above the line, on the screen
+ assert.equal(await p.$eval('#sheet',e=>getComputedStyle(e).visibility),'hidden','the edit sheet steps aside');
+ await p.evaluate(()=>{const r=document.querySelector('#baDone').getBoundingClientRect();window.__ink.setBeforeAfterSplit((r.x+r.width/2)/window.innerWidth);});await wait(100);
+ assert.ok(await p.evaluate(()=>{const n=document.querySelector('#baDone'),r=n.getBoundingClientRect();return r.height>=44&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'Done is above the line');
  await p.screenshot({path:'shots/t36-before-after.png'});
- // off again; project untouched
- await p.click('#lookBtn');await p.click('#baBtn');await wait();
+ // off again with Done; project untouched
+ await p.click('#baDone');await wait();
+ assert.notEqual(await p.$eval('#sheet',e=>getComputedStyle(e).visibility),'hidden','and the sheet comes back');
  assert.equal((await p.evaluate(()=>window.__ink.beforeAfter())).on,false);
  assert.equal(await p.$eval('#beforeAfter',e=>e.hidden),true);
  const after=JSON.parse(await p.evaluate(()=>JSON.stringify(window.__ink.state())));const b0=JSON.parse(before);
