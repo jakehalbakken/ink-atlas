@@ -150,6 +150,8 @@ export default async function (p) {
     // a way to report what was sent, on the same screen, that sends nothing by itself
     await r.click('#acctReportLink'); await wait(200); assert.match(await r.$eval('#account', (e) => e.textContent), /email to hello@inkitthrough\.com with this link in it\. Nothing goes until you send it/); assert.equal(await r.evaluate(() => window.__ink.account().view), 'shared');
     await clickText(r, 'Open it');
+    // since 2026-12-29 it opens on the body, and Keep a copy on the bar is what offers an account (t391)
+    await until(r, () => !!document.querySelector('#sentKeep'), null, 'open on the body, with Keep a copy'); await r.click('#sentKeep');
     await until(r, () => window.__ink.account().view === 'signin', null, 'offered an account');
     assert.equal(await r.evaluate(() => window.__ink.state().tattoos[0].name), 'A again', 'the shared project is open');
     assert.ok(await r.evaluate(() => window.__ink.state().tattoos.every((t) => typeof window.__ink.imageOf(t.img) === 'string')), 'shared artwork came down');
