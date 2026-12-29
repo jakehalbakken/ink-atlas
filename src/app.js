@@ -281,6 +281,7 @@ bodyGeo.computeVertexNormals();
 bodyGeo.computeBoundingBox(); bodyGeo.computeBoundingSphere();
 const { mat: skinMat, uniforms: skinU } = createSkin(bodyGeo, SKINS[1]);
 let shapeKey = 0;
+let stencilSheet = null, sheetInk = null; // the stencil sheet (stencil-sheet.js), and the lines it shows on the skin: id -> { c, k }
 let wrapStudio = null; // the measured wrap studio (wrap-studio.js), made once the body exists
 let poseView = null; // set up once the body exists; poses are for looking and never saved
 // My face (see the My face section): its state is here because the body is built before that code runs.
@@ -481,8 +482,8 @@ function freeArea() {
   // a panel open at the left (Try other spots) takes that side too
   const lk = document.getElementById('inkLook'), sp = lk && !lk.hidden && innerWidth > 600 ? lk : !$('#spotPop').hidden ? $('#spotPop') : $('#bodyMatch'), spr = sp.hidden ? null : sp.getBoundingClientRect();
   const left = spr && spr.right < right - 240 ? spr.right + 12 : b.left + 12;
-  const ws = document.getElementById('wrapStudio');
-  if (ws && !ws.hidden) { const w = ws.getBoundingClientRect(); if (w.left > b.left + b.width * 0.3) return { top, bottom, left, right: Math.min(right, w.left - 8) }; return { top, bottom: Math.max(top + 60, Math.min(bottom, w.top - 10)), left, right }; }
+  const ws = [document.getElementById('stencilSheet'), document.getElementById('wrapStudio')].find((n) => n && !n.hidden);
+  if (ws) { const w = ws.getBoundingClientRect(); if (w.left > b.left + b.width * 0.3) return { top, bottom, left, right: Math.min(right, w.left - 8) }; return { top, bottom: Math.max(top + 60, Math.min(bottom, w.top - 10)), left, right }; }
   return { top, bottom, left, right };
 }
 // Already in sight: on screen above the bottom panels, below the top bar, and facing us.
@@ -807,6 +808,13 @@ function asDrawn(t, max = 2048) {
 // one is drawn at full size, so a close look at what is being worked on stays sharp (2026-12-03).
 function inkCap(t, aspect = t.aspect) { const mm = Math.max(1, (t.width || 0.05) * 1000 * (state.heightCm || 175) / 175), longMm = Math.max(mm, mm / (aspect || 1)), cap = longMm <= 32 ? 512 : longMm <= 48 ? 768 : 1024; if (t.id === selectedId || crowd <= CROWD) return cap; return crowd > CROWD * 1.75 ? 512 : Math.max(512, cap === 1024 ? 768 : 512); } // more than 35 showing: the ones not picked at 512 (2026-12-03, Jake still closed with about 50 showing)
 function inkTexture(t, enc = 'screen') {
+  // with the stencil sheet open, the same lines as on the paper: already the way up they are on the body
+  const so = enc === 'screen' && sheetInk ? sheetInk.get(t.id) : null;
+  if (so && so.c.width) {
+    const c = document.createElement('canvas'), k = Math.min(1, 1024 / Math.max(so.c.width, so.c.height)); c.width = Math.max(8, Math.round(so.c.width * k)); c.height = Math.max(8, Math.round(so.c.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true }), mx = UV_MARGIN * c.width, my = UV_MARGIN * c.height; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(so.c, mx, my, c.width - 2 * mx, c.height - 2 * my);
+    const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.userData.ratio = tex.userData.lift = false; return tex;
+  }
   const wa = imgEls[t.img] ? warpArt(t) : null, im = wa ? wa.canvas : imgEls[t.img], aspect = wa ? wa.aspect : t.aspect, topDown = wa ? true : t.imageTopDown; const c = document.createElement('canvas');
   // On screen a piece gets about 16 texels a millimetre of skin (512 at least, 1024 at most) along its
   // long side, never more than its own picture has: a 4 cm piece needs 640, not 1024, and a tall one is
@@ -1119,7 +1127,7 @@ let agingYears = healedLook ? 1 : 0; // view only: how the ink looks after this 
 // every 3D file and bring-back goes through here, so its pictures stay open until it is done
 async function withFreshInk(fn) { fileWork++; try { return await withFreshInkNow(fn); } finally { fileWork--; if (!fileWork) decodeHoldUntil = Math.max(decodeHoldUntil, Date.now() + 2000); } }
 async function withFreshInkNow(fn) { if (!agingYears) return fn(); const keep = agingYears; agingYears = 0; syncDecals(); try { return await fn(); } finally { agingYears = keep; syncDecals(); needsRender = true; } }
-function texKeyOf(t, sized = true) { return [t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), sized ? inkCap(t) : ''].join('|'); }
+function texKeyOf(t, sized = true) { return [sheetInk && sheetInk.has(t.id) ? 'sheet:' + sheetInk.get(t.id).k : '', t.img, t.imageTopDown ? 1 : 0, t.flip ? 1 : 0, (t.opacity ?? 0.92).toFixed(2), t.aspect.toFixed(3), agingYears ? agingYears + ':' + Math.round(Math.log(Math.max(1e-6, t.width * (state.heightCm || 175))) * 20) : 0, lookKey(t), blendOf(t) !== DEFAULT_BLEND ? skinColor() : '', lookDraft === t.id || warpDraft === t.id ? 'draft' : '', warpKey(warpOf(t)), sized ? inkCap(t) : ''].join('|'); }
 // A tattoo that is selected is always drawn: one added, duplicated, switched between On my skin and
 // Planned or picked in Layers while the view shows only the other kind brings that kind back into
 // view (2026-11-23: a picture added under On my skin was selected with its handles but drew nothing).
@@ -1174,6 +1182,7 @@ function syncDecals() {
       om.visible = !!om.map; }
   });
   syncPaint();
+  if (stencilSheet) stencilSheet.follow();
   needsRender = true;
   warmInkSoon();
   keepDecodedRight();
@@ -1533,7 +1542,7 @@ function tidyAreas() {
   }
   dropEmptyAreas(state); notePlaces();
 }
-function commit() { if (spotPeek) peekSpot(false); tidyAreas(); syncDecals(); renderUI(); if (!$('#clothesPop').hidden) renderClothes(); save(); if (wrapStudio) wrapStudio.refresh(); }
+function commit() { if (spotPeek) peekSpot(false); tidyAreas(); syncDecals(); renderUI(); if (!$('#clothesPop').hidden) renderClothes(); save(); if (wrapStudio) wrapStudio.refresh(); if (stencilSheet) stencilSheet.refresh(); }
 
 /* ---------- tattoo ops ---------- */
 const skinColor = () => state.skinHex || SKINS[state.skin] || SKINS[1];
@@ -2102,7 +2111,7 @@ function renderSheet() {
   // move it, you know, that's what lock in place should do"): everything in this panel still works
   for (const id of ['rSize','rTurn','rFade','rWrap','rBend','rTaper','bFlip','bFlipVertical','bDraft','bCleanup','bProcreate','exactWidth','resetTransform']) $('#'+id).toggleAttribute('disabled', false);
   document.querySelectorAll('[data-inch],[data-nudge]').forEach(b => b.disabled = false);
-  $('#rSize').value = Math.round(Math.log(t.width / 0.012) / Math.log(0.9 / 0.012) * 1000);
+  $('#rSize').value = sliderOfSize(t);
   $('#rTurn').value = Math.round(((((t.rot * 180 / Math.PI) + 180) % 360 + 360) % 360) - 180);
   $('#rFade').value = Math.round((t.opacity ?? 0.92) * 100);
   $('#rWrap').value = Math.round((t.wrap || 0) * 100); $('#rBend').value = Math.round((t.bend || 0) * 100); $('#rTaper').value = Math.round((t.taper || 0) * 100);
@@ -2177,8 +2186,9 @@ function toast(msg, action, fn, ms = 5200) {
   t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
 }
 let slideSnap = false;
-function slider(id, fn) { const r = $(id); r.addEventListener('input', () => { const t = sel(); if (!t) return; if (!slideSnap) { slideStart(); slideSnap = true; } fn(t, +r.value); syncDecals(); $('#size').textContent = sizeText(t); likeRender(t); renderGap(); }); r.addEventListener('change', () => { slideSnap = false; if (!slideEnd(r)) { commit(); slideSettle(); } }); }
-slider('#rSize', (t, v) => { t.width = 0.012 * Math.pow(0.9 / 0.012, v / 1000); });
+function slider(id, fn) { const r = typeof id === 'string' ? $(id) : id; r.addEventListener('input', () => { const t = sel(); if (!t) return; if (!slideSnap) { slideStart(); slideSnap = true; } fn(t, +r.value); syncDecals(); $('#size').textContent = sizeText(t); likeRender(t); renderGap(); }); r.addEventListener('change', () => { slideSnap = false; if (!slideEnd(r)) { commit(); slideSettle(); } }); }
+const sizeBySlider = (t, v) => { t.width = 0.012 * Math.pow(0.9 / 0.012, v / 1000); }, sliderOfSize = (t) => Math.round(Math.log(t.width / 0.012) / Math.log(0.9 / 0.012) * 1000);
+slider('#rSize', sizeBySlider);
 slider('#rTurn', (t, v) => { t.rot = v * Math.PI / 180; });
 slider('#rFade', (t, v) => { t.opacity = v / 100; });
 slider('#rWrap', (t, v) => { t.wrap = v / 100; });
@@ -2416,6 +2426,37 @@ $('#stClose').addEventListener('click', () => showStencil(false));
 $('#rStDetail').addEventListener('input', () => { st.detail = +$('#rStDetail').value / 100; stReady(false); clearTimeout(st.timer); st.timer = setTimeout(makeStencil, 220); });
 $('#stShare').addEventListener('click', () => { if (st.png) saveFile(st.base + '-stencil.png', st.png); });
 $('#stPrint').addEventListener('click', () => { if (st.pdf) saveFile(st.base + '-stencil.pdf', st.pdf); });
+// The stencil sheet (stencil-sheet.js): that same stencil on the printer's own paper, beside the live body.
+async function stencilFor(id, detail) {
+  const t0 = state.tattoos.find((x) => x.id === id); if (!t0 || !(imgEls[t0.img] || await loadImg(t0.img))) return null;
+  const { t, im } = asDrawn(t0); if (!im) return null;
+  const P = await import('./print-size.js'), size = P.pieceSize(t, state.heightCm), { S, c, r } = stencilCanvas(im, t, size, detail); c.width = c.height = 0;
+  return { lines: r.lines, w: S.w, h: S.h, dpi: S.dpi, soft: artSharpness(im.naturalWidth, im.naturalHeight, size.wCm / 2.54) };
+}
+async function openStencilSheet(id = null) {
+  const pool = state.tattoos.filter((t) => !t.hidden), t = (id && state.tattoos.find((x) => x.id === id)) || sel() || pool.find((x) => x.status !== 'existing') || pool[0];
+  if (!t) { toast(hiddenWhy() || 'Add a tattoo first, then try this.'); return false; }
+  if (!stencilSheet) {
+    let m; try { m = await import('./stencil-sheet.js'); } catch (e) { toast(couldNot('open the stencil sheet', e)); return false; }
+    if (!stencilSheet) stencilSheet = m.createStencilSheet({
+      el, host: $('#viewport'), toast, markTried, saveFile, openPad, onLayout: () => { placeChrome(); needsRender = true; },
+      tattoo: (q) => state.tattoos.find((x) => x.id === q) || null, planned: () => state.tattoos.filter((x) => x.status !== 'existing' && !x.hidden), commentOnly: () => document.body.classList.contains('comment-only'),
+      sizeOf: (q) => { const x = shownSize(state.tattoos.find((y) => y.id === q)), w = x.width * 1000 * state.heightCm / 175; return { w, h: w / x.aspect }; },
+      artKey: (q) => { const x = state.tattoos.find((y) => y.id === q); return [x.img, x.imageTopDown === false ? 0 : 1, x.flip ? 1 : 0, x.aspect.toFixed(4), warpKey(warpOf(x))].join('|'); },
+      stencil: stencilFor, bindSize: (s) => slider(s, sizeBySlider), sizeToSlider: sliderOfSize, sliding: () => slideSnap,
+      closePanels: () => { closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#spotPop', false); toggle('#preview', false); if (tapPlaceId) tapPlaceId = null; if (tape.on) tapeOff(); if (pain.on) painOff(); if (room && room.on) roomDone(); if (selfV.mode) selfOff(); if (beforeAfter.on) beforeAfter.set(false); showStencil(false); },
+      select: (q) => { if (selectedId !== q) { select(q); const x = sel(); if (x && !viewLocked && !inSight(x)) focusTattoo(x); } }, focus: (q) => { const x = state.tattoos.find((y) => y.id === q); if (x && !viewLocked) { if (followId) stopFollow(); const v = shotSpot(x); aimView(v.pos, v.normal, v.ext * 2.4 + 0.3); } }, // enough of the body to see where it sits
+      setLook: (m2) => { sheetInk = m2; syncDecals(); }, thumb: (q) => { const x = state.tattoos.find((y) => y.id === q); return x ? thumbImg(x.img, images[x.img]) : ''; },
+      where: (q) => { const x = state.tattoos.find((y) => y.id === q); try { const w = x && whereOf(x); return w ? w.line.replace(/ \([\d.]+ cm\)/g, '') : ''; } catch { return ''; } },
+      height: () => { const inch = Math.round(state.heightCm / 2.54); return `${Math.floor(inch / 12)} ft ${inch % 12} in`; }, ppi: () => guessPpi(),
+    });
+  }
+  return stencilSheet.open(t.id);
+}
+$('#stSheet').addEventListener('click', () => openStencilSheet(st.id));
+$('#cStencilSheet').addEventListener('click', () => openStencilSheet());
+// anything else opened from the top bar takes the sheet's place
+$('#top').addEventListener('click', (e) => { if (stencilSheet && stencilSheet.isOpen && e.target.closest('.toolbar .btn') && !e.target.closest('#undo,#redo')) stencilSheet.close(); }, true);
 // Ink check: how the selected design reads on this skin at this size. Colours that barely show
 // on the skin tone, lines too fine for the size and gaps so tight they fill in, marked on the
 // artwork, with the width that would make the lines wide enough. Only a look: Make it bigger is
@@ -3527,7 +3568,7 @@ document.addEventListener('paste', (e) => {
   }
   // a keyboard paste on the body view: a copied picture comes in as a new tattoo (a full-screen
   // workspace, the drawing bar and dialogs keep their own paste)
-  if (skinDraw || paint || modalUp() || ['#tryOn', '#wrapStudio', '#measurePad', '#inkLook'].some((q) => shown(document.querySelector(q)))) return;
+  if (skinDraw || paint || modalUp() || ['#tryOn', '#wrapStudio', '#stencilSheet', '#measurePad', '#inkLook'].some((q) => shown(document.querySelector(q)))) return;
   const got = fromPasteData(e.clipboardData);
   if (!got.blob && !got.url) return; // text on the clipboard: nothing to do here
   e.preventDefault(); pasteArt(got, 'keys');
@@ -4266,7 +4307,7 @@ function renderNew() {
   }));
 }
 function openNew(on = true) { closePanels(); toggle('#planMenu', false); $('#newPop').hidden = !on; renderNew(); }
-function closePanels() { cancelGesture(); closeAdd(); showLook(false); if (simple) { simple.close(); simple.tidy(); } if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
+function closePanels() { cancelGesture(); closeAdd(); showLook(false); if (stencilSheet) stencilSheet.close(); if (simple) { simple.close(); simple.tidy(); } if (inkLook) inkLook.close(); if (warpPanel) warpPanel.close(); for (const id of ['#posePop', '#clothesPop', '#agePop', '#lightPop', '#bodyPop', '#share', '#pcMenu', '#newPop', '#findPop']) toggle(id, false); }
 // when every tattoo (or every planned one) is only hidden, say so rather than asking for a new one
 function hiddenWhy(planned = false) {
   const pool = planned ? state.tattoos.filter((t) => t.status !== 'existing') : state.tattoos;
@@ -4311,6 +4352,7 @@ const SHOW = {
   painWord: () => { showLook(true); return ['#painBtn', 'Tap Pain map, then a spot that reads about 8 out of 10. It now says very high, like every other 8.']; },
   saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  stencilSheet: () => { toggle('#share', true); return ['#cStencilSheet', 'Stencil sheet lays a tattoo on your printer\'s paper at real size, beside your body. It is on the Stencil for your artist screen too.']; },
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
   distanceWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far its finest lines stay clear. A distance near a meter now reads 1 m, not 100 cm.']; },
@@ -7016,7 +7058,7 @@ function modalUp() { return [...document.querySelectorAll('[aria-modal=true]')].
 function busyEditing() {
   if (gest || skinDraw || paint || Date.now() - pickingFileAt < 3 * 60 * 1000) return true;
   if ([...document.querySelectorAll('[aria-modal=true]')].some(shown)) return true;
-  return ['#tryOn', '#wrapStudio', '#measurePad', '#inkLook'].some((s) => shown(document.querySelector(s)));
+  return ['#tryOn', '#wrapStudio', '#stencilSheet', '#measurePad', '#inkLook'].some((s) => shown(document.querySelector(s)));
 }
 async function reloadForUpdate() {
   if (busyEditing()) return; // asked again when he taps Reload or comes back after a long time away
@@ -7357,7 +7399,7 @@ document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('cli
 // tattoo. Never while typing in a field or drawing on the skin, whose Cancel asks first.
 const ESC_POPS = ['#skinPick', '#tryOn', '#posePop', '#clothesPop', '#agePop', '#lightPop', '#spotPop', '#newPop', '#findPop', '#planMenu', '#pcMenu', '#share', '#preview', '#recover', '#bodyPop', '#lookMenu', '#inkLook', '#realSize', '#refs', '#answers', '#scanHow', '#measureMe'];
 // the References board, Bring in answers, How to scan and Measure me close with Escape too, the way their Done does (QA batch 65)
-const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeBar', '#tapeDone'], ['#painBar', '#painDone'], ['#roomBar', '#roomDone'], ['#selfBar', '#selfDone'], ['#pinBar', '#pinsDone']];
+const ESC_BARS = [['#pinRead', '#pinClose'], ['#warpBar', '#warpDone'], ['#tapeBar', '#tapeDone'], ['#painBar', '#painDone'], ['#roomBar', '#roomDone'], ['#selfBar', '#selfDone'], ['#pinBar', '#pinsDone'], ['#stencilSheet', '#ssDone']];
 // A full-screen view (Real size, Stencil, Ink check, Try on, a photo of your skin) owns the keyboard while
 // it is up (QA batch 68). Before, the arrows, [ ], - and =, Delete and Cmd+Z still moved, sized, removed
 // or undid the tattoo hidden behind it, / opened Find out of sight under it, and Escape over the stencil
@@ -9575,7 +9617,7 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   inkTex: () => { const held = Object.values(decals).filter((d) => d.tex && d.tex.image); return { count: held.length, mb: Math.round(held.reduce((a, d) => a + d.tex.image.width * d.tex.image.height * 4 * 2.33, 0) / 1048576) }; }, // canvas plus GPU copy with its smaller sizes
   self: () => ({ mode: selfV.mode, yaw: selfV.yaw, pitch: selfV.pitch, fov: camera.fov, near: camera.near, cam: camera.position.toArray(), look: new V3(0, 0, -1).applyQuaternion(camera.quaternion).toArray(), eye: selfV.mode ? selfFrame().eye : null, flip: canvas.style.transform, text: $('#selfText').textContent, best: selfV.best, base: selfV.bestBase, hand: selfV.mode === 'mirror' ? selfHand() : null, share: (id) => { const t = state.tattoos.find((x) => x.id === id); return t ? selfShare(t) : null; }, washOn: !!(selfV.mesh && selfV.mesh.visible), phone: !!(selfV.phone && selfV.phone.visible) }), selfDrag: (dx, dy) => selfDrag(dx, dy), selfPinch: (r) => selfPinch(r), selfTap: (x, y) => selfTap(x, y), selfiePicture: () => selfiePicture(),
   shownIds: () => state.tattoos.filter((t) => decals[t.id] && decals[t.id].mesh.visible).map((t) => t.id), kinds: () => ({ ...kindOff }), layersDock: () => layersDock,
-  wrap: () => wrapStudio, finest: (id) => finestOf(state.tattoos.find((q) => q.id === id)), warpPanel: () => warpPanel, warpSpot: (id, x, y) => { const t = state.tattoos.find((q) => q.id === id); return t ? warpSpot(t, x, y) : null; }, warpJac: (id, x, y) => { const t = state.tattoos.find((q) => q.id === id); return t ? warpJac(t, x, y) : null; },   drawing: () => { const D = skinDraw; if (!D) return null; const s = D.s; return { id: D.id, fresh: D.fresh, from: D.from, tool: s.tool, color: s.color, sizeMm: s.sizeMm, clip: s.clip, hasArea: s.hasArea, strokes: s.strokes, steps: s.history.count, canRedo: s.history.canRedo, changed: s.changed, ink: s.inkBox(), W: s.W, H: s.H, pxPerMm: s.pxPerMm, autoKey: D.autoKey, ask: D.ask, fingers: drawFingers, maskAt: (x, y) => (s.mask ? s.mg.getImageData(x, y, 1, 1).data[3] : 255), artAt: (x, y) => [...s.g.getImageData(x, y, 1, 1).data], maskBox: () => { if (!s.mask) return null; const a = s.mg.getImageData(0, 0, s.W, s.H).data; let x0 = s.W, y0 = s.H, x1 = -1, y1 = -1; for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (a[(y * s.W + x) * 4 + 3] >= 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; }, inked: (edge = 0) => { const W = s.W, H = s.H, a = s.g.getImageData(0, 0, W, H).data, m = s.mask ? s.mg.getImageData(0, 0, W, H).data : null; let n = 0, out = 0, inside = 0, atEdge = 0; let near = null; if (m && edge > 0) { /* inside pixels within edge px of the area's outside */ const o = new Uint8Array(W * H), row = new Uint8Array(W * H); near = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) o[i] = m[i * 4 + 3] < 8 ? 1 : 0; for (let y = 0; y < H; y++) { let c = 0; for (let x = -edge; x < W; x++) { const xa = x + edge; if (xa < W) c += o[y * W + xa]; const xb = x - edge - 1; if (xb >= 0) c -= o[y * W + xb]; if (x >= 0) row[y * W + x] = c > 0 ? 1 : 0; } } for (let x = 0; x < W; x++) { let c = 0; for (let y = -edge; y < H; y++) { const ya = y + edge; if (ya < H) c += row[ya * W + x]; const yb = y - edge - 1; if (yb >= 0) c -= row[yb * W + x]; if (y >= 0) near[y * W + x] = c > 0 ? 1 : 0; } } } for (let i = 3, p = 0; i < a.length; i += 4, p++) { if (m && m[i] >= 8) inside++; if (a[i] < 8) continue; n++; if (m && m[i] < 8) out++; else if (near && near[p]) atEdge++; } return { n, out, inside, atEdge }; } }; }, autosaveDrawing,
+  sheet: () => stencilSheet, sheetLook: () => !!sheetInk, openSheet: (id) => openStencilSheet(id), wrap: () => wrapStudio, finest: (id) => finestOf(state.tattoos.find((q) => q.id === id)), warpPanel: () => warpPanel, warpSpot: (id, x, y) => { const t = state.tattoos.find((q) => q.id === id); return t ? warpSpot(t, x, y) : null; }, warpJac: (id, x, y) => { const t = state.tattoos.find((q) => q.id === id); return t ? warpJac(t, x, y) : null; },   drawing: () => { const D = skinDraw; if (!D) return null; const s = D.s; return { id: D.id, fresh: D.fresh, from: D.from, tool: s.tool, color: s.color, sizeMm: s.sizeMm, clip: s.clip, hasArea: s.hasArea, strokes: s.strokes, steps: s.history.count, canRedo: s.history.canRedo, changed: s.changed, ink: s.inkBox(), W: s.W, H: s.H, pxPerMm: s.pxPerMm, autoKey: D.autoKey, ask: D.ask, fingers: drawFingers, maskAt: (x, y) => (s.mask ? s.mg.getImageData(x, y, 1, 1).data[3] : 255), artAt: (x, y) => [...s.g.getImageData(x, y, 1, 1).data], maskBox: () => { if (!s.mask) return null; const a = s.mg.getImageData(0, 0, s.W, s.H).data; let x0 = s.W, y0 = s.H, x1 = -1, y1 = -1; for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (a[(y * s.W + x) * 4 + 3] >= 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; }, inked: (edge = 0) => { const W = s.W, H = s.H, a = s.g.getImageData(0, 0, W, H).data, m = s.mask ? s.mg.getImageData(0, 0, W, H).data : null; let n = 0, out = 0, inside = 0, atEdge = 0; let near = null; if (m && edge > 0) { /* inside pixels within edge px of the area's outside */ const o = new Uint8Array(W * H), row = new Uint8Array(W * H); near = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) o[i] = m[i * 4 + 3] < 8 ? 1 : 0; for (let y = 0; y < H; y++) { let c = 0; for (let x = -edge; x < W; x++) { const xa = x + edge; if (xa < W) c += o[y * W + xa]; const xb = x - edge - 1; if (xb >= 0) c -= o[y * W + xb]; if (x >= 0) row[y * W + x] = c > 0 ? 1 : 0; } } for (let x = 0; x < W; x++) { let c = 0; for (let y = -edge; y < H; y++) { const ya = y + edge; if (ya < H) c += row[ya * W + x]; const yb = y - edge - 1; if (yb >= 0) c -= row[yb * W + x]; if (y >= 0) near[y * W + x] = c > 0 ? 1 : 0; } } } for (let i = 3, p = 0; i < a.length; i += 4, p++) { if (m && m[i] >= 8) inside++; if (a[i] < 8) continue; n++; if (m && m[i] < 8) out++; else if (near && near[p]) atEdge++; } return { n, out, inside, atEdge }; } }; }, autosaveDrawing,
   state: () => state, ready: () => booted, peers: () => peersHere, following: () => followId, followPeer, points: () => ({ on: pointing.on, mine: pointing.mine, marks: pointing.els.map((e) => ({ text: e.d.textContent, shown: !e.d.hidden, x: parseFloat(e.d.style.left), y: parseFloat(e.d.style.top) })), button: !$('#showSpotBtn').hidden }),
   sizes: () => sizesLast, sizeSteps, distance: () => distanceLast, distanceSheet, bodyChange: () => bodyChangeLast, mirror: () => mirrorLast, sleeve: () => sleeveLast, inkCheck: () => ic.last, approval: () => approvalLast, answers: () => answersLast, bringInAnswers,
   pain: () => ({ on: pain.on, text: $('#painText').textContent, shown: !!(pain.mesh && pain.mesh.visible), at: (v) => { const d = painData(); return { level: d.smooth[v], raw: d.level[v], place: d.place[v] }; }, stats: () => { const d = painData(), o = {}; for (let v = 0; v < PAIN_N; v++) { const k = d.place[v]; if (!k) continue; const e = o[k] || (o[k] = { n: 0, level: 0, x: 0, y: 0 }); e.n++; e.level += d.smooth[v]; e.x += bodyGeo.attributes.position.array[v * 3]; e.y += bodyGeo.attributes.position.array[v * 3 + 1]; } for (const k in o) { o[k].level /= o[k].n; o[k].x /= o[k].n; o[k].y /= o[k].n; } return o; }, ofTattoo: (id) => painOfTattoo(state.tattoos.find((t) => t.id === id)), colours: () => pain.mesh ? Array.from(pain.mesh.geometry.attributes.color.array.slice(0, 30)) : null, drawnAt: (v) => pain.mesh ? Array.from(pain.mesh.geometry.attributes.position.array.slice(v * 3, v * 3 + 3)) : null }),

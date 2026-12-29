@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'stencilSheet', date: '2026-12-29', show: 'stencilSheet', title: 'Set up a stencil on your printer\'s paper', how: 'Open Share and tap Stencil sheet. Your tattoo lies on a real size sheet beside your body. Drag it, turn it, add more, and slide Size to change it on you and on the paper together. It says so if anything would be cut off. Then tap Print and pick your printer\'s app.' },
   { id: 'inkColors', date: '2026-12-29', show: 'inkColors', title: 'New colors, from the logo', how: 'The app is now ink, paper and one red needle. Buttons are black and white, and red only marks what you are working on: the sliders and the outline on the skin.' },
   { id: 'hideFirst', date: '2026-12-29', show: 'hideFirst', title: 'Hide a tattoo in one tap', how: 'Tap a tattoo. Hide is now the first button on its panel. Tap Show in the same place to bring it back, or use the eye on its line in Layers.' },
   { id: 'cleanPanel', date: '2026-12-29', show: 'cleanPanel', title: 'Size and turn on the short panel', how: 'Tap a tattoo. On the simple screen its panel now has Size, Turn, Tap to place, Other spots and Clean up up front. Everything else is still under More controls.' },

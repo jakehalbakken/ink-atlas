@@ -10,7 +10,7 @@ const toks = (s) => fold(s).split(' ').filter(Boolean);
 // a few words people type that the labels don't use, keyed by a word that is in the label
 export const EXTRA_WORDS = {
   clean: 'erase eraser rub background remove crop cut out photoshop fix edit blur sharpen levels curves contrast brightness threshold',
-  stencil: 'print transfer outline lines artist', print: 'stencil paper pdf',
+  stencil: 'print transfer outline lines artist phomemo thermal sheet paper', print: 'stencil paper pdf',
   size: 'bigger smaller width inches resize scale', width: 'size bigger smaller inches resize scale',
   turn: 'rotate angle', warp: 'distort curve transform perspective', bend: 'distort curve transform',
   mirror: 'flip reverse', blend: 'colour color hue tint recolour recolor multiply mode', color: 'colour hue tint recolor recolour', colors: 'colour colours',

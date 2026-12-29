@@ -453,7 +453,7 @@ input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color],[ty
 /* The Layers panel at the right (layers-dock.js) sets --layers-w to the room the right-hand
    column takes (Layers, with the edit panel under it or beside the rail): the bars across the
    top and the hint at the bottom keep clear of it. */
-:root:has(#wrapStudio:not([hidden])),body.painting{--layers-w:0px!important}
+:root:has(:is(#wrapStudio,#stencilSheet):not([hidden])),body.painting{--layers-w:0px!important}body:has(#stencilSheet:not([hidden])) #sheet{display:none!important}
 #warpBar,#tapeBar,#roomBar,#pinBar,#painBar,#selfBar,#paintBar,#procreateBar,#followBar,#toast,#tapPlaceBar,#scanBar{margin-left:calc((var(--left-w,0px) - var(--layers-w,0px)) / 2);max-width:max(220px,calc(100% - 32px - var(--layers-w,0px) - var(--left-w,0px)))!important}
 /* the tape measure and Open skin bars sit along the bottom, where the long strip of tattoos used to be, so the head, chest and arms you tap on stay clear (2026-11-19) */
 #paintBar{top:auto!important;bottom:calc(var(--kb,0px) + 16px + env(safe-area-inset-bottom,0px))}body:has(#paintBar:not([hidden])) #foot{visibility:hidden}
@@ -1080,6 +1080,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
       <button class="card i-doc" id="cPacket" type="button"><b>Full artist packet</b><span>Choose tattoos for a printable page with four body views, artwork and sizes.</span></button>
       <button class="card i-note" id="cSheet" type="button"><b>Artist sheet</b><span>This view and up to seven tattoos on one page.</span></button>
       <button class="card i-tag" id="cLabels" type="button"><b>Picture with sizes</b><span>This view with each tattoo’s name and size beside it.</span></button>
+      <button class="card i-print" id="cStencilSheet" type="button"><b>Stencil sheet</b><span>Lay a tattoo on your stencil printer’s paper at real size, beside your body.</span></button>
       <button class="card i-print" id="cPrint" type="button"><b>Print at real size</b><span>Each tattoo at true size to cut out and hold on your skin.</span></button>
     </div>
     <h3 class="shHead">Pictures</h3>
@@ -1178,7 +1179,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
   <div id="stTop" class="glass"><span id="stText"></span><button class="btn primary" type="button" id="stClose">Done</button></div>
   <div id="stBar" class="glass">
     <div class="lbl">Detail: bold lines to fine shading<ink-slider id="rStDetail" min="0" max="100" default="50" origin="0" aria-label="Detail"></ink-slider></div>
-    <div class="row"><button class="btn" type="button" id="stShare" disabled>Share picture</button><button class="btn primary" type="button" id="stPrint" disabled>Print at real size</button><button class="btn" type="button" id="stAll" hidden>All planned pieces</button></div>
+    <div class="row"><button class="btn" type="button" id="stShare" disabled>Share picture</button><button class="btn primary" type="button" id="stPrint" disabled>Print at real size</button><button class="btn" type="button" id="stAll" hidden>All planned pieces</button><button class="btn" type="button" id="stSheet">Stencil sheet</button></div>
   </div>
 </div>
 <div id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="spName">
