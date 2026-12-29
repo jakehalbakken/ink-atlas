@@ -4,7 +4,7 @@ export const {createRestRig,POSE_BONES,skinPose,boneWeightSum}=await import(S+'p
 export const {INDEX,COUNTS,shapePositions}=await import(S+'mesh.js');
 export const {catalogRotations,selfieRotations}=await import(S+'pose-catalog.js');
 export const {unrollLimb}=await import(S+'limb-map.js');
-export const PP=await import(S+'photo-pose.js'), PI_=await import(S+'photo-ink.js'), BM=await import(S+'body-match.js'), BP=await import(S+'body-photo.js');
+export const PP=await import(S+'photo-pose.js'), PI_=await import('./old-photo-ink.js'), BM=await import(S+'body-match.js'), BP=await import(S+'body-photo.js');
 export const W=960,H=1280,NT=INDEX.length/3;
 export const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1));
 export const CM=100; // 1 unit of body = 1 m (175 cm tall)

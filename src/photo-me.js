@@ -198,7 +198,7 @@ export function createPhotoMe(api) {
   }
   async function joinTo(rec, src, off) {
     src.off = off || { dx: 0, dy: 0, ang: 0 }; const had = rec.sources; rec.sources = [...had, src];
-    if (await place(rec)) { src.rec = rec; rec.R = Math.max(rec.R, rec.width / 2); if (S.last) S.last.rec = rec; api.tried('photoJoin'); return true; }
+    if (await place(rec)) { src.rec = rec; rec.R = Math.max(rec.R, rec.width / 2); if (S.last) S.last.rec = rec; return true; }
     rec.sources = had; src.off = null; return false;
   }
   // the person says the last loop was read wrong: the same tattoo after all, or a different one
@@ -291,7 +291,7 @@ export function createPhotoMe(api) {
   function render() {
     if (!S) return; S.recs = S.recs.filter((r) => r.id && api.tattoo(r.id));
     const p = cur(), any = S.photos.length > 0; $('#bodyMatch').classList.toggle('has', any); $('#bodyMatch').setAttribute('aria-busy', String(!!S.busy));
-    $('#bmStart').hidden = any; $('#bmWork').hidden = !any; $('#bmClose').disabled = !!S.busy;
+    $('#bmStart').hidden = any || !!S.reading; $('#bmWork').hidden = !any && !S.reading && !S.note; $('#bmWork').classList.toggle('none', !any); $('#bmClose').disabled = !!S.busy;
     const strip = $('#bmStrip'); strip.replaceChildren(...S.photos.map((q, i) => el('button', { class: 'bm-th', type: 'button', 'aria-pressed': String(i === S.at), 'aria-label': `Photo ${i + 1}${q.loops.length ? `, ${q.loops.length} circled` : ''}`, onclick: () => { if (S.busy) return; S.at = i; S.note = ''; S.last = null; zoom = { k: 1, x: 0, y: 0 }; $('#bmWhole').hidden = true; render(); } }, (() => { const im = el('img', { src: q.thumb, alt: '' }); if (q.mirror) im.style.transform = 'scaleX(-1)'; return im; })(), ...(q.kind === 'part' && !ready(q) ? [el('span', { class: 'bm-ask' }, '?')] : []))), el('button', { class: 'bm-th add', type: 'button', id: 'bmAgain', 'aria-label': 'Add photos', onclick: pick }, '+'));
     bar(); $('#bmText').textContent = words(); if (!p) return;
     const st = $('#bmStage'); st.style.aspectRatio = `${p.w} / ${p.h}`; st.style.setProperty('--ar', p.w / p.h);
