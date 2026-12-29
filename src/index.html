@@ -26,7 +26,7 @@ tools) and opens again, up to three times over about 15 seconds. If that can't b
   }
   function forget(){ // the offline copy of the app, for this address only
     if(!('serviceWorker'in navigator)||!window.caches)return Promise.resolve();
-    return navigator.serviceWorker.getRegistration().then(function(r){if(!r)return;var scope=r.scope;
+    return navigator.serviceWorker.getRegistration().then(function(r){var scope=r&&r.scope;if(!r||scope!==location.href.split(/[?#]/)[0].replace(/[^\/]*$/,''))return;
       return caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n.indexOf('precache')>0&&n.slice(-scope.length)===scope;}).map(function(n){return caches.delete(n);}));}).then(function(){return r.unregister();});});
   }
   function fix(asked){
