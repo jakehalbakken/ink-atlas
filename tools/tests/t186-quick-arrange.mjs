@@ -7,7 +7,9 @@ export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
   await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(1200);
   const rect = (s) => p.$eval(s, (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, vis: cs.visibility !== 'hidden' && cs.display !== 'none' && r.width > 0 }; });
-  const ids = ['#bFlip', '#bFlipVertical', '#bDup', '#bHide', '#bDrawOn']; // Draw on it joined the row 2026-11-25 (draw right on the skin)
+  const ids = ['#bFlip', '#bFlipVertical', '#bDup', '#bLock', '#bDrawOn']; // Draw on it joined the row 2026-11-25 (draw right on the skin)
+  // Hide is the very first tile since 2026-12-29 (Jake: "we need to have hide the tattoo be one of the first buttons"); Lock took its old place
+  assert.equal(await p.$eval('#sheet .editor-quick .btn', (b) => b.id), 'bHide');
   assert.deepEqual(await p.$$eval('#sheet .editor-arrange .btn', (bs) => bs.map((b) => '#' + b.id)), ids, 'the five, in order, in one row');
   for (const s of ids) assert.equal(await p.$eval(s, (e) => !!e.closest('#editorAdvanced')), false, s + ' is no longer in More controls');
   const sizes = [[1194, 834], [834, 1194], [1366, 1024], [1024, 1366], [1180, 820], [820, 1180], [744, 1133], [678, 1024], [507, 1024], [390, 844]];

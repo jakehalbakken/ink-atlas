@@ -4,7 +4,7 @@
 // npm run build:accounts-test, then
 // PGHOST=/var/run/postgresql PGUSER=$USER INK_DIST=dist-accounts node tools/shot.mjs shots/t367.png tools/tests/t367-offline-account.mjs
 import { startFakeSupabase } from '../fake-supabase.mjs';
-const OFFLINE = "Saved on this device. Your account catches up when you're back online";
+const OFFLINE = 'Offline. Saved on this device';
 export default async function (p) {
   const fake = await startFakeSupabase({ port: 54329 });
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
@@ -31,7 +31,7 @@ export default async function (p) {
     await wait(4000);
     let a = await acct();
     check('with nothing to fix and no !', a.fix === false && a.text === OFFLINE && !/!/.test(await p.$eval('#accountBtn', (b) => b.textContent)), JSON.stringify(a));
-    check('the line is shown calmly', await p.$eval('#saved', (e) => e.textContent).then((t) => t.includes("catches up when you're back online")));
+    check('the line is shown calmly', await p.$eval('#saved', (e) => e.textContent).then((t) => t === OFFLINE));
     // 2. opened again with no internet
     await p.reload({ waitUntil: 'load', timeout: 60000 });
     await until(() => window.__ink && window.__ink.ready(), null, 'ready offline', 60000);
