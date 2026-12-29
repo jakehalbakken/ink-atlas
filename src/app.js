@@ -1492,15 +1492,15 @@ const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), 
 function restore(json) { const asks = state.asks, was = shapeSig(state); state = JSON.parse(json); liftInline(state); if (asks) state.asks = asks; else delete state.asks; if (!state.tattoos.find((t) => t.id === selectedId)) selectedId = null; skinMat.color.set(skinColor()); if (shapeSig(state) !== was) applyShape(); else if (state.tattoos.length >= 20) markTried('undoQuick'); syncDecals(); renderUI(); save(); if (wrapStudio) wrapStudio.refresh(); notePlaces(); }
 // each undo and redo says in a toast what it put back, so a tap never changes something unseen
 function stepWords(a, b) { try { return changeWords(a, b); } catch { return ''; } }
-function undo() { if (skinDraw) { drawUndo(); return; } if (!undoStack.length) return; const now = JSON.stringify(state), back = undoStack.pop(), words = stepWords(JSON.parse(back), state); redoStack.push(now); restore(back); refreshUndo(); toast(undoToast(words)); markTried('undoWords'); if (words === 'the folders' || /^(putting|taking) /.test(words)) markTried('undoFolders'); }
-function redo() { if (skinDraw) { drawRedo(); return; } if (!redoStack.length) return; const now = JSON.stringify(state), next = redoStack.pop(), words = stepWords(state, JSON.parse(next)); undoStack.push(now); restore(next); refreshUndo(); toast(undoToast(words, true)); }
+function undo() { if (skinDraw) { drawUndo(); return; } if (!undoStack.length) return; const now = JSON.stringify(state), back = undoStack.pop(), words = stepWords(JSON.parse(back), state); redoStack.push(now); restore(back); refreshUndo(); photoMe.sync(); toast(undoToast(words)); markTried('undoWords'); if (words === 'the folders' || /^(putting|taking) /.test(words)) markTried('undoFolders'); }
+function redo() { if (skinDraw) { drawRedo(); return; } if (!redoStack.length) return; const now = JSON.stringify(state), next = redoStack.pop(), words = stepWords(state, JSON.parse(next)); undoStack.push(now); restore(next); refreshUndo(); photoMe.sync(); toast(undoToast(words, true)); }
 // Go back several steps at once (the history list): every step passed goes onto Redo, in order.
 function undoSteps(n) {
   n = Math.min(n, undoStack.length); if (n < 1) return;
   if (n === 1) { undo(); return; }
   let now = JSON.stringify(state), words = '';
   for (let i = 0; i < n; i++) { const back = undoStack.pop(); if (i === n - 1) words = stepWords(JSON.parse(back), JSON.parse(now)); redoStack.push(now); now = back; }
-  restore(now); refreshUndo(); markTried('history');
+  restore(now); refreshUndo(); photoMe.sync(); markTried('history');
   toast(words ? `Went back ${n} steps, to before ${words}.` : `Went back ${n} steps.`);
 }
 function renderHistory() {

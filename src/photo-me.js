@@ -135,14 +135,21 @@ export function createPhotoMe(api) {
     return { url, aspect: b.w / b.h, width: q.w, cx: m.box.cx + q.cx, cy: m.box.cy + q.cy };
   }
   // put it on the body: where its own fit says, or, once the person has moved it, where they moved it
-  async function place(rec) {
+  async function place(rec, step = true) {
     const a = render2(rec); if (!a) return false;
     const now = rec.id && api.tattoo(rec.id), scale = now ? now.width / rec.width : 1;
     const base = now ? { pos: now.pos, normal: now.normal, rot: now.rot || 0 } : { pos: rec.f.pos, normal: rec.f.normal, rot: rec.f.rot };
     const q = now ? api.slide(base, (a.cx - rec.cx) * scale, (a.cy - rec.cy) * scale) : api.slide(base, a.cx, a.cy);
-    if (!S) return false; api.step(); if (rec.id) api.remove(rec.id);
+    if (!S) return false; if (step) api.step(); if (rec.id) api.remove(rec.id);
     const t = await api.add(a.url, rec.name, { ...q, width: a.width * scale }); if (!t || !S) return false;
-    S.ids.add(t.id); Object.assign(rec, { id: t.id, width: a.width, cx: a.cx, cy: a.cy }); api.commit(); api.show(t); return true;
+    const way = { id: t.id, width: a.width, cx: a.cx, cy: a.cy, sources: rec.sources }; Object.assign(rec, way); rec.ways.push(way); S.ids.add(t.id); api.commit(); api.show(t); return true;
+  }
+  // Undo and redo change what is on the body, so each tattoo keeps every way it has been here, and the one
+  // that is on the body now is the one that counts
+  function known(rec) {
+    if (rec.id && api.tattoo(rec.id)) return true;
+    const w = [...rec.ways].reverse().find((q) => api.tattoo(q.id)); if (!w) return false;
+    Object.assign(rec, w); for (const q of w.sources) q.rec = rec; return true;
   }
   function fullCanvas(p) {
     if (S.full && S.full.p === p && S.full.mirror === p.mirror) return Promise.resolve(S.full.c);
@@ -178,8 +185,8 @@ export function createPhotoMe(api) {
     finally { if (S === s) { s.busy = false; render(); } }
   }
   async function fresh(src, f, R) {
-    const rec = { id: null, name: api.name(f), f, cap: f.girth ? Math.min(0.9, f.girth * 1.04) : 0.9, sources: [src], width: 2.3 * R + 0.02, cx: 0, cy: 0, R };
-    if (await place(rec)) { S.recs.push(rec); src.rec = rec; if (S.last) S.last.rec = rec; } else S.note = 'That tattoo is too close to the edge of the body in this photo. Try one where it shows more straight on.';
+    const rec = { id: null, name: api.name(f), f, cap: f.girth ? Math.min(0.9, f.girth * 1.04) : 0.9, sources: [src], width: 2.3 * R + 0.02, cx: 0, cy: 0, R, ways: [] };
+    if (await place(rec)) { S.all.push(rec); S.recs.push(rec); src.rec = rec; if (S.last) S.last.rec = rec; } else S.note = 'That tattoo is too close to the edge of the body in this photo. Try one where it shows more straight on.';
   }
   // the tattoo already lifted that this looks like, on the same part of the body: { rec, off } or { near }
   function tryJoin(rec, src, R, C) {
@@ -197,9 +204,9 @@ export function createPhotoMe(api) {
     }
     return best ? { rec: best.rec, off: best.off } : { near: near && near.rec };
   }
-  async function joinTo(rec, src, off) {
+  async function joinTo(rec, src, off, step) {
     src.off = off || { dx: 0, dy: 0, ang: 0 }; const had = rec.sources; rec.sources = [...had, src];
-    if (await place(rec)) { src.rec = rec; rec.R = Math.max(rec.R, rec.width / 2); if (S.last) S.last.rec = rec; return true; }
+    if (await place(rec, step)) { src.rec = rec; rec.R = Math.max(rec.R, rec.width / 2); if (S.last) S.last.rec = rec; return true; }
     rec.sources = had; src.off = null; return false;
   }
   // the person says the last loop was read wrong: the same tattoo after all, or a different one
@@ -207,12 +214,12 @@ export function createPhotoMe(api) {
     const s = S, L = s.last; if (!L || s.busy) return; s.busy = true; render();
     try {
       if (L.joined) { const rec = L.rec; rec.sources = rec.sources.filter((q) => q !== L.src); await place(rec); L.src.off = null; L.src.rec = null; L.joined = false; L.other = rec; await fresh(L.src, L.f, L.R); }
-      else if (L.other && s.recs.includes(L.other)) { const mine = L.rec, to = L.other, r = tryJoin(to, L.src, L.R, L.C); if (mine) { api.remove(mine.id); s.recs = s.recs.filter((q) => q !== mine); } L.joined = true; await joinTo(to, L.src, r && r.score > 0.2 ? r.off : null); }
+      else if (L.other && s.recs.includes(L.other)) { const mine = L.rec, to = L.other, r = tryJoin(to, L.src, L.R, L.C); api.step(); if (mine) { api.remove(mine.id); s.recs = s.recs.filter((q) => q !== mine); } L.joined = true; await joinTo(to, L.src, r && r.score > 0.2 ? r.off : null, false); }
     } catch (e) { console.error('photo join', e); s.note = 'That could not be changed. Undo, then circle it again.'; }
     finally { if (S === s) { s.busy = false; render(); } }
   }
   function drop(rec) {
-    api.step(); api.remove(rec.id); S.recs = S.recs.filter((q) => q !== rec); for (const p of S.photos) p.loops = p.loops.filter((l) => l.src.rec !== rec); if (S.last && S.last.rec === rec) S.last = null; api.commit(); render();
+    api.step(); api.remove(rec.id); S.recs = S.recs.filter((q) => q !== rec); if (S.last && S.last.rec === rec) S.last = null; api.commit(); render();
   }
 
   // ---- the photo on screen: one finger circles, two fingers zoom ----
@@ -290,7 +297,7 @@ export function createPhotoMe(api) {
     return n ? 'Circle another tattoo, or the same one in another photo to fill in the rest of it.' : 'Now circle a tattoo with your finger, a little outside its edge.';
   }
   function render() {
-    if (!S) return; S.recs = S.recs.filter((r) => r.id && api.tattoo(r.id));
+    if (!S) return; S.recs = S.all.filter(known); if (S.last && S.last.rec && !S.recs.includes(S.last.rec)) S.last = null;
     const p = cur(), any = S.photos.length > 0; $('#bodyMatch').classList.toggle('has', any); $('#bodyMatch').setAttribute('aria-busy', String(!!S.busy));
     $('#bmStart').hidden = any || !!S.reading; $('#bmWork').hidden = !any && !S.reading && !S.note; $('#bmWork').classList.toggle('none', !any); $('#bmClose').disabled = !!S.busy;
     const strip = $('#bmStrip'); strip.replaceChildren(...S.photos.map((q, i) => el('button', { class: 'bm-th', type: 'button', 'aria-pressed': String(i === S.at), 'aria-label': `Photo ${i + 1}${q.loops.length ? `, ${q.loops.length} circled` : ''}`, onclick: () => { if (S.busy) return; S.at = i; S.note = ''; S.last = null; zoom = { k: 1, x: 0, y: 0 }; $('#bmWhole').hidden = true; render(); } }, (() => { const im = el('img', { src: q.thumb, alt: '' }); if (q.mirror) im.style.transform = 'scaleX(-1)'; return im; })(), ...(q.kind === 'part' && !ready(q) ? [el('span', { class: 'bm-ask' }, '?')] : []))), el('button', { class: 'bm-th add', type: 'button', id: 'bmAgain', 'aria-label': 'Add photos', onclick: pick }, '+'));
@@ -319,7 +326,7 @@ export function createPhotoMe(api) {
     if (got) { const keep = s.note; await fit(body ? s.photos : s.photos.slice(fresh0), body && s.use === 'photos'); if (S === s && keep && !s.note) { s.note = keep; render(); } }
   }
   function open() {
-    if (S) return; api.begin(); S = { photos: [], at: 0, recs: [], ids: new Set(), use: 'photos', run: 0, progress: 0, note: '', mine: api.shape(), measured: api.measured() }; if (S.measured) S.use = 'mine';
+    if (S) return; api.begin(); S = { photos: [], at: 0, recs: [], all: [], ids: new Set(), use: 'photos', run: 0, progress: 0, note: '', mine: api.shape(), measured: api.measured() }; if (S.measured) S.use = 'mine';
     zoom = { k: 1, x: 0, y: 0 }; api.panel(true); render();
   }
   function close(keep) {
@@ -330,7 +337,7 @@ export function createPhotoMe(api) {
   }
   $('#bodyPhotoFile').addEventListener('change', (e) => { const f = e.target.files; if (f && f.length) add([...f]); });
   $('#bmPick').addEventListener('click', pick); $('#bmClose').addEventListener('click', () => close(true)); $('#bmCancel').addEventListener('click', () => close(false));
-  $('#bmTaken').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'), p = cur(); if (!b || !p || S.busy || (b.dataset.m === '1') === p.mirror) return; if (p.loops.length) { S.note = 'Remove the tattoos from this photo first, then change this.'; render(); return; } flipPhoto(p); S.note = ''; fit([p], false); });
+  $('#bmTaken').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'), p = cur(); if (!b || !p || S.busy || (b.dataset.m === '1') === p.mirror) return; if (p.loops.some((l) => S.recs.includes(l.src.rec))) { S.note = 'Remove the tattoos from this photo first, then change this.'; render(); return; } flipPhoto(p); S.note = ''; fit([p], false); });
   $('#bmKind').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'), p = cur(); if (!b || !p || S.busy || b.dataset.k === p.kind) return; p.kind = b.dataset.k; p.fit = null; p.view = null; S.note = ''; if (ready(p)) fit([p], false); else render(); });
   const part = (o) => { const p = cur(); if (!p || S.busy) return; const was = p.part || {}, n = { ...was, ...o }; if (n.side && n.limb) { n.facing ||= n.limb === 'thigh' || n.limb === 'shin' ? 'front' : 'outside'; } p.part = n.side && n.limb ? n : null; p.draft = n; if (o.limb && was.limb && o.limb !== was.limb) p.ends = null; S.note = ''; p.fit = null; p.view = null; if (ready(p)) fit([p], false); else render(); };
   const choose = (sel, key, name) => $(sel).addEventListener('click', (e) => { const b = e.target.closest(`[data-${key}]`), p = cur(); if (!b || !p) return; if (!p.part) p.part = p.draft || null; part({ [name]: b.dataset[key] }); render(); });
