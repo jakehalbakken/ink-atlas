@@ -76,7 +76,7 @@ export default async function (p) {
   let im = img(text, pdf);
   assert.equal(im.cs, 'DeviceGray'); assert.equal(im.w, Math.round(307.47 / 25.4 * 300)); assert.equal(im.data.length, im.w * im.h);
   let black = 0, mid = 0; for (const v of im.data) { if (v === 0) black++; else if (v !== 255) mid++; }
-  assert.ok(black > 2000 && mid === 0, `clean black lines only (${black} black, ${mid} grey)`);
+  assert.ok(black > 2000 && mid === 0, `clean black lines only (${black} black, ${mid} gray)`);
   // the old cactus is not on the stencil: nothing black where its ink sits (the back of the leg)
   const inkAt = await p.evaluate(() => { const W = window.__ink.wrap().api, t = W.tpl(), b = t.bounds, q = W.landmarkAt('base'); return [(q[0] - b.minX) / b.w, (b.maxY - q[1] - 15) / b.h]; });
   { const cx = Math.round(inkAt[0] * im.w), cy = Math.round(inkAt[1] * im.h); let k = 0; for (let y = cy - 30; y < cy + 30; y++) for (let x = cx - 30; x < cx + 30; x++) if (im.data[y * im.w + x] === 0) k++; assert.equal(k, 0, 'no old ink on the stencil'); }

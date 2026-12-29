@@ -146,7 +146,7 @@ export default async function (p) {
   // the rows for across and front to back flip, the one for up stays
   const dot = [0, 1, 2, 6, 7, 8].reduce((a, i) => a + before.align.R[i] * turned.align.R[i], 0), up = [3, 4, 5].reduce((a, i) => a + before.align.R[i] * turned.align.R[i], 0);
   assert.ok(up > 0.99, 'still standing up');
-  assert.ok(dot < -1.5, 'turned half way round: ' + dot);
+  assert.ok(dot < -1.5, 'turned half way around: ' + dot);
   assert.equal(turned.undoLen, before.undoLen, 'turning replaces the step, it does not add one');
   assert.match(await p.$eval('#scanText', (n) => n.textContent), /Turned round/);
   // Remove

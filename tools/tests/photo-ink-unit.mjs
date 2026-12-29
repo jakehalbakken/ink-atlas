@@ -73,4 +73,4 @@ assert.ok(Math.abs(b.x + 0.2) < 1e-6 && Math.abs(b.y - 1.75) < 1e-6, 'back photo
 // a person far away in the photo: too small to tell ink from hair and shading, nothing is looked for
 const far = findInk(px, mask, w, h, Object.assign([...lm], { 11: L(240, 120), 12: L(160, 120) }));
 assert.ok(far.small && far.pieces.length === 0, 'nothing looked for when the person is small');
-console.log('PASS photo-ink-unit: ink found under uneven light, shirt, mole and background left out, coloured ink, one design in parts, cut on white, faint marks and far-away photos left alone, mirror, torso and bent arm and back mapping');
+console.log('PASS photo-ink-unit: ink found under uneven light, shirt, mole and background left out, colored ink, one design in parts, cut on white, faint marks and far-away photos left alone, mirror, torso and bent arm and back mapping');

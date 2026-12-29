@@ -13,12 +13,12 @@ const outward = (s) => { const n = s.pts.length / 3, c = [0, 1, 2].map((k) => { 
 const a = await readScan(file('me.glb', glb(mesh)), { points: 60000 });
 assert.equal(a.kind, 'glb'); assert.ok(a.dropped > 1000, 'the floor is dropped: ' + a.dropped);
 const [x0, x1] = span(a.pts, 0); assert.ok(x0 > -0.7 && x1 < 1.5, 'the node moved the mesh back to where it was: ' + [x0, x1]);
-const [z0, z1] = span(a.pts, 2); assert.ok(Math.abs(z1 - z0 - 1.83) < 0.03, 'its height along z, in metres: ' + (z1 - z0));
+const [z0, z1] = span(a.pts, 2); assert.ok(Math.abs(z1 - z0 - 1.83) < 0.03, 'its height along z, in meters: ' + (z1 - z0));
 assert.ok(outward(a) > 0.7, 'normals face out');
 
 const b = await readScan(file('me.obj', obj(mesh)), { points: 60000 });
 assert.equal(b.kind, 'obj'); assert.ok(b.dropped > 1000, 'the floor is dropped from the OBJ');
-const [w0, w1] = span(b.pts, 2); assert.ok(Math.abs(w1 - w0 - 183) < 3, 'centimetres kept: ' + (w1 - w0));
+const [w0, w1] = span(b.pts, 2); assert.ok(Math.abs(w1 - w0 - 183) < 3, 'centimeters kept: ' + (w1 - w0));
 assert.ok(outward(b) > 0.7, 'an inside-out OBJ is turned to face out');
 
 await assert.rejects(readScan(file('notes.txt', 'hello there')), /not a 3D scan/);

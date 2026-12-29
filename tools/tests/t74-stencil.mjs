@@ -29,7 +29,7 @@ export default async function(p){
  // the on-screen stencil is black lines on white
  const px=await p.evaluate(()=>{const c=document.querySelector('#stCanvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let black=0,white=0,other=0;for(let i=0;i<d.length;i+=4){const v=d[i];if(v<60&&d[i+1]<60&&d[i+2]<60)black++;else if(v>200&&d[i+1]>200&&d[i+2]>200)white++;else other++;}return {black,white,other};});
  assert.ok(px.black>0&&px.white>px.black,'black on white: '+JSON.stringify(px));
- assert.ok(px.other<(px.black+px.white)*0.15,'no colour left: '+JSON.stringify(px));
+ assert.ok(px.other<(px.black+px.white)*0.15,'no color left: '+JSON.stringify(px));
  // share the picture: a PNG with its print size
  await p.click('#stShare');
  await p.waitForFunction(()=>Object.keys(window.saved).some(k=>/-stencil\.png$/.test(k)),{timeout:20000});

@@ -49,9 +49,9 @@ export const OBJ_README = [
   '',
   'Good to know:',
   '- The body is your shape, standing, even if a pose was showing. It has no bones, so it cannot be posed in the other app.',
-  '- The skin is one plain colour, without the shading for muscles, nipples and other detail you see in Ink It Through.',
+  '- The skin is one plain color, without the shading for muscles, nipples and other detail you see in Ink It Through.',
   '- Each tattoo picture is see-through around the ink. Some 3D apps ignore that and show the whole square; turn on transparency for the tattoo pieces if they do.',
-  '- The ink sits over the skin instead of darkening it, so colours, and which piece shows in front where two overlap, can look a little different from app to app.',
+  '- The ink sits over the skin instead of darkening it, so colors, and which piece shows in front where two overlap, can look a little different from app to app.',
   '',
 ].join('\n');
 // Public integration name; accepts the same current neutral preview input as GLB.

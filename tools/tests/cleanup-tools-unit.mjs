@@ -30,7 +30,7 @@ const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
   // restore mixes back to the original
   const orig = pic(w, h, () => [200, 100, 50, 255]), clear = pic(w, h, () => [0, 0, 0, 0]), o3 = new Uint8ClampedArray(clear);
   compositeBrush(o3, clear, line, w, h, b2, { kind: 'restore', opacity: 1, orig });
-  assert.deepEqual(px(o3, w, 20, 20), [200, 100, 50, 255], 'restore brings the original back, colour and all');
+  assert.deepEqual(px(o3, w, 20, 20), [200, 100, 50, 255], 'restore brings the original back, color and all');
   // clone copies from the offset; heal matches the destination's light
   const two = pic(w, h, (x) => x < 20 ? [0, 0, 0, 255] : [240, 240, 240, 255]), cov2 = new Uint8Array(w * h), bb = dabCoverage(cov2, w, h, 30, 20, 4);
   const o4 = new Uint8ClampedArray(two); compositeBrush(o4, two, cov2, w, h, bb, { kind: 'clone', src: two, offset: { x: 20, y: 0 } });
@@ -38,12 +38,12 @@ const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
   const dot = pic(w, h, (x, y) => (x === 10 && y === 20) ? [0, 0, 0, 255] : x < 20 ? [100, 100, 100, 255] : [220, 220, 220, 255]);
   const lb = blurRGBA(dot, w, h, 6), o5 = new Uint8ClampedArray(dot), c5 = new Uint8Array(w * h), b5 = dabCoverage(c5, w, h, 30, 20, 3);
   compositeBrush(o5, dot, c5, w, h, b5, { kind: 'heal', src: dot, lowBase: lb, lowSrc: lb, offset: { x: 20, y: 0 } });
-  assert(px(o5, w, 31, 20)[0] > 180, 'heal takes the texture but keeps the light round it: ' + px(o5, w, 31, 20));
+  assert(px(o5, w, 31, 20)[0] > 180, 'heal takes the texture but keeps the light around it: ' + px(o5, w, 31, 20));
 }
 // blur keeps clear pixels from darkening edges; mask blur feathers
 {
   const w = 30, h = 30, d = pic(w, h, (x) => x < 15 ? [255, 0, 0, 255] : [0, 0, 0, 0]), b = blurRGBA(d, w, h, 4);
-  const e = px(b, w, 15, 15); assert(e[3] > 20 && e[3] < 235, 'alpha softens at the edge'); assert(e[0] > 245, 'colour stays pure red, no dark halo: ' + e);
+  const e = px(b, w, 15, 15); assert(e[3] > 20 && e[3] < 235, 'alpha softens at the edge'); assert(e[0] > 245, 'color stays pure red, no dark halo: ' + e);
   const m = new Uint8Array(w * h); for (let p = 0; p < m.length; p++) m[p] = (p % w) < 15 ? 255 : 0;
   const f = blurMask(m, w, h, 4); assert(f[15 * w + 2] === 255 && f[15 * w + 27] === 0 && f[15 * w + 15] > 10 && f[15 * w + 15] < 245);
   assert.deepEqual(blurRGBA(d, w, h, 0), d, 'radius 0 is a copy');
@@ -54,12 +54,12 @@ const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
   const left = wandMask(d, w, h, 2, 2, 20, true), count = (m) => m.reduce((n, v) => n + (v ? 1 : 0), 0);
   assert.equal(count(left), 10 * 10, 'touching only stops at the black line');
   assert.equal(count(wandMask(d, w, h, 2, 2, 20, false)), 19 * 10, 'not touching takes both sides');
-  assert.equal(count(wandMask(d, w, h, 2, 2, 2, false)), 10 * 10, 'a tight tolerance keeps only the exact colour');
+  assert.equal(count(wandMask(d, w, h, 2, 2, 2, false)), 10 * 10, 'a tight tolerance keeps only the exact color');
   assert.equal(count(wandMask(d, w, h, 10, 5, 0, true)), 10, 'tapping the line takes the line');
   const clearPic = pic(w, h, (x) => x < 5 ? [0, 0, 0, 0] : [9, 9, 9, 255]); assert.equal(count(wandMask(clearPic, w, h, 0, 0, 10)), 50, 'clear pixels select clear pixels');
   const seed = new Uint8Array(w * h); seed[2 * w + 2] = 255;
-  assert.equal(count(growSimilar(d, w, h, seed, 20)), 100, 'grow spreads over the touching matching colour');
-  assert.equal(count(selectSimilar(d, w, h, seed, 20)), 190, 'similar takes matching colour anywhere');
+  assert.equal(count(growSimilar(d, w, h, seed, 20)), 100, 'grow spreads over the touching matching color');
+  assert.equal(count(selectSimilar(d, w, h, seed, 20)), 190, 'similar takes matching color anywhere');
   assert.deepEqual(meanColor(d, seed), [250, 250, 250, 255]);
 }
 // edge shift, smooth, refine, invert

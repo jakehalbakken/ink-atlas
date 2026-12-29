@@ -70,11 +70,11 @@ export default async function (p) {
     await ready(w, h);
     await p.evaluate(() => window.__ink.select(window.__ink.state().tattoos[0].id)); await wait(600);
     await p.evaluate(() => document.getElementById('bLook').click()); await wait(800);
-    for (const x of await blurredLists()) bad.push(`${at} Blend and colour: ${x}`);
-    await tryDrag('#inkLook', '.lk-mode:nth-child(3)', `${at} Blend and colour, a blend mode`, bad);
-    await tryDrag('#inkLook', '#lkStrength', `${at} Blend and colour, the ink strength slider`, bad);
-    await tryDrag('#inkLook', '#lk-sat', `${at} Blend and colour, the saturation slider`, bad);
-    await tryDrag('#inkLook', [0.5, 0.55], `${at} Blend and colour, the middle`, bad);
+    for (const x of await blurredLists()) bad.push(`${at} Blend and color: ${x}`);
+    await tryDrag('#inkLook', '.lk-mode:nth-child(3)', `${at} Blend and color, a blend mode`, bad);
+    await tryDrag('#inkLook', '#lkStrength', `${at} Blend and color, the ink strength slider`, bad);
+    await tryDrag('#inkLook', '#lk-sat', `${at} Blend and color, the saturation slider`, bad);
+    await tryDrag('#inkLook', [0.5, 0.55], `${at} Blend and color, the middle`, bad);
     // Layers with a long list (iPad sizes, where it opens beside the body)
     if (w >= 700) {
       await p.evaluate(() => document.getElementById('lkDone').click()); await wait(300);
@@ -101,5 +101,5 @@ export default async function (p) {
     }
   }
   assert.deepEqual(bad, [], bad.join('\n'));
-  console.log('PASS t153 panel scroll: Blend and colour, Layers, Body, Preview, Plan, Share and New to try scroll under a finger at iPad portrait, landscape and a phone, with no list inside a blurred box, and the page and the 3D view stay still');
+  console.log('PASS t153 panel scroll: Blend and color, Layers, Body, Preview, Plan, Share and New to try scroll under a finger at iPad portrait, landscape and a phone, with no list inside a blurred box, and the page and the 3D view stay still');
 }

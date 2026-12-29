@@ -8,7 +8,7 @@ export default async function(p){
  const before=await p.evaluate(()=>JSON.stringify(window.__ink.state()));
  await p.click('#bodyBtn');await wait(200);
  const sw=await p.$$eval('#eyeCols .sw',(a)=>a.map((b)=>[b.dataset.eye,b.getBoundingClientRect().height,b.getAttribute('aria-pressed')]));
- assert.equal(sw.length,6,'six colours without a face photo');
+ assert.equal(sw.length,6,'six colors without a face photo');
  assert.ok(sw.every(([,h])=>h>=44),'big enough');
  assert.deepEqual(sw.filter(([,,on])=>on==='true').map(([k])=>k),['brown'],'brown to start with');
  // the eyes, close up

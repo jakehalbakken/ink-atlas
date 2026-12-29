@@ -18,7 +18,7 @@ export default async function(p){
  const rgb=[1,3,5].map(i=>parseInt(skin.slice(i,i+2),16)),mx=Math.max(...rgb)/255;
  assert.ok(Math.abs(pal.swatches[0].brightness-mx)<1e-6,'first swatch is the skin tone');
  assert.ok(pal.swatches[1].brightness<pal.swatches[0].brightness&&pal.swatches[2].brightness>pal.swatches[0].brightness,'then shade and highlight');
- const inks=pal.swatches.slice(3);assert.ok(inks.length>=1&&inks.length<=12,'ink colours: '+inks.length);
+ const inks=pal.swatches.slice(3);assert.ok(inks.length>=1&&inks.length<=12,'ink colors: '+inks.length);
  assert.ok(inks.some(s=>s.brightness<.25),'black ink found');assert.ok(!inks.some(s=>s.brightness>.92&&s.saturation<.08),'no white paper');
  assert.equal(await p.$eval('#share',e=>e.hidden),true,'sheet closes');
  console.log(`PASS t50 palette: ${out.name} with skin, shade, highlight and ${inks.length} ink colour(s)`);

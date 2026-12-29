@@ -20,7 +20,7 @@ export default async function (p) {
   await p.click('#bodyHairRow [data-bhair="full"]'); await wait(400);
   assert.equal(await p.evaluate(() => window.__ink.bodyHair()), 'full');
   assert.equal(await p.$eval('#bodyHairRow [data-bhair="full"]', (e) => e.getAttribute('aria-pressed')), 'true');
-  assert.equal(await p.$eval('#hairCols', (e) => e.hidden), false, 'colours show for body hair');
+  assert.equal(await p.$eval('#hairCols', (e) => e.hidden), false, 'colors show for body hair');
   assert.equal(await p.evaluate(() => localStorage.getItem('ia-body-hair')), 'full', 'kept on this device');
   assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '[]').includes('bodyHair')), 'ticked in New to try');
   const d1 = await dens();

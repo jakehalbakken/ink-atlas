@@ -14,11 +14,11 @@ export default async function(p){
   const buf=await p.screenshot({path:`shots/t62-${name}.png`});await style.evaluate((s)=>s.remove());return buf;};
  await p.click('#bodyBtn');await wait(200);
  const hb=await p.$$eval('#hairRow [data-hair]',(a)=>a.map((b)=>[b.getBoundingClientRect().height,b.scrollWidth,b.clientWidth]));assert.ok(hb.length===6&&hb.every(([h,s,c])=>h>=43.99&&s<=c+1),'six choices, big enough, words fit '+JSON.stringify(hb));
- assert.equal(await p.$eval('#hairCols',(e)=>e.hidden),true,'no colours without hair');
+ assert.equal(await p.$eval('#hairCols',(e)=>e.hidden),true,'no colors without hair');
  const plain=await look(0.6,'plain');
  await p.click('#hairRow [data-hair="short"]');await wait(300);
- assert.equal(await p.$eval('#hairCols',(e)=>e.hidden),false,'colours show');
- assert.equal(await p.$$eval('#hairCols .sw',(a)=>a.filter((b)=>b.getBoundingClientRect().height>=44).length),5,'five colours, big enough');
+ assert.equal(await p.$eval('#hairCols',(e)=>e.hidden),false,'colors show');
+ assert.equal(await p.$$eval('#hairCols .sw',(a)=>a.filter((b)=>b.getBoundingClientRect().height>=44).length),5,'five colors, big enough');
  await p.keyboard.press('Escape');await wait(200);
  // where the paint lands, read from the canvas: dark on the crown and back, skin on the forehead and cheek
  const sample=async()=>p.evaluate(()=>window.__ink.hairProbe());

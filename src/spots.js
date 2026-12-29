@@ -124,8 +124,8 @@ export function girthAt(pos, index, tri, point, axis, edges, maxSteps = 4000) {
 // in the same units as girth (the loop round the limb) and room (the length of limb to use). '' when
 // it fits comfortably.
 export function fitNote(across, along, girth, room) {
-  if (girth > 0 && across > girth * 0.85) return 'too wide, it goes nearly all the way round';
+  if (girth > 0 && across > girth * 0.85) return 'too wide, it goes nearly all the way around';
   if (room > 0 && along > room) return 'too long for here at this size';
-  if (girth > 0 && across > girth * 0.5) return 'wraps more than half way round';
+  if (girth > 0 && across > girth * 0.5) return 'wraps more than half way around';
   return '';
 }

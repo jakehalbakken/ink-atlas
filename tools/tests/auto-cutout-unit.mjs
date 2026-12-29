@@ -36,11 +36,11 @@ const before = data.slice();
 {
   const { data: out } = applyCutout(data, w, h, [tapMask(conf, w, h, 100, 80)], 'subject');
   assert.deepEqual(data, before, 'input untouched');
-  assert.equal(out[(80 * w + 100) * 4 + 3], 255, 'centre of the tapped shape kept');
+  assert.equal(out[(80 * w + 100) * 4 + 3], 255, 'center of the tapped shape kept');
   assert.equal(out[(80 * w + 126) * 4 + 3], 255, 'ring kept');
   assert.equal(out[(20 * w + 20) * 4 + 3], 0, 'other dark shape removed');
   assert.equal(out[(5 * w + 190) * 4 + 3], 0, 'background removed');
-  assert.deepEqual([...out.slice((80 * w + 126) * 4, (80 * w + 126) * 4 + 3)], [30, 25, 25], 'colour kept');
+  assert.deepEqual([...out.slice((80 * w + 126) * 4, (80 * w + 126) * 4 + 3)], [30, 25, 25], 'color kept');
 }
 // just the ink
 {
@@ -63,7 +63,7 @@ assert.throws(() => tapMask(conf.subarray(1), w, h, 100, 80), /Invalid/);
   const W = 300, H = 300, d = new Uint8ClampedArray(W * H * 4), c = new Float32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x, inS = Math.abs(x - 150) < 60 && Math.abs(y - 150) < 60; d.set(inS ? [25, 22, 22, 255] : [210, 170, 140, 255], p * 4); c[p] = Math.abs(x - 150) < 100 && Math.abs(y - 150) < 100 ? 0.95 : 0.01; }
   const { data: out } = applyCutout(d, W, H, [tapMask(c, W, H, 150, 150)], 'ink');
-  assert.ok(out[(150 * W + 150) * 4 + 3] > 200, 'centre of a big solid fill is ink');
+  assert.ok(out[(150 * W + 150) * 4 + 3] > 200, 'center of a big solid fill is ink');
   assert.equal(out[(150 * W + 230) * 4 + 3], 0, 'skin around it is not');
 }
 console.log('PASS auto cutout pixel rules: filters, tapped shape only, subject keep, ink lift, refusals');

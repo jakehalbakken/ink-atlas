@@ -28,7 +28,7 @@ export default async function (p) {
     assert.ok(!(await popOn()), `${w}x${h}: / and Cmd+K leave Find shut while painting`);
     assert.equal(await p.evaluate(() => window.__ink.selected ? window.__ink.selected() : null) || null, null, `${w}x${h}: no tattoo picked`);
     await p.evaluate(() => { const b = [...document.querySelectorAll('#paintBar button')].find((x) => /^cancel$/i.test(x.textContent.trim())); b.click(); }); await wait(500);
-    assert.ok(!(await p.evaluate(() => document.body.classList.contains('painting'))), `${w}x${h}: painting cancelled`);
+    assert.ok(!(await p.evaluate(() => document.body.classList.contains('painting'))), `${w}x${h}: painting canceled`);
     assert.ok(await findOn(), `${w}x${h}: the magnifier is back after Cancel`);
     // drawing on a tattoo
     await p.evaluate((id) => window.__ink.select(id), tid); await wait(400);
@@ -43,7 +43,7 @@ export default async function (p) {
     assert.ok(!(await popOn()), `${w}x${h}: / and Cmd+K leave Find shut while drawing`);
     assert.ok(!(await p.evaluate(() => !document.querySelector('#bodyPop').hidden)), `${w}x${h}: nothing opened over the drawing bar`);
     await p.evaluate(() => { const b = [...document.querySelectorAll('#drawBar button')].find((x) => /^cancel$/i.test(x.textContent.trim())); b.click(); }); await wait(800);
-    assert.ok(!(await p.evaluate(() => document.body.classList.contains('drawing'))), `${w}x${h}: drawing cancelled`);
+    assert.ok(!(await p.evaluate(() => document.body.classList.contains('drawing'))), `${w}x${h}: drawing canceled`);
     await p.evaluate(() => window.__ink.select(null)); await wait(300);
     assert.ok(await findOn(), `${w}x${h}: the magnifier is back after drawing`);
     await p.keyboard.press('/'); await wait(300);

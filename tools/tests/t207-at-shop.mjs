@@ -8,7 +8,7 @@ export default async function (p) {
   await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(1200);
   const info = await p.evaluate(() => {
     const s = window.__ink.state(), planned = s.tattoos.filter((t) => t.status !== 'existing' && !t.hidden);
-    planned[0].note = 'Fine lines please, no colour.';
+    planned[0].note = 'Fine lines please, no color.';
     s.refs = [{ id: 'rf1', img: planned[0].img, tattooId: planned[0].id, note: 'like this' }];
     return { n: planned.length, first: planned[0].id };
   });

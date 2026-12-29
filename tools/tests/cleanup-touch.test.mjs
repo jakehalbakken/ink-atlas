@@ -47,7 +47,7 @@ try {
     await p.touchscreen.touchStart(e.x, e.y); await wait();
     const ring = await p.$eval('.ic-ring', n => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
     await p.touchscreen.touchEnd(); await wait();
-    near(ring.x, e.x, 1.5, 'the brush ring is centred under the finger across'); near(ring.y, e.y, 1.5, 'the brush ring is centred under the finger down');
+    near(ring.x, e.x, 1.5, 'the brush ring is centered under the finger across'); near(ring.y, e.y, 1.5, 'the brush ring is centered under the finger down');
     near(ring.w, 8, 1, 'the ring is the brush size on screen');
     assert.equal((await px(110, 120))[3], 0, name + ': erase cleared the pixel under the finger');
     const k = await p.$eval(view, c => c.width / c.getBoundingClientRect().width);
@@ -98,7 +98,7 @@ try {
     const rows = await p.$$eval('[data-history-list] button', n => n.map(x => x.textContent));
     assert(rows[0].includes('Opened') && rows.some(r => r.includes('Background')) && rows.some(r => r.includes('Brightness')), name + ': history in words ' + rows.join(' | '));
     await p.click('[data-history-list] [data-go="0"]'); await wait(150);
-    assert.equal((await px(5, 5))[3], 255, name + ': back to the start'); assert.deepEqual((await px(100, 150)).slice(0, 3), [220, 20, 20], name + ': colours as they opened');
+    assert.equal((await px(5, 5))[3], 255, name + ': back to the start'); assert.deepEqual((await px(100, 150)).slice(0, 3), [220, 20, 20], name + ': colors as they opened');
     await p.keyboard.press('Escape'); await wait(); if (await p.$('.ic-confirm:not([hidden])')) await p.click('[data-action=discard]');
     assert.equal(await p.evaluate(() => edit), null, name + ': Cancel gives nothing back');
   }

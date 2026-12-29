@@ -19,8 +19,8 @@ const f = reportFacts({ built: 'Dec 24, 9:00 AM', host: 'inkitthrough.com', ua: 
 assert.deepEqual(f.map((x) => x[0]), ['Version', 'Device', 'Browser', 'Screen', 'Internet']);
 const m = reportMail('The plus & "paste"\nwent away?', f), u = new URL(m.href);
 assert.equal(u.protocol, 'mailto:'); assert.equal(u.pathname, REPORT_TO);
-const q = new URLSearchParams(u.search.replace(/\+/g, '%2B')); assert.equal(q.get('subject'), 'A problem in Ink It Through');
+const q = new URLSearchParams(u.search.replace(/\+/g, '%2B')); assert.equal(q.get('subject'), 'Feedback on Ink It Through');
 assert.equal(q.get('body').replace(/\r\n/g, '\n'), m.body); assert.match(m.body, /^The plus & "paste"\nwent away\?\n/); assert.match(m.body, /Version: Dec 24, 9:00 AM at inkitthrough\.com\nDevice: iPad, iPadOS 18\.2\n/);
-assert.match(reportMail('', f).body, /^What I was doing:/); assert.ok(reportMail('x'.repeat(9000), f).href.length < 2200, 'short enough for a mail link');
+assert.match(reportMail('', f).body, /^What I liked:/); assert.ok(reportMail('x'.repeat(9000), f).href.length < 2200, 'short enough for a mail link');
 const l = linkReportMail('https://inkitthrough.com/?share=abc_DEF-123'); assert.ok(l.body.includes('\nhttps://inkitthrough.com/?share=abc_DEF-123\n')); assert.equal(new URLSearchParams(new URL(l.href).search).get('body').replace(/\r\n/g, '\n'), l.body);
 console.log('PASS report-unit');

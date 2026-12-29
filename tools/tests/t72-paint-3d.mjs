@@ -53,8 +53,8 @@ export default async function (p) {
   const usda = file.filter((e) => e.text).map((e) => e.text).join('\n'), png = file.find((e) => e.w);
   assert.ok(png && png.w === png.h && png.w >= 2048, 'one square skin picture ' + (png && png.w));
   assert.match(usda, /primvars:st/, 'texture coordinates');
-  assert.match(usda, /UsdPreviewSurface/); assert.match(usda, /diffuseColor\.connect/, 'colour picture wired to the surface');
-  assert.match(usda, /metersPerUnit = 1/, 'in metres');
+  assert.match(usda, /UsdPreviewSurface/); assert.match(usda, /diffuseColor\.connect/, 'color picture wired to the surface');
+  assert.match(usda, /metersPerUnit = 1/, 'in meters');
   assert.equal((usda.match(/def Mesh/g) || []).length, 1, 'one mesh');
   const st = usda.match(/texCoord2f\[\] primvars:st = \[([^\]]*)\]/);
   assert.ok(st, 'st values');
@@ -63,7 +63,7 @@ export default async function (p) {
   const pts = usda.match(/point3f\[\] points = \[([^\]]*)\]/)[1].match(/-?[\d.e-]+/g).map(Number);
   let y0 = Infinity, y1 = -Infinity; for (let k = 1; k < pts.length; k += 3) { y0 = Math.min(y0, pts[k]); y1 = Math.max(y1, pts[k]); }
   console.log('usdz', file.map((e) => e.name).join(', '), 'picture', png.w, 'height', (y1 - y0).toFixed(3), 'm', pts.length / 3, 'points');
-  assert.ok(Math.abs((y1 - y0) - (before.heightCm || 175) / 100) < 0.05, 'real height in metres');
+  assert.ok(Math.abs((y1 - y0) - (before.heightCm || 175) / 100) < 0.05, 'real height in meters');
 
   // where to paint: the front of each thigh, clear of the sample tattoos
   const uv = bodyCornerUVs();

@@ -34,7 +34,7 @@ export default async function (p) {
   await p.waitForFunction((i, w) => { const b = window.__ink.inkBox(i); return b && b[2] - b[0] < w; }, { timeout: 30000 }, id, 0.7 * w0).catch(() => {}); await wait(800);
   const bent = await shot();
   assert.ok(bent, 'the bent piece shows');
-  assert.ok(Math.abs(bent.cx - 0.5) < 0.05 && Math.abs(bent.cy - 0.5) < 0.06, `centred on the bent piece: ${JSON.stringify(bent)}`);
+  assert.ok(Math.abs(bent.cx - 0.5) < 0.05 && Math.abs(bent.cy - 0.5) < 0.06, `centered on the bent piece: ${JSON.stringify(bent)}`);
   // zoomed in for the 5 cm square, so it is nearly as tall in the picture as the 10 x 5 cm piece was wide
   // (the fixed margin round it keeps it a little smaller)
   assert.ok(Math.abs(bent.h / flat.w - 1) < 0.25, `framed for its bent size: ${flat.w.toFixed(2)} then ${bent.h.toFixed(2)}`);

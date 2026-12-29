@@ -11,7 +11,7 @@ export default async function (p) {
   const st = () => p.evaluate(() => ({ s: JSON.stringify(window.__ink.state()), u: window.__ink.undoLen(), redo: !document.querySelector('#redo').disabled }));
   const makeRedo = async () => { await p.evaluate((id) => { const t = window.__ink.state().tattoos.find((q) => q.id === id); const n = document.querySelector('#name'); n.value = (t.name || 'x') + ' 2'; n.dispatchEvent(new Event('change')); }, id); await wait(200); await p.evaluate(() => document.querySelector('#undo').click()); await wait(400); };
   await p.evaluate(() => document.querySelector('#bLook').click()); await wait(700);
-  if (await p.evaluate(() => !document.querySelector('#inkLook .lk-mode'))) fail('Blend and colour did not open');
+  if (await p.evaluate(() => !document.querySelector('#inkLook .lk-mode'))) fail('Blend and color did not open');
   await makeRedo();
   const a = await st(); if (!a.redo) fail('no redo to start with');
   // the mode in use, tapped again
@@ -27,11 +27,11 @@ export default async function (p) {
     ev('pointerdown', x); ev('pointermove', x + 30); ev('pointermove', x + 60); ev('pointercancel', x + 60);
   }); await wait(500);
   const c = await st();
-  if (c.u !== a.u || !c.redo || c.s !== a.s) fail('a colour slider drag taken back for a scroll left an undo step or a change');
+  if (c.u !== a.u || !c.redo || c.s !== a.s) fail('a color slider drag taken back for a scroll left an undo step or a change');
   // another mode is one step
   await p.evaluate(() => document.querySelector('#inkLook .lk-mode[aria-pressed=false]').click()); await wait(500);
   const d = await st();
   if (d.u !== a.u + 1 || d.s === a.s) fail('picking another blend mode should be one step');
   if (errs.length) fail('page errors: ' + errs.join(' | '));
-  console.log('blend mode in use and a taken-back colour drag: no step, Redo kept');
+  console.log('blend mode in use and a taken-back color drag: no step, Redo kept');
 }

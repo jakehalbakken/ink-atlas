@@ -100,7 +100,7 @@ export default async function (p) {
   await p.click('#dbTools [data-tool="eraser"]'); await wait(100);
   await pen(wide); await wait(300);
   d = await D(); assert.ok(d.inked.n < before, `the eraser took ink away (${before} to ${d.inked.n})`);
-  assert.equal(await shown('#dbColorRow'), false, 'no colour for the eraser');
+  assert.equal(await shown('#dbColorRow'), false, 'no color for the eraser');
   await p.click('#dbTools [data-tool="pencil"]'); await wait(100);
   await p.click('#dbSwatches [data-c]:nth-child(3)'); await wait(100);
   await pen(line([s.x - 20, s.y + 20], [s.x + 20, s.y + 20], 10)); await wait(300);

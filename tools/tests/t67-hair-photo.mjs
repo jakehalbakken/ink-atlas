@@ -15,17 +15,17 @@ export default async function(p){
  await p.evaluate(()=>window.__ink.hairReading({found:true,colour:'#7a5236',style:'short',volume:0.05,reach:0.2,cover:0.9}));await wait(300);
  assert.deepEqual(await p.evaluate(()=>window.__ink.hair()),{style:'short',colour:'photo',hex:'#7a5236'});
  const sw=await p.$$eval('#hairCols .sw',(a)=>a.map((b)=>[b.dataset.hairColour,b.getAttribute('aria-pressed'),b.getBoundingClientRect().height]));
- assert.equal(sw.length,6,'five colours and the photo one');assert.deepEqual(sw.filter(([,on])=>on==='true').map(([k])=>k),['photo']);assert.ok(sw.every(([,,h])=>h>=44));
- assert.match(await toastText(),/buzz cut, in your colour/);
+ assert.equal(sw.length,6,'five colors and the photo one');assert.deepEqual(sw.filter(([,on])=>on==='true').map(([k])=>k),['photo']);assert.ok(sw.every(([,,h])=>h>=44));
+ assert.match(await toastText(),/buzz cut, in your color/);
  // the head shows the colour: the scalp, from the front, is close to the photo's brown
  await p.keyboard.press('Escape');await p.waitForFunction(()=>window.__ink.settled(),{timeout:30000});await wait(300);
  await p.screenshot({path:'shots/t67-hair.png'});
  const pr=await p.evaluate(()=>window.__ink.hairProbe());console.log('probe crown',Math.round(pr.crown),'bare',Math.round(pr.crownPlain));
- assert.ok(pr.crown<pr.crownPlain*0.8,'the crown shows the hair colour');
+ assert.ok(pr.crown<pr.crownPlain*0.8,'the crown shows the hair color');
  // a longer-haired reading: Long, in the photo's colour, and it says how long it shows
  await p.evaluate(()=>window.__ink.hairReading({found:true,colour:'#2a1d16',style:'long',volume:0.2,reach:1.1,cover:0.95}));await wait(200);
  assert.deepEqual(await p.evaluate(()=>window.__ink.hair()),{style:'long',colour:'photo',hex:'#2a1d16'});
- assert.match(await toastText(),/long, in your colour.*just below the shoulders/);
+ assert.match(await toastText(),/long, in your color.*just below the shoulders/);
  // no hair seen: bald
  await p.evaluate(()=>window.__ink.hairReading({found:false,colour:null,style:'none',volume:0,reach:0,cover:0}));await wait(200);
  assert.equal((await p.evaluate(()=>window.__ink.hair())).style,'none');

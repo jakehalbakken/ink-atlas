@@ -2118,8 +2118,8 @@ function renderSheet() {
   $('#wrapRow').hidden = !showWrap;
   if (showWrap) {
     const limb = /leg/.test(wi.L.key) ? 'leg' : 'arm', full = wi.share >= 0.95 && wi.share <= 1.08;
-    $('#wrapText').textContent = full ? `Goes all the way round your ${limb}.` : wi.share > 1.08 ? `Longer than the way round your ${limb} here, so its ends overlap.` : `Goes about ${Math.max(5, Math.round(wi.share * 20) * 5)}% of the way round your ${limb}.`;
-    $('#wrapFit').hidden = full; $('#wrapFit').textContent = wi.share > 1.08 ? 'Fit it round' : 'Wrap it round';
+    $('#wrapText').textContent = full ? `Goes all the way around your ${limb}.` : wi.share > 1.08 ? `Longer than the way around your ${limb} here, so its ends overlap.` : `Goes about ${Math.max(5, Math.round(wi.share * 20) * 5)}% of the way around your ${limb}.`;
+    $('#wrapFit').hidden = full; $('#wrapFit').textContent = wi.share > 1.08 ? 'Fit it around' : 'Wrap it around';
   }
   // a picture with empty space round its ink reads bigger than the tattoo is: say so and offer to trim it
   // a picture lost from this device shows a stand-in: say so, with one tap to replace it or look again
@@ -2127,8 +2127,8 @@ function renderSheet() {
   if (lost) { const n = state.tattoos.filter(isLost).length; $('#lostText').textContent = n > 1 ? `This picture was lost (${n} are). Its place and size are kept.` : 'This picture was lost. Its place and size are kept.'; }
   const ink = !commentOnly && !t.locked && !lost ? inkShareOf(t) : null, padded = !!ink && (ink.w < 0.96 || ink.h < 0.96);
   $('#trimRow').hidden = !padded;
-  if (padded) { const s = inchesOf(t); $('#trimText').textContent = `The ink is ${(s.w * ink.w).toFixed(1)} × ${(s.h * ink.h).toFixed(1)} in; empty space round it makes it read ${s.w.toFixed(1)} × ${s.h.toFixed(1)}.`; }
-  $('#moveTip').textContent = commentOnly?'You can say yes or ask for a change, pin a comment under Preview, Comments, and add reference pictures. Only people who can edit can move tattoos.':tapPlaceId?'Tap a spot on the body to place this tattoo. Drag or pinch to adjust the view first.':t.status==='existing'?'Already on you, so fingers on the body won\'t move it. The size, turn and nudge controls here still fine-tune it.':t.locked?'Locked in place: fingers on the body won\'t move it, and everything in this panel still works.':isWrap(t)&&!taught.has('wrapMove')?`Drag it sideways to turn it round your ${/leg/.test(wrapInfo(t).L.key)?'leg':'arm'}, or along to slide it.`:taught.has('move')?'':'Drag it to move it. The square resizes, the dot turns. Two fingers do both.';
+  if (padded) { const s = inchesOf(t); $('#trimText').textContent = `The ink is ${(s.w * ink.w).toFixed(1)} × ${(s.h * ink.h).toFixed(1)} in; empty space around it makes it read ${s.w.toFixed(1)} × ${s.h.toFixed(1)}.`; }
+  $('#moveTip').textContent = commentOnly?'You can say yes or ask for a change, pin a comment under Preview, Comments, and add reference pictures. Only people who can edit can move tattoos.':tapPlaceId?'Tap a spot on the body to place this tattoo. Drag or pinch to adjust the view first.':t.status==='existing'?'Already on you, so fingers on the body won\'t move it. The size, turn and nudge controls here still fine-tune it.':t.locked?'Locked in place: fingers on the body won\'t move it, and everything in this panel still works.':isWrap(t)&&!taught.has('wrapMove')?`Drag it sideways to turn it around your ${/leg/.test(wrapInfo(t).L.key)?'leg':'arm'}, or along to slide it.`:taught.has('move')?'':'Drag it to move it. The square resizes, the dot turns. Two fingers do both.';
 }
 function renderBody() {
   if (typeof scanButtons === 'function') scanButtons();
@@ -2445,8 +2445,8 @@ async function runInkCheck() {
   const items = [], weak = r.colours.filter((x) => x.level !== 'ok');
   if (!r.inkPixels) items.push(['', 'No ink to check in this artwork.']);
   else {
-    if (weak.length) for (const x of weak) items.push(['#d628a0', `The ${x.name} ${x.level === 'barely' ? 'barely shows' : 'shows only faintly'} on your skin (striped pink). A deeper shade, or a dark outline round it, would stand out more.`]);
-    else items.push(['#5fd39a', r.colours.length > 1 ? 'Every colour shows well on your skin.' : 'The ink shows well on your skin.']);
+    if (weak.length) for (const x of weak) items.push(['#d628a0', `The ${x.name} ${x.level === 'barely' ? 'barely shows' : 'shows only faintly'} on your skin (striped pink). A deeper shade, or a dark outline around it, would stand out more.`]);
+    else items.push(['#5fd39a', r.colours.length > 1 ? 'Every color shows well on your skin.' : 'The ink shows well on your skin.']);
     const fine = r.thinShare > 0.02;
     if (fine) items.push(['#ff6a00', `Some lines are under 0.5 mm at this size (orange). Fine lines soften as the ink spreads over the years.`]);
     else items.push(['#5fd39a', 'Every line is at least 0.5 mm wide at this size.']);
@@ -2870,12 +2870,12 @@ function pickMove(e) {
 function pickEnd(keep) {
   const p = pick; pick = null; if (!p) return;
   if (!keep) { drawPickLoop(); return; }
-  if (p.pts.length < 6 || loopArea(p.pts) < 400) { drawPickLoop(); toast('Draw a loop all the way round the part you want on its own layer.'); return; }
+  if (p.pts.length < 6 || loopArea(p.pts) < 400) { drawPickLoop(); toast('Draw a loop all the way around the part you want on its own layer.'); return; }
   pick = p; drawPickLoop(true); pick = null;
   const t = state.tattoos.find((q) => q.id === p.id);
   const frame = t && loopToFrame(t, p.pts);
   setTimeout(() => { if (!pick) $('#pickLoop').setAttribute('hidden', ''); }, 500);
-  if (!frame) { toast('That loop missed the tattoo. Draw it round part of the tattoo on the skin.'); return; }
+  if (!frame) { toast('That loop missed the tattoo. Draw it around part of the tattoo on the skin.'); return; }
   liftPiece(p.id, frame, warpPanel.pickHow() === 'copy').catch((e) => toast(couldNot('lift the piece', e)));
 }
 async function liftPiece(id, loop, copy = false) {
@@ -2888,7 +2888,7 @@ async function liftPiece(id, loop, copy = false) {
   const prior = t.img, data = g.getImageData(0, 0, W, H).data;
   const mask = pieceMask(loop, { W, H, warp: warpOf(t), flipY: t.imageTopDown === false });
   const sp = splitPixels(data, mask, copy);
-  if (sp.inkIn < 12) { c.width = c.height = 0; toast('There is no ink inside that loop. Draw it round part of the tattoo.'); return false; }
+  if (sp.inkIn < 12) { c.width = c.height = 0; toast('There is no ink inside that loop. Draw it around part of the tattoo.'); return false; }
   if (!copy && sp.inkOut < 12) { c.width = c.height = 0; toast('That loop takes in the whole tattoo. Draw round just the part you want on its own, or pick Copy it.'); return false; }
   const b = inkBounds(sp.piece, W, H);
   const pc = document.createElement('canvas'); pc.width = b.w; pc.height = b.h;
@@ -4106,7 +4106,7 @@ faceButtons(); faceRestore();
 // Very short hair painted on the scalp: bald, shaved or a buzz cut, in a few colours. Kept on this
 // device like the Light (not in the project), so a shared project looks the same for everyone.
 const HAIR_KEY = 'ia-hair';
-const HAIR_NAMES = { black: 'Black', brown: 'Dark brown', chestnut: 'Brown', blond: 'Blond', grey: 'Grey' };
+const HAIR_NAMES = { black: 'Black', brown: 'Dark brown', chestnut: 'Brown', blond: 'Blond', grey: 'Gray' };
 let hair = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(HAIR_KEY) || 'null');
@@ -4165,7 +4165,7 @@ function applyHairReading(r) {
   else {
     const style = r.style;
     setHair(style, r.colour ? 'photo' : hair.colour, r.colour || hair.hex);
-    toast(style === 'long' ? 'Matched your hair: long, in your colour. It shows to just below the shoulders. The photo is not kept.' : `Matched your hair: ${HAIR_STYLE_NAMES[style].toLowerCase()}, in your colour. The photo is not kept.`);
+    toast(style === 'long' ? 'Matched your hair: long, in your color. It shows to just below the shoulders. The photo is not kept.' : `Matched your hair: ${HAIR_STYLE_NAMES[style].toLowerCase()}, in your color. The photo is not kept.`);
   }
   markTried('hair-photo'); viewFace();
 }
@@ -4229,7 +4229,7 @@ function tuckHair() {
 /* ---------- Eye colour (Body > Eyes): kept on this device, like hair ---------- */
 const EYES_KEY = 'ia-eyes';
 const EYE_COLOURS = { dark: '#2a1c14', brown: '#4a3524', hazel: '#7a5a2c', green: '#4f6b3a', blue: '#4a6f96', grey: '#7d8790' };
-const EYE_NAMES = { photo: 'From my photo', dark: 'Dark brown', brown: 'Brown', hazel: 'Hazel', green: 'Green', blue: 'Blue', grey: 'Grey' };
+const EYE_NAMES = { photo: 'From my photo', dark: 'Dark brown', brown: 'Brown', hazel: 'Hazel', green: 'Green', blue: 'Blue', grey: 'Gray' };
 let eyes = (() => { try { const v = localStorage.getItem(EYES_KEY); if (EYE_COLOURS[v]) return v; } catch (_) { /* no storage */ } return null; })();
 function renderEyes() {
   const row = $('#eyeCols'), photo = skinPhotoIrisHex();
@@ -4288,7 +4288,7 @@ const SHOW = {
   fileNames: () => { toggle('#share', true); return ['#cView', 'Tap Picture of this view, then Save or share. The file is named for this project and what it is, with a number that goes up by one each time, like View 1, View 2. Every file you save from Ink It Through is named this way.']; },
   bodyPhotos: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Tap Match photos of me and pick a few photos of you at once: straight on, side on and your back.']; },
   onPhoto: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a photo of you where your shoulders and hips show. Your planned tattoos land on your skin in it.']; },
-  wrapGrab: () => { const t = sel() || state.tattoos.find((x) => !x.hidden && isWrap(x)) || state.tattoos.find((x) => !x.hidden && wrapInfo(x)); if (!t) return [null, 'Put a long piece on an arm or leg, tap Wrap it round under its name, then drag it anywhere on it: sideways turns it round, up or down slides it along.']; if (sel() !== t) select(t.id, true); else revealTattoo(t); renderSheet(); return $('#wrapRow').hidden ? [null, 'Move the tattoo onto an arm or leg: Wrap it round shows under its name. Then drag it anywhere on it, even round the back.'] : [$('#wrapFit').hidden ? '#wrapRow' : '#wrapFit', $('#wrapFit').hidden ? 'It goes all the way round. Drag it anywhere on it: sideways turns it round the limb, up or down slides it along.' : 'Tap Wrap it round: the long side goes round the limb with the ends meeting at the back. Then drag it anywhere on it, sideways to turn it, up or down to slide it.']; },
+  wrapGrab: () => { const t = sel() || state.tattoos.find((x) => !x.hidden && isWrap(x)) || state.tattoos.find((x) => !x.hidden && wrapInfo(x)); if (!t) return [null, 'Put a long piece on an arm or leg, tap Wrap it around under its name, then drag it anywhere on it: sideways turns it around, up or down slides it along.']; if (sel() !== t) select(t.id, true); else revealTattoo(t); renderSheet(); return $('#wrapRow').hidden ? [null, 'Move the tattoo onto an arm or leg: Wrap it around shows under its name. Then drag it anywhere on it, even around the back.'] : [$('#wrapFit').hidden ? '#wrapRow' : '#wrapFit', $('#wrapFit').hidden ? 'It goes all the way around. Drag it anywhere on it: sideways turns it around the limb, up or down slides it along.' : 'Tap Wrap it around: the long side goes around the limb with the ends meeting at the back. Then drag it anywhere on it, sideways to turn it, up or down to slide it.']; },
   layersOnly: () => { layersDock.setOpen(true, true); return ['#ldAdds', 'Every tattoo is in Layers now, and the strip along the bottom is gone. The + adds a tattoo and the pencil opens Procreate. Fold the panel to its slim rail with the arrow and both stay at the top of it.']; },
   nameRoom: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#name', 'The name box has more room now, and a name too long for it ends in … instead of being cut off. Tap it to see the whole name and type a new one.']; },
   sheetColumn: () => { const t = needTattoo(); if (!t) return null; layersDock.setOpen(true, true); return ['#sheet', 'The panel for a selected tattoo now sits under Layers in the same column at the right, so the body keeps the rest of the screen. The arrow next to the bin folds it down to its name line.']; },
@@ -4313,7 +4313,7 @@ const SHOW = {
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
-  distanceWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far its finest lines stay clear. A distance near a metre now reads 1 m, not 100 cm.']; },
+  distanceWords: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check says how far its finest lines stay clear. A distance near a meter now reads 1 m, not 100 cm.']; },
   whereNeck: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#whereLine', 'Where it sits, the way an artist measures it. High on the back or chest it now says level with the base of the neck, or how far above it.']; },
   messageMarks: () => { toggle('#share', true); return ['#cMessage', 'Every planned tattoo in a few lines of text. A note that ends in a question or an exclamation now keeps its own mark, with no full stop after it.']; },
   undoMany: () => ['#undo', 'Mark a few tattoos on your skin at once, or tap Looks good on all, then tap Undo. It now says what you did to all of them.'],
@@ -4323,7 +4323,7 @@ const SHOW = {
   changesFolders: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo put in or taken out of a folder, a renamed folder and a change in the order of the layers.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   changesWraps: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a tattoo locked or unlocked, and a measured wrap added, removed or changed.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   changesNotes: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a changed note for the artist, new sitting dates, who did a tattoo and paint on the body.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
-  changesLook: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a bend, a blend or colour change and ink made stronger or fainter.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  changesLook: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, this now also lists a bend, a blend or color change and ink made stronger or fainter.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   findTwins: () => { openFind(true); return ['#findQ', 'Type a tattoo’s name. Two tattoos with the same name each get a line, with where it sits.']; },
   answersByName: () => { $('#ansNote').textContent = ''; toggle('#answers', true); return ['#ansText', 'Paste a reply that answers tattoos by name, like Rose copy: yes. Each name goes to the tattoo it names, and a name two tattoos share asks for their numbers instead.']; },
   planTwins: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; planSitsRender(t); if (!$('#planSits').hidden) return ['#planSits', 'Every planned piece’s sittings in date order. Two pieces with the same name now still warn when one lands while the other is fresh.']; return [null, 'Give two or more planned tattoos a first sitting date in More controls. The plan then warns when one lands while another is still fresh, even when they share a name.']; },
@@ -4331,10 +4331,10 @@ const SHOW = {
   oneComment: () => { const n = pinNotes()[0]; if (n) { pinsOn(); if (pins.open !== n.id) openPin(n.id); return ['#pinText', 'With one comment on the project, its heading says Comment, not Comment 1 of 1. With more, it counts them.']; } showLook(true); return ['#pinsBtn', 'Tap Comments and pin one on the body. With one comment its heading says Comment, not Comment 1 of 1.']; },
   calOneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls can add its sitting to your calendar.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitStart', 'Pick the date, then Add to calendar. For a piece done in one sitting, the calendar now says tattoo sitting, not sitting 1 of 1.']; },
   tripOneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls checks its sitting against a trip.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitAway', 'Add a trip or beach day. For a piece done in one sitting, the warning now says to move the sitting, not the first sitting.']; },
-  oneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting no longer shows a greyed Weeks between box. It appears once the piece needs two or more sittings.']; },
+  oneSitting: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'A piece done in one sitting no longer shows a grayed Weeks between box. It appears once the piece needs two or more sittings.']; },
   addFirst: () => { toggle('#share', true); return ['#cLabels', 'With no tattoos yet, a picture or tool that needs one now says so with an Add tattoo button right in the note, so you can bring one in from there.']; },
   unlockRoom: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; return ['#bRoom', 'Find room for a locked tattoo now offers Unlock in its note: one tap unlocks it and shows where it fits.']; },
-  lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and colour here still work, so you can fine-tune it without knocking it.']; },
+  lockEdit: () => { const t = needTattoo(); if (!t) return null; return ['#bLock', 'Lock in place stops taps and drags on the body from moving it. Size, turn, nudge, blend and color here still work, so you can fine-tune it without knocking it.']; },
   lineUp: () => { toggle('#planMenu', true); return ['#openPlacement', 'Tap Line up tattoos, pick the one to move and what to line it up with, then Preview and Apply. One Apply lands it on the line; trying it again says it is already lined up and leaves Undo alone.']; },
   sketchTheme: () => { toggle('#share', true); return ['#cSketch', 'Tap Sketch on a body patch. Its screens match the app now, light or dark.']; },
   plainLibrary: () => { toggle('#planMenu', true); return ['#openArtworkLibrary', 'Tap Artwork library. Its buttons and messages are in everyday words now.']; },
@@ -4360,7 +4360,7 @@ const SHOW = {
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
   dblFull: () => { toggle('#planMenu', true); return ['#dblFull', dblFull ? 'Double-tap for the full body is on. Tap it here to turn it off, so a stray double tap never moves the view. Full body at the top always works.' : 'Double-tap for the full body is off, so a stray double tap never moves the view. Tap it here to turn it back on. Full body at the top always works.']; },
   viewLock: () => ['#viewLock', 'Tap the lock to keep this view. Dragging, pinching, double-tap and the view buttons leave the camera where it is until you tap the lock again. Taps still pick tattoos.'],
-  trimInk: () => { const t = needTattoo(); if (!t) return null; return !$('#trimRow').hidden ? ['#bTrimInk', 'This picture has empty space round its ink, so its size reads bigger than the tattoo. Trim to the ink cuts the picture to the ink and keeps the ink where it is.'] : ['#bCleanup', 'Clean up trims the empty space round the ink when you tap Done, so the size you see is the size of the ink.']; },
+  trimInk: () => { const t = needTattoo(); if (!t) return null; return !$('#trimRow').hidden ? ['#bTrimInk', 'This picture has empty space around its ink, so its size reads bigger than the tattoo. Trim to the ink cuts the picture to the ink and keeps the ink where it is.'] : ['#bCleanup', 'Clean up trims the empty space around the ink when you tap Done, so the size you see is the size of the ink.']; },
   layersReveal: () => { layersDock.setOpen(true, true); return ['#ldList', 'Tap a tattoo on the body and Layers opens at its line, with its group unfolded.']; },
   layersDock: () => { layersDock.setOpen(true, true); return ['#layersDock', 'This is the Layers panel. Tap a line to work on that tattoo, the eye to hide it, and the arrow at the top to fold the panel to a slim rail.']; },
   layerSwipe: () => { layersDock.setOpen(true, true); return ['#ldList', 'Swipe a line left for Lock, Duplicate and Delete. Swipe it right to pick it, and pick more to merge or group them. Tap the selected line for its options.']; },
@@ -4387,7 +4387,7 @@ const SHOW = {
   pointAt: () => (peersHere.length ? ['#showSpotBtn', 'Tap Point, then the spot on the body you want to show them.'] : account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, a Point button shows at the top. Tap it, then the body, to show them a spot.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   followView: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else has this project open, Follow their view is on their row here. Your screen then turns with theirs until you touch the body.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   hereNow: () => (account && account.configured ? (account.showTogether(), ['#acctTogether', 'When someone else on a project you work on together has it open, they are listed here, with the tattoo they are looking at. Their initial also shows by your account button.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
-  prefsSync: () => (account && account.configured ? (account.status().signedIn ? account.showPrefs() : account.showTogether(), account.status().signedIn ? ['#acctPrefs', 'Hair, beard, body hair, eye colour, light and your hourly rate come with you to every device you sign in on. Turn Same on every device off here to keep this device its own.'] : ['#acctTogether', 'Sign in here. Your hair, light and the other body settings then follow you to every device you sign in on.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  prefsSync: () => (account && account.configured ? (account.status().signedIn ? account.showPrefs() : account.showTogether(), account.status().signedIn ? ['#acctPrefs', 'Hair, beard, body hair, eye color, light and your hourly rate come with you to every device you sign in on. Turn Same on every device off here to keep this device its own.'] : ['#acctTogether', 'Sign in here. Your hair, light and the other body settings then follow you to every device you sign in on.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   glance: () => (account && account.configured ? (account.showTogether(), ['#acctGlance', 'Every project you own or were invited to, with whose turn it is. Your turn shows only the ones waiting on you.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   refs: () => {
     toggle('#planMenu', true); return ['#openRefs', sel() ? 'Tap Reference board to add pictures for the selected tattoo or the whole project. Everyone on a shared project sees them.' : 'Tap Reference board, then Add pictures. Select a tattoo first to pin pictures to it.'];
@@ -4402,7 +4402,7 @@ const SHOW = {
   straight: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; lineRender(t); return [$('#lineRow').hidden ? '#estRow' : '#lineRow', 'This line says how far the tattoo is turned off the line of the limb, or off upright on the body. Straighten lines it up in one step you can undo.']; },
   wear: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; const wr = wearOf(t); $('#wearLine').textContent = wr ? wr.text : ''; $('#wearLine').hidden = !wr; return [wr ? '#wearLine' : '#estRow', 'This line says how the spot treats a tattoo over the years, like sun, rubbing or creases.']; },
   shows: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; const sv = showsOf(t); $('#showsLine').textContent = sv; $('#showsLine').hidden = !sv; return [sv ? '#showsLine' : '#estRow', 'Under where it sits, a line says which everyday clothes hide this tattoo and which show it.']; },
-  even: () => { const t = state.tattoos.find((q) => !q.hidden && evenOf(q)); if (!t) { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bOtherSide', 'Copy to other side makes a mirrored twin. Then More controls says how closely the two match, and Match the other side lines them up.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; evenRender(t); return ['#evenRow', 'This line says how far it is off the centre line, or how closely it matches its twin. The button lines it up in one step you can undo.']; },
+  even: () => { const t = state.tattoos.find((q) => !q.hidden && evenOf(q)); if (!t) { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bOtherSide', 'Copy to other side makes a mirrored twin. Then More controls says how closely the two match, and Match the other side lines them up.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; evenRender(t); return ['#evenRow', 'This line says how far it is off the center line, or how closely it matches its twin. The button lines it up in one step you can undo.']; },
   covered: () => { if (!room.on || room.fitId) roomOn(); return [$('#roomCover').hidden ? '#roomText' : '#roomCover', 'This line says how much of each area is covered so far, and how much with your planned pieces: handy for planning a sleeve or a back piece.']; },
   message: () => { toggle('#share', true); return ['#cMessage', 'Every planned tattoo in a few lines of text, with its size, where it sits, the time it takes and your note, ready to paste into a message to your artist.']; },
   planCal: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; planSitsRender(t); if (!$('#planSits').hidden) return ['#planCal', 'Every planned piece’s sittings in date order, with a warning when one lands while another is still fresh. Add every sitting to calendar saves them all at once.']; return [null, 'Give two or more planned tattoos a first sitting date in More controls. Then the plan lists every sitting in date order and can add them all to your calendar.']; },
@@ -4413,7 +4413,7 @@ const SHOW = {
   bodyScan: () => { toggle('#bodyPop', true); return ['#scanBtn', 'Pick a 3D scan of yourself from Files, a GLB, OBJ or USDZ from Scaniverse or Polycam, and the body moves onto it. How to scan yourself is just under it.']; },
   measureMe: () => { toggle('#bodyPop', true); return ['#measureMeBtn', 'Measure me takes you through each tape measurement with a drawing of where it goes, then fits the body to all of them.']; },
   numberPad: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Tap a number: a number pad opens instead of the keyboard, so the screen stays put.']; },
-  bodyInches: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Your upper arm measured round the biceps. Slide and the number follows. Tap it to type your own.']; },
+  bodyInches: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Your upper arm measured around the biceps. Slide and the number follows. Tap it to type your own.']; },
   bodyTypeIn: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=upperArmSize]', 'Tap the number and type what your tape says, in inches or cm. The slider moves until the body measures the same.']; },
   collarbones: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Torso'); if (G) G.d.open = true; return ['#fitGroups ink-slider[aria-label=Collarbones]', 'Slide Collarbones up for bones that show, with the hollow above them.']; },
   bodyGirth: () => { toggle('#bodyPop', true); const G = fitGroupEls.find((x) => x.g.title === 'Arms'); if (G) G.d.open = true; refreshMeasures(true); return ['.mval[data-m=foreArmSize]', 'Forearm and wrist size are new under Arms, ankle size under Legs.']; },
@@ -4445,11 +4445,11 @@ const SHOW = {
   plainModel: () => { toggle('#share', true); return ['#cModelOpen', 'Tap Look at a 3D file. If a file can\'t open, it now says why in everyday words.']; },
   exactTheme: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#bDraft', 'Tap Try exact numbers. Its screen matches the app now, light or dark.']; },
   exactNumbers: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#bDraft', 'Type a size, angle, bend or taper here and Save it when it looks right. Save with nothing changed leaves Undo alone.']; },
-  centre: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#snapLabel', 'Drag a tattoo on your chest, stomach or back across the middle and a line shows down the centre of the body. Turn on snapping here and it sits right on it.']; },
+  centre: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; $('#preciseBox').open = true; return ['#snapLabel', 'Drag a tattoo on your chest, stomach or back across the middle and a line shows down the center of the body. Turn on snapping here and it sits right on it.']; },
   keys: () => { if (!needTattoo()) return null; return [null, 'With a keyboard: the arrows move the selected tattoo (Shift for bigger steps), [ and ] turn it, - and = size it, Cmd+D duplicates, Delete removes, and Escape puts the tool in use away, then lets the tattoo go. Undo puts any of it back.']; },
   like: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#likeLine', 'This line says the size as an everyday thing, like about the size of a credit card, so the numbers are easy to picture.']; },
   sitWear: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls says what to wear to the sitting.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return [$('#sitWear').hidden ? '#sitBox' : '#sitWear', 'Under the sittings, a line says what to wear so the spot is open without undressing more than you need to.']; },
-  reads: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; readRender(t); return [$('#readRow').hidden ? '#estRow' : '#readRow', 'This line says who the tattoo reads the right way up for: others, or you looking down at it. The button turns it round in one step you can undo.']; },
+  reads: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; readRender(t); return [$('#readRow').hidden ? '#estRow' : '#readRow', 'This line says who the tattoo reads the right way up for: others, or you looking down at it. The button turns it around in one step you can undo.']; },
   trip: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings and checks them against a trip.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitAway', 'Pick the first sitting, then add a trip or beach day. If it lands while the ink is still fresh, it says so and moves the sittings in one tap.']; },
   sittings: () => { const t = state.tattoos.find((q) => q.status !== 'existing' && !q.hidden); if (!t) { if (!needTattoo()) return null; return ['#bPlanned', 'Tap Planned at the top of the panel to mark this tattoo as planned. Then More controls splits it into sittings.']; } if (sel() !== t) select(t.id, true); $('#editorAdvanced').open = true; sitRender(t); return ['#sitBox', 'Pick the date of the first sitting and the weeks between. Each sitting gets its date, and the last line says when it is healed.']; },
   note: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#noteBox', 'Type what your artist should know about this one. It goes on the artist sheet and the artist packet.']; },
@@ -4457,7 +4457,7 @@ const SHOW = {
   where: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#whereLine', 'This line says where the tattoo sits the way your artist measures it, like 3 in below the elbow.']; },
   estimate: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#estRow', 'A rough guess at how long this tattoo takes. Type your artist\'s hourly rate for a price.']; },
   pain: () => { showLook(true); return ['#painBtn', 'Tap Pain map, then any spot or tattoo to see how much it usually hurts there.']; },
-  tape: () => { showLook(true); return ['#tapeBtn', 'Tap Tape measure, then two points on the body. Around wraps it round an arm, a leg or the waist.']; },
+  tape: () => { showLook(true); return ['#tapeBtn', 'Tap Tape measure, then two points on the body. Around wraps it around an arm, a leg or the waist.']; },
   posesSheet: () => { toggle('#share', true); return ['#cPoses', 'Tap for your tattoo in four poses that move it, in one picture.']; },
   sizesSheet: () => { toggle('#share', true); return ['#cSizes', 'Tap for your tattoo a size smaller, as it is and a size bigger, side by side on the body.']; },
   sleeve: () => { toggle('#share', true); return ['#cSleeve', 'Tap for each arm and leg’s skin laid flat with your tattoos on it, the way artists plan a sleeve.']; },
@@ -4467,12 +4467,12 @@ const SHOW = {
   flatFiles: () => { toggle('#share', true); return ['#cSheet', 'The artist sheet and Print at real size now show each tattoo mirrored, flipped and bent the way it sits on you.']; },
   distance: () => { toggle('#share', true); return ['#cDistance', 'Tap for your tattoo close up, across a table, a room and a street, with the detail an eye can’t make out at each distance run together.']; },
   agingSheet: () => { toggle('#share', true); return ['#cAging', 'Tap for your tattoo fresh, healed, at 10 and 20 years, in one picture.']; },
-  eyes: () => { toggle('#bodyPop', true); viewFace(); return ['#eyeCols', 'Tap a colour for the eyes. The view moves to the face.']; },
-  hair: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow', 'Pick Shaved, Buzz cut, Short, Medium or Long, then a colour.']; },
-  hairMedium: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow [data-hair="medium"]', 'Tap Medium, then pick a colour.']; },
-  bodyHair: () => { toggle('#bodyPop', true); return ['#bodyHairRow', 'Pick Light or Full. It grows on the forearms, legs, chest and stomach, in the hair colour. Zoom in on a forearm to see the hairs.']; },
-  beard: () => { toggle('#bodyPop', true); viewFace(); return ['#beardRow', 'Under Beard, pick Stubble, Short or Full. It takes the hair colour above.']; },
-  hairLong: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow [data-hair="long"]', 'Tap Long, then pick a colour.']; },
+  eyes: () => { toggle('#bodyPop', true); viewFace(); return ['#eyeCols', 'Tap a color for the eyes. The view moves to the face.']; },
+  hair: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow', 'Pick Shaved, Buzz cut, Short, Medium or Long, then a color.']; },
+  hairMedium: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow [data-hair="medium"]', 'Tap Medium, then pick a color.']; },
+  bodyHair: () => { toggle('#bodyPop', true); return ['#bodyHairRow', 'Pick Light or Full. It grows on the forearms, legs, chest and stomach, in the hair color. Zoom in on a forearm to see the hairs.']; },
+  beard: () => { toggle('#bodyPop', true); viewFace(); return ['#beardRow', 'Under Beard, pick Stubble, Short or Full. It takes the hair color above.']; },
+  hairLong: () => { toggle('#bodyPop', true); viewFace(); return ['#hairRow [data-hair="long"]', 'Tap Long, then pick a color.']; },
   hairPhoto: () => { toggle('#bodyPop', true); viewFace(); return ['#hairPhotoBtn', 'Pick a photo with your whole head in it, looking at the camera.']; },
   compareShot: () => { toggle('#share', true); return ['#cCompare', 'Tap for this view now and with your planned tattoos, side by side, to save or send.']; },
   cover: () => { const t = needTattoo(); if (!t) return null; renderGap(); return ['#gap', 'Put a planned tattoo over one marked On my skin, and this line says how much of the old ink it covers.']; },
@@ -4495,8 +4495,8 @@ const SHOW = {
   liquifySkin: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('liquify')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpLiqTools', 'Pick Push, Twirl, Pinch, Expand or Put back, then paint over the tattoo with the Pencil or a finger.']; },
   warpFine: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpGridRow', 'Pick 6 × 6 or 8 × 8 for a finer grid of dots.']; },
   warpInk: () => { const t = needTattoo(); if (!t) return null; if (!openWarp('warp')) return ['#bWarp', 'Bend and warp shapes a tattoo right on the skin.']; return ['#warpMode', 'Drag a dot on the grid to bend that part of the tattoo. Distort moves the corners in perspective, and Arc curves the whole piece.']; },
-  blendModes: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkModes .lk-modes[aria-label=Darker]', 'Pick how the ink mixes with your skin, like a layer in Procreate or Photoshop. Multiply is the usual, Colour burn and Linear burn go deeper, Screen and Overlay lighten or punch it up. Done keeps it, and Undo puts it back.']; },
-  inkColours: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkSliders', 'Slide Hue, Saturation, Brightness or Contrast and the ink changes on the body as you go. Recolour and Invert are just under. Your artwork file stays as it is.']; },
+  blendModes: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkModes .lk-modes[aria-label=Darker]', 'Pick how the ink mixes with your skin, like a layer in Procreate or Photoshop. Multiply is the usual, Color burn and Linear burn go deeper, Screen and Overlay lighten or punch it up. Done keeps it, and Undo puts it back.']; },
+  inkColours: () => { const t = needTattoo(); if (!t) return null; openInkLook(t.id); return ['#lkSliders', 'Slide Hue, Saturation, Brightness or Contrast and the ink changes on the body as you go. Recolor and Invert are just under. Your artwork file stays as it is.']; },
   relaxedArms: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=relaxedSides]', 'Tap Arms relaxed at sides. The upper arms hang straight down with a small natural bend at the elbow, palms to your thighs, and your tattoos go with the skin. Standing puts you back.']; },
   elbowDetail: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=relaxedSides]', 'Tap Arms relaxed at sides, then Back or Left in the view buttons and zoom in on an elbow: the point of the elbow, the bumps either side and the crease in front are on the skin now.']; },
   barFits: () => ['#shareBtn', 'Share and every button up here stay on screen, even on an iPad mini upright or with Ink It Through beside another app.'],
@@ -4529,7 +4529,7 @@ const SHOW = {
   spots: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bSpots', 'Try other spots moves this tattoo to the forearm, calf, ribs and more, one tap each.']; },
   tryOn: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bTryOn', 'Try on with camera puts this tattoo over your camera. Point it at your skin.']; },
   approval: () => { toggle('#share', true); return ['#cApprove', 'Tap to make a page for your artist or client. They tap Yes or Change for each tattoo and send it back.']; },
-  inkCheck: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check shows colours that barely show on your skin, and lines too fine for this size.']; },
+  inkCheck: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check shows colors that barely show on your skin, and lines too fine for this size.']; },
   stretch: () => { const t = needTattoo(); if (!t) return null; $('#editorAdvanced').open = true; renderInfo(); return ['#stretchRow', 'This line says how much the skin under the tattoo stretches and squeezes in the poses that move it most. Show that pose puts the body in the one that moves it most.']; },
   flash: () => { const t = sel(); if (t && !$('#bSplit').hidden) { $('#editorAdvanced').open = true; return ['#bSplit', 'Split this picture into one tattoo per design. The first stays where the picture was, the rest go to free spots. Undo puts it back.']; } return ['#add', 'Upload a flash sheet or a page of sketches. When the picture holds several separate designs, Split them gives each its own tattoo.']; },
   sharp: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bInkCheck', 'Ink check and Stencil for your artist now say when the artwork file is too small to print sharp at its size, and how big a file would.']; },
@@ -4537,7 +4537,7 @@ const SHOW = {
   stencil: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bStencil', 'Stencil for your artist turns this tattoo into clean lines at its real size, to print or share.']; },
   realSize: () => { if (!needTattoo()) return null; $('#editorAdvanced').open = true; return ['#bRealSize', 'Real size on screen shows it at its true size. Hold the screen to your skin.']; },
   handles: () => { if (!needTattoo()) return null; return ['#hSize', 'Drag this corner to resize. Drag the dot above the tattoo to turn it.']; },
-  palette: () => { toggle('#share', true); paletteReady = buildPalette(); return ['#cSwatches', 'Saves your skin and ink colours as a palette Procreate opens.']; },
+  palette: () => { toggle('#share', true); paletteReady = buildPalette(); return ['#cSwatches', 'Saves your skin and ink colors as a palette Procreate opens.']; },
   cleanupLight: () => { if (!needTattoo()) return null; return ['#bCleanup', 'With lots of tattoos showing, open Clean up on a new one. The body view lets go of what it was holding first, and the cutout tool lets go when you close it.']; },
   cleanup: () => { if (!needTattoo()) return null; return ['#bCleanup', 'Opens the cleanup. Pick a tool on the left, pinch to zoom, and tap Done when it looks right.']; },
   editProcreate: () => { if (!needTattoo()) return null; return ['#bProcreate', 'Sends this tattoo to Procreate. Copy All there, then tap Paste here.']; },
@@ -5506,11 +5506,11 @@ function tapeRender() {
   if (r && r.fail) text = along ? 'Can’t lay the tape between those two points. Try two points closer together.' : 'Can’t wrap the tape round here. Try an arm, a leg, the neck or the waist.';
   else if (r && r.around) {
     text = 'Around: ' + tapeText(r.len, h).text;
-    if (r.ink) { const pc = Math.round(r.ink.share * 100), w = tapeText(r.ink.width, h); text += `. ${r.ink.name} is ${w.inch < 9.95 ? w.inch.toFixed(1) : Math.round(w.inch)} in wide, ${pc >= 100 ? 'all' : 'about ' + pc + '%'} of the way round.`; }
+    if (r.ink) { const pc = Math.round(r.ink.share * 100), w = tapeText(r.ink.width, h); text += `. ${r.ink.name} is ${w.inch < 9.95 ? w.inch.toFixed(1) : Math.round(w.inch)} in wide, ${pc >= 100 ? 'all' : 'about ' + pc + '%'} of the way around.`; }
   } else if (r) {
     text = 'Along the skin: ' + tapeText(r.len, h).text;
     if (r.len > r.straight * 1.05) text += `. Straight across: ${tapeText(r.straight, h).text.replace(/ \(.*/, '')}.`;
-  } else text = along ? (tape.pts.length ? 'Now tap the second point.' : 'Tap two points on the body.') : 'Tap a spot on an arm, a leg, the neck or the body to measure round it.';
+  } else text = along ? (tape.pts.length ? 'Now tap the second point.' : 'Tap two points on the body.') : 'Tap a spot on an arm, a leg, the neck or the body to measure around it.';
   $('#tapeText').textContent = text;
   canvas.style.cursor = tape.on || pain.on ? 'crosshair' : (tapPlaceId ? 'crosshair' : '');
   placeTape();
@@ -6229,7 +6229,7 @@ function evenOf(t) { return evenness(t, state.tattoos, cmPerUnit()); }
 function evenRender(t) {
   const e = t && evenOf(t); $('#evenRow').hidden = !e; if (!e) return;
   $('#evenLine').textContent = evennessText(e);
-  $('#evenFix').hidden = e.even; $('#evenFix').textContent = e.kind === 'twin' ? 'Match the other side' : 'Centre it';
+  $('#evenFix').hidden = e.even; $('#evenFix').textContent = e.kind === 'twin' ? 'Match the other side' : 'Center it';
 }
 function evenFix() {
   const t = sel(), e = t && evenOf(t); if (!e || e.even) return;
@@ -6245,7 +6245,7 @@ function evenFix() {
   }
   if (!m) { toast('Could not find that spot on this body.'); return; }
   snapshot(); Object.assign(t, m); commit(); markTried('even');
-  toast(e.kind === 'twin' ? `${t.name} now mirrors ${e.twinName}.` : `${t.name} is on the centre line.`, 'Undo', undo);
+  toast(e.kind === 'twin' ? `${t.name} now mirrors ${e.twinName}.` : `${t.name} is on the center line.`, 'Undo', undo);
 }
 $('#evenFix').addEventListener('click', evenFix);
 // straight along the limb (or upright on the torso): how far it is turned off that line
@@ -6263,7 +6263,7 @@ function lineRender(t) {
 }
 $('#wrapFit').addEventListener('click', () => {
   const t = sel(); if (!t) return; const limb = /leg/.test(wrapInfo(t)?.L.key || '') ? 'leg' : 'arm';
-  if (wrapRound(t)) toast(`Wrapped round your ${limb}, ends meeting at the back. Drag it sideways to turn it, up or down to slide it.`, 'Undo', undo);
+  if (wrapRound(t)) toast(`Wrapped around your ${limb}, ends meeting at the back. Drag it sideways to turn it, up or down to slide it.`, 'Undo', undo);
 });
 $('#lineFix').addEventListener('click', () => {
   const t = sel(), l = lineOf(t); if (!l || l.offDeg < 1.5) return;
@@ -7551,7 +7551,7 @@ function agingSheet() {
   g.font = `600 ${Math.round(head * 0.3)}px -apple-system, system-ui, sans-serif`;
   g.fillText(`How ${t.name || 'this tattoo'} may age`, out.width / 2, head * 0.42);
   g.fillStyle = '#9a9cab'; g.font = `${Math.round(head * 0.19)}px -apple-system, system-ui, sans-serif`;
-  g.fillText('A rough guide, not a promise. Fine lines soften first, and light colours fade sooner than black.', out.width / 2, head * 0.78);
+  g.fillText('A rough guide, not a promise. Fine lines soften first, and light colors fade sooner than black.', out.width / 2, head * 0.78);
   agingLast = { tile, pad, head, lab, id: t.id };
   return out.toDataURL('image/png');
 }
@@ -9509,7 +9509,7 @@ function startAccount() {
         if (changed.includes('eyes')) setEyes(now.eyes || null);
         if (changed.includes('rate')) renderSheet();
       } finally { quietTry = false; }
-      const words = { light: 'light', hair: 'hair', beard: 'beard', bodyHair: 'body hair', eyes: 'eye colour', rate: 'hourly rate' };
+      const words = { light: 'light', hair: 'hair', beard: 'beard', bodyHair: 'body hair', eyes: 'eye color', rate: 'hourly rate' };
       const list = changed.map((k) => words[k]);
       toast(`Your ${list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0]} came over from your account.`);
       return changed;

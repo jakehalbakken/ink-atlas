@@ -9,7 +9,7 @@ const name59 = 'A'.repeat(59) + '🌹';            // 61 characters as JavaScrip
 assert.equal(cutText('Rose', 60), 'Rose');
 assert.equal(cutText(name59, 60), 'A'.repeat(59), 'the emoji goes whole, not half of it');
 assert.ok(!lone(cutText(name59, 60)));
-assert.equal(cutText('Rosé ❤️ lily', 6), 'Rosé ', 'a heart with its colour mark stays together or goes');
+assert.equal(cutText('Rosé ❤️ lily', 6), 'Rosé ', 'a heart with its color mark stays together or goes');
 assert.equal(cutText('👨‍👩‍👧 family', 4), '', 'a joined emoji is never cut into its parts');
 assert.equal(cutText(null, 5), '');
 for (let n = 0; n < 40; n++) { const s = '鶴🌸'.repeat(10) + 'é'.normalize('NFD').repeat(5); assert.ok(!lone(cutText(s, n)) && cutText(s, n).length <= n, 'cut at ' + n); }

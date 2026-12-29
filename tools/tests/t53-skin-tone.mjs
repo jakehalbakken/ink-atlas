@@ -18,7 +18,7 @@ export default async function(p){
  await p.$eval('#skinOwnBtn',e=>e.click());await wait(200);
  assert.equal(await p.$eval('#skinOwn',e=>e.hidden),false,'sliders open');
  const start=await p.evaluate(()=>window.__ink.state().skinHex);assert.match(start,/^#[0-9a-f]{6}$/,'starts from the current tone');
- assert.ok(Math.abs(await lum()-L0)<3,'opening it does not change the colour');
+ assert.ok(Math.abs(await lum()-L0)<3,'opening it does not change the color');
  // drag deeper: the body darkens, one undo step
  const slide=(id,v)=>p.evaluate((id,v)=>{const s=document.querySelector(id);for(const k of [0.3,0.6,1]){s.value=+s.value+(v-s.value)*k;s.dispatchEvent(new Event('input',{bubbles:true}));}s.dispatchEvent(new Event('change',{bubbles:true}));},id,v);
  await slide('#rSkinDepth',85);await wait(300);

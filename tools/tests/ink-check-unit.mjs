@@ -29,7 +29,7 @@ rect(a, 20, 20, 40, 180, [0, 0, 0, 255]); rect(a, 44, 20, 64, 180, [0, 0, 0, 255
 r = inkCheck(a, W, H, { pxMm, skin: light });
 assert.equal(at(r.tight, 42, 100), 1, 'a 0.4 mm gap fills in');
 assert.equal(at(r.tight, 90, 100), 0, 'a 5.6 mm gap stays open');
-assert.equal(at(r.tight, 5, 100), 0, 'paper round the outside is open');
+assert.equal(at(r.tight, 5, 100), 0, 'paper around the outside is open');
 assert.ok(r.tightMm2 > 4 && r.tightMm2 < 12, 'tight area ' + r.tightMm2);
 assert.equal(at(r.thin, 30, 100), 0, '2 mm lines are not fine');
 
@@ -39,7 +39,7 @@ rect(a, 20, 20, 120, 180, [250, 235, 120, 255]);
 rect(a, 160, 20, 260, 180, [10, 10, 10, 255]);
 r = inkCheck(a, W, H, { pxMm, skin: light });
 const yel = r.colours.find((c) => /yellow/.test(c.name)), blk = r.colours.find((c) => c.name === 'black');
-assert.ok(yel && blk, 'two colours found: ' + JSON.stringify(r.colours.map((c) => c.name)));
+assert.ok(yel && blk, 'two colors found: ' + JSON.stringify(r.colours.map((c) => c.name)));
 assert.notEqual(yel.level, 'ok', 'pale yellow is faint on light skin: ' + yel.dE.toFixed(1));
 assert.equal(blk.level, 'ok', 'black shows');
 assert.equal(at(r.faint, 70, 100), 1, 'the yellow is marked'); assert.equal(at(r.faint, 200, 100), 0, 'the black is not');
@@ -62,11 +62,11 @@ assert.ok(contrast(light, onSkin([0, 0, 0], light)) > 50 && contrast(light, onSk
 assert.ok(deltaE([0, 0, 0], [255, 255, 255]) > 99); assert.equal(deltaE([10, 20, 30], [10, 20, 30]), 0);
 assert.deepEqual(onSkin([255, 255, 255], light), light, 'white ink leaves skin as it is');
 assert.ok(onSkin([0, 0, 0], light, 0.92)[0] < 20, 'black darkens it');
-for (const [c, n] of [[[0, 0, 0], 'black'], [[255, 255, 255], 'white'], [[210, 30, 40], 'red'], [[30, 60, 200], 'blue'], [[40, 160, 60], 'green'], [[250, 230, 90], 'yellow'], [[130, 70, 30], 'brown'], [[128, 128, 128], 'grey']]) assert.match(colourName(c), new RegExp(n), JSON.stringify(c) + ' is ' + colourName(c));
+for (const [c, n] of [[[0, 0, 0], 'black'], [[255, 255, 255], 'white'], [[210, 30, 40], 'red'], [[30, 60, 200], 'blue'], [[40, 160, 60], 'green'], [[250, 230, 90], 'yellow'], [[130, 70, 30], 'brown'], [[128, 128, 128], 'gray']]) assert.match(colourName(c), new RegExp(n), JSON.stringify(c) + ' is ' + colourName(c));
 // the marked picture: skin where there is no ink, orange on fine lines
 a = art(); rect(a, 20, 20, 23, 180, [0, 0, 0, 255]);
 r = inkCheck(a, W, H, { pxMm, skin: light });
 const px = inkCheckPixels(a, W, H, r, light);
-assert.deepEqual([...px.slice((100 * W + 150) * 4, (100 * W + 150) * 4 + 3)], light.map(Math.round), 'skin round the ink');
+assert.deepEqual([...px.slice((100 * W + 150) * 4, (100 * W + 150) * 4 + 3)], light.map(Math.round), 'skin around the ink');
 assert.deepEqual([...px.slice((100 * W + 21) * 4, (100 * W + 21) * 4 + 3)], [255, 106, 0], 'fine line marked');
-console.log('PASS ink-check-unit: fine lines, tight gaps, faint colours on each skin, names, the size that fixes the lines');
+console.log('PASS ink-check-unit: fine lines, tight gaps, faint colors on each skin, names, the size that fixes the lines');

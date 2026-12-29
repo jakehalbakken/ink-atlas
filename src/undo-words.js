@@ -7,7 +7,7 @@ const same = (a, b) => JSON.stringify(a, steady) === JSON.stringify(b, steady);
 // one tattoo's change, the most telling field first
 const FIELDS = [
   ['pos', 'moving'], ['width', 'resizing'], ['rot', 'turning'], ['img', 'the artwork of'], ['versions', 'the artwork of'],
-  ['wrap', 'the wrap on'], ['bend', 'the wrap on'], ['taper', 'the wrap on'], ['warp', 'the shape of'], ['flip', 'mirroring'], ['imageTopDown', 'flipping'], ['opacity', 'the ink strength of'], ['blend', 'the blend mode of'], ['adjust', 'the colours of'],
+  ['wrap', 'the wrap on'], ['bend', 'the wrap on'], ['taper', 'the wrap on'], ['warp', 'the shape of'], ['flip', 'mirroring'], ['imageTopDown', 'flipping'], ['opacity', 'the ink strength of'], ['blend', 'the blend mode of'], ['adjust', 'the colors of'],
   ['status', null], ['hidden', null], ['locked', null], ['name', 'renaming'], ['group', null], ['note', 'the note on'], ['sittings', 'the sittings for'],
   ['made', 'the artist details of'], ['review', 'the answer on'],
 ];
