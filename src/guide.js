@@ -38,7 +38,7 @@ export function createGuide(o) {
   async function once(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }
   const steps = [
     () => ({
-      title: 'Who is it going on?', text: 'Pick the closest body. You can match it to yours later.',
+      title: 'Who is it going on?', text: 'Four quick steps put a tattoo on a body. Start with the one closest to yours. You can shape it later.',
       body: [el('div', { class: 'seg', role: 'group', 'aria-label': 'Body type' }, ...pick([['male', 'Male'], ['neutral', 'Neutral'], ['female', 'Female']], (f) => o.figure() === f[0], (f) => btn(f[1], () => { o.setFigure(f[0]); draw(); }))),
         el('div', { class: 'g-skins', role: 'group', 'aria-label': 'Skin tone' }, ...pick(o.skins.map((c, i) => [c, i]), (s) => o.skin() === s[1], (s) => btn('', () => { o.setSkin(s[1]); draw(); }, '', { style: `background:${s[0]}`, 'aria-label': `Skin tone ${s[1] + 1}` })))],
       next: 'Next',
@@ -57,7 +57,7 @@ export function createGuide(o) {
     () => ({
       title: 'Now make it yours', text: 'Try these on the body.',
       body: [el('ul', {}, ...[['Move it', 'Drag the tattoo with one finger.'], ['Resize and turn it', 'Two fingers on the tattoo, or drag its dots.'], ['Look around', 'Drag anywhere else. Pinch to zoom.']].map(([b, s]) => el('li', {}, el('b', { text: b }), el('span', { text: s })))),
-        el('p', { text: 'Then Compare shows it before and after, and Share sends it to your artist.' })],
+        el('p', { text: 'Compare shows it before and after, and Share sends it to your artist. Anything confusing? Tell us in More, Send feedback.' })],
       next: 'Done',
     }),
   ];

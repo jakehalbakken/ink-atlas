@@ -161,7 +161,7 @@ body.views-low #views{position:fixed;left:50%;transform:translateX(-50%);top:var
 #foot{position:fixed;left:0;right:var(--layers-w,0px);bottom:var(--kb,0px);display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));pointer-events:none}
 #foot>#empty{pointer-events:auto}#adds[hidden]{display:none}
 #empty .row{gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center}
-#statusSeg{display:grid;grid-template-columns:1fr 1fr;margin:2px 0 4px}#statusSeg .btn{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;color:var(--muted)}#statusSeg .btn svg{flex:none;opacity:.75}#statusSeg .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);box-shadow:0 1px 3px rgba(0,0,0,.25);--st-tick:var(--stencil)}#statusSeg .btn[aria-pressed=true] svg{opacity:1}@media (hover:hover){#statusSeg .btn[aria-pressed=false]:hover{color:var(--text)}}body.comment-only #statusSeg{pointer-events:none}body.comment-only #statusSeg .btn[aria-pressed=false]{display:none}body.comment-only #statusSeg{grid-template-columns:1fr}
+#statusSeg{display:grid;grid-template-columns:1fr 1fr;margin:2px 0 4px}#statusSeg .btn{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;color:var(--muted)}#statusSeg .btn svg{flex:none;opacity:.75}#statusSeg .btn[aria-pressed=true]{background:var(--seg-on);color:var(--text);--st-tick:var(--seg-on)}#statusSeg .btn[aria-pressed=true] svg{opacity:1}@media (hover:hover){#statusSeg .btn[aria-pressed=false]:hover{color:var(--text)}}body.comment-only #statusSeg{pointer-events:none}body.comment-only #statusSeg .btn[aria-pressed=false]{display:none}body.comment-only #statusSeg{grid-template-columns:1fr}
 #bSheetMin{flex:none;width:44px;padding:0;color:var(--muted)}#bSheetMin svg{transition:transform .2s ease}#sheet.min #bSheetMin svg{transform:rotate(180deg)}
 #sheet.min>*:not(.row:first-child),#sheet.min #size,#sheet.min #gap{display:none!important}#sheet.min{overflow:hidden}
 body.ld-opts #sheet>*:not(.row:first-child),body.ld-opts #sheet #size,body.ld-opts #sheet #gap{display:none!important}body.ld-opts #sheet{overflow:hidden}body.ld-opts #bSheetMin svg{transform:rotate(180deg)} /* a Layers line's options are open: the edit panel folds to its name line for the moment */
@@ -193,7 +193,7 @@ body.hands-on #top,body.hands-on #views,body.hands-on #lookMenu,body.hands-on #d
 #clothesPop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #clothesShow{margin:0;font-size:14px;line-height:1.4}
 #posePop{z-index:5;width:340px}
-#posePop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+#posePop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}#poseList h4{margin:18px 2px 8px}#poseList .btn.pose-first,body.simple #posePop:not([data-all]) #poseList .posegrid:not(.pose-more) [data-pose=neutral]{order:0}body:not(.simple) .pose-first,#posePop[data-all] .pose-first{display:none}
 .posegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.posegrid .btn{padding:0 8px;font-size:14px;line-height:1.15}.posegrid .btn{white-space:normal;text-wrap:balance;overflow-wrap:break-word;min-width:0;text-align:center} /* a long pose or garment name takes two lines inside its button instead of running into its edge */
 .posegrid .btn[aria-pressed=true],#posePop .seg .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #motionKind{flex:1;min-height:44px;border-radius:12px;background:var(--fill);color:inherit;border:1px solid var(--line);padding:0 10px}
@@ -307,7 +307,7 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 .acct-form{display:flex;flex-direction:column;gap:10px}.acct-form.inline{flex-direction:row;flex-wrap:wrap;width:100%}.acct-form.inline input{flex:1;min-width:160px}
 .acct input[type=text],.acct input[type=email],.acct input[type=password]{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--fill,rgba(255,255,255,.06));color:inherit;width:100%;box-sizing:border-box}
 .acct input:focus{outline:2px solid var(--stencil);outline-offset:1px}
-.acct-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-md,14px);background:var(--fill,rgba(127,127,127,.14))}.acct-seg .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 10px;border:0;border-radius:calc(var(--r-md,14px) - 3px);background:transparent;color:var(--muted);font-weight:600;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s ease,color .18s ease}.acct-seg .btn[aria-pressed=true]{background:var(--surface-raised,var(--surface-solid));color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.acct-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-md,14px);background:var(--fill,rgba(127,127,127,.14))}.acct-seg .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 10px;border:0;border-radius:calc(var(--r-md,14px) - 3px);background:transparent;color:var(--muted);font-weight:600;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s ease,color .18s ease}.acct-seg .btn[aria-pressed=true]{background:var(--seg-on);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .acct-bar h2{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.acct-back{padding:0 12px 0 4px;gap:4px;color:var(--accent,var(--stencil))}.acct-back::before{content:"";width:10px;height:10px;margin:0 0 0 6px;border-left:2.4px solid currentColor;border-bottom:2.4px solid currentColor;transform:rotate(45deg)}
 .modal .cards.acct-choices,.modal .cards.acct-group{grid-template-columns:1fr}.modal .acct-choices .card{min-height:72px}
 .acct-ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}.acct-row{display:flex;flex-wrap:wrap;gap:8px}.acct-col{display:flex;flex-direction:column;gap:8px}
@@ -328,6 +328,7 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 #refsGrid:empty{display:none}
 .coach-comment{display:none!important}body.comment-only .coach-comment{display:grid!important}body.comment-only .coach-place,body.comment-only #bodyBtn,body.comment-only #add,body.comment-only #drawNew,body.comment-only #empty,body.comment-only .editor-quick,body.comment-only #editorAdvanced,body.comment-only #handles,body.comment-only #planMenu .card:not(#openNew):not(#openRefs),body.comment-only #cAnswers,body.comment-only #cPainted,body.comment-only #cRecover,body.comment-only #cSketch{display:none!important}
 #showSpotBtn[hidden]{display:none}#showSpotBtn.on{background:var(--stencil-soft);color:var(--text)}.i-point::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22black%22%20stroke-width=%221.9%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Ccircle%20cx=%2212%22%20cy=%2212%22%20r=%222.6%22/%3E%3Ccircle%20cx=%2212%22%20cy=%2212%22%20r=%227.2%22/%3E%3Cpath%20d=%22M12%202v2.2M12%2019.8V22M2%2012h2.2M19.8%2012H22%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22black%22%20stroke-width=%221.9%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Ccircle%20cx=%2212%22%20cy=%2212%22%20r=%222.6%22/%3E%3Ccircle%20cx=%2212%22%20cy=%2212%22%20r=%227.2%22/%3E%3Cpath%20d=%22M12%202v2.2M12%2019.8V22M2%2012h2.2M19.8%2012H22%22/%3E%3C/svg%3E")}#spotLayer{position:fixed;inset:0;z-index:4;pointer-events:none}.spotMark{position:fixed;width:0;height:0}.spotMark[hidden]{display:none}.spotMark i{position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;border:3px solid var(--warn,#ffb35c);box-shadow:0 0 0 3px rgba(0,0,0,.35);animation:spotPulse 1s ease-out infinite}.spotMark.mine i{border-color:#fff}.spotMark span{position:absolute;left:22px;top:-12px;padding:2px 8px;border-radius:10px;background:rgba(20,20,26,.85);color:#fff;font:600 13px/20px system-ui,sans-serif;white-space:nowrap}@keyframes spotPulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.4);opacity:.35}}
+#sentBar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);margin-left:calc(var(--layers-w,0px)/-2);z-index:4;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 18px;width:max-content;max-width:calc(100% - 32px - var(--layers-w,0px))}#sentBar p{margin:0 8px 0 0;display:flex;flex-direction:column;min-width:0}#sentBar p span{font-size:13px;color:var(--muted)}body:has(#sheet:not([hidden])) #sentBar{display:none}body:has(#sentBar) #foot{visibility:hidden}@media (max-width:699px){#sentBar{flex-wrap:wrap;justify-content:flex-end;padding:12px;width:calc(100% - 16px);max-width:none;margin:0}#sentBar p{flex:1 1 100%;margin:0 4px 6px}}
 #followBar{position:fixed;left:50%;top:var(--below);transform:translateX(-50%);z-index:7;display:flex;gap:12px;align-items:center;padding:6px 6px 6px 16px;border-radius:999px;font-weight:600}#followBar[hidden]{display:none}.acct-follow{min-height:44px}
 .here-now{min-width:44px;padding:0 4px;gap:0}.here-now[hidden]{display:none}.here-now i{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:-8px;border-radius:15px;background:var(--accent-fill);color:var(--on-accent,#fff);border:2px solid var(--bg,#fff);font:700 14px/1 var(--display);font-style:normal}.here-now i:first-child{margin-left:0}.here-now i.more{background:var(--fill-strong,#666);font-size:12px}.chip b.cmts{position:absolute;bottom:3px;left:3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(20,20,28,.85);border:1px solid var(--line);color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;pointer-events:none}.chip b.cmts.new{background:var(--alert,#e5484d);border-color:var(--alert,#e5484d)}.chip b.peer{position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:11px;background:var(--accent,var(--stencil));color:#fff;font:700 12px/22px system-ui,sans-serif;text-align:center;pointer-events:none}.acct-here-now[hidden]{display:none}
 .acct-btn{position:relative}.acct-badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--alert,#e5484d);color:#fff;font:700 12px/20px system-ui,sans-serif;font-style:normal;text-align:center;pointer-events:none}.acct-badge[hidden]{display:none}
@@ -386,7 +387,9 @@ body:has(#scanBar:not([hidden])) #foot{visibility:hidden}
 #coach .btn{min-height:50px;font-size:17px}
 #coach:not([hidden]){animation:ia-fade .25s ease-out}
 #empty{flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 18px}#empty b{font:600 17px/1.25 var(--body)}#empty span{font-size:13px;color:var(--muted)}
-#toast{position:fixed;left:50%;top:var(--below);transform:translateX(-50%);padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:6;border-radius:999px}
+#toast{position:fixed;left:50%;top:var(--below);transform:translateX(-50%);width:max-content;padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:6;border-radius:18px;text-wrap:pretty}
+/* Before and after has the body to itself, with its own Done */
+body.comparing :is(#layersDock,#dock,#foot){visibility:hidden!important;pointer-events:none!important}#baDone{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-width:120px;pointer-events:auto}
 /* a message never takes a tap meant for what is under it (the last Share card, a Layers line); only its own button does (2026-11-20) */
 #toast{pointer-events:none}#toast button{pointer-events:auto}
 /* the iPad zooms the whole page in on a text box under 16px: no field anywhere, in any panel, is smaller (2026-11-20) */
@@ -438,7 +441,9 @@ body:has(.scrim:not([hidden])) #toast{top:auto;bottom:calc(16px + var(--kb,0px) 
 @media (max-width:699px){body:has(#sheet:not([hidden])) #layersDock.rail{display:none!important}
   /* on a phone the bars across the top take the full width and sat over the rail's Add and Procreate buttons: the rail steps aside while one is open (2026-11-20) */
   body:has(#tapeBar:not([hidden])) #layersDock,body:has(#pinBar:not([hidden])) #layersDock,body:has(#selfBar:not([hidden])) #layersDock,body:has(#painBar:not([hidden])) #layersDock,body:has(#roomBar:not([hidden])) #layersDock,body:has(#tapPlaceBar:not([hidden])) #layersDock,body:has(#suggestBar:not([hidden])) #layersDock,body:has(#followBar:not([hidden])) #layersDock{visibility:hidden;pointer-events:none}
-  body:has(.pop:not([hidden]):not(#bodyMatch):not(#spotPop)) #layersDock,body:has(#lookMenu:not([hidden])) #layersDock,body:has(#inkLook:not([hidden])) #layersDock{visibility:hidden;pointer-events:none}}
+  body:has(.pop:not([hidden]):not(#bodyMatch):not(#spotPop)) #layersDock,body:has(#lookMenu:not([hidden])) #layersDock,body:has(#inkLook:not([hidden])) #layersDock{visibility:hidden;pointer-events:none}
+  /* and the tattoo's panel too, or its buttons show through and round the edges of the one on top */
+  body:has(.pop:not([hidden]):not(#bodyMatch):not(#spotPop)) #dock,body:has(#lookMenu:not([hidden])) #dock{visibility:hidden;pointer-events:none}}
 @media (max-width:520px){#views .btn{min-width:44px;padding:0 9px}#views #full{font-size:0;gap:0;width:44px;min-width:44px;padding:0;justify-content:center}#views #full::before{margin:0}}
 /* Phones: the pain map and open skin bars take the tattoo list's place at the bottom while they
    are on, so the head, neck and chest stay in view. */
@@ -477,6 +482,7 @@ body:has(.scrim:not([hidden])) #toast{top:auto;bottom:calc(16px + var(--kb,0px) 
 .i-photo::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224.5%22%20width%3D%2218%22%20height%3D%2215%22%20rx%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2210%22%20r%3D%221.8%22%2F%3E%3Cpath%20d%3D%22m21%2016-5-5-8.5%208.5%22%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224.5%22%20width%3D%2218%22%20height%3D%2215%22%20rx%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2210%22%20r%3D%221.8%22%2F%3E%3Cpath%20d%3D%22m21%2016-5-5-8.5%208.5%22%2F%3E%3C%2Fsvg%3E")}
 /* The edit sheet: quick actions as tiles with a glyph over the word, like the iPad's own action rows;
    slider labels say their value. */
+.height-row{display:grid;grid-template-columns:1fr auto;align-items:center}.height-row ink-slider{grid-column:1/-1}.height-row #hText{padding:0 2px 0 12px;color:var(--text);font-variant-numeric:tabular-nums;min-height:44px;margin:-10px 0}
 .lbl-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lbl-row .val{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
 .i-warp::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%206.5c5.3-3.4%2010.7%203.4%2016%200v11c-5.3%203.4-10.7-3.4-16%200z%22%2F%3E%3Cpath%20d%3D%22M4%2012c5.3-3.4%2010.7%203.4%2016%200%22%2F%3E%3Cpath%20d%3D%22M9.4%205.2v11.4M14.6%207.4v11.4%22%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%206.5c5.3-3.4%2010.7%203.4%2016%200v11c-5.3%203.4-10.7-3.4-16%200z%22%2F%3E%3Cpath%20d%3D%22M4%2012c5.3-3.4%2010.7%203.4%2016%200%22%2F%3E%3Cpath%20d%3D%22M9.4%205.2v11.4M14.6%207.4v11.4%22%2F%3E%3C%2Fsvg%3E")}
 #sheet .editor-quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:stretch}
@@ -539,6 +545,8 @@ body:has(.scrim:not([hidden])) #toast{top:auto;bottom:calc(16px + var(--kb,0px) 
 .modal .card b{font:600 15px/1.25 var(--body)}.modal .card span{font-size:13px;line-height:1.3}.seg .btn.working{cursor:progress;color:var(--accent);animation:growing 1s ease-in-out infinite alternate}@keyframes growing{to{opacity:.55}}@media (prefers-reduced-motion:reduce){.seg .btn.working{animation:none;opacity:.7}}.card.working{cursor:progress}.card.working span{color:var(--accent)}.card.working b{opacity:.7}
 @media (hover:hover){.modal .card:hover{background:var(--fill)}}.modal .card:active{background:var(--stencil-soft)}
 .modal .shHead{margin:12px 4px -6px}
+/* an odd one out at the end of a two-column group takes the whole row, so no line stops half way */
+@media (min-width:700px){body:not(.simple) .modal .cards:not(.acct-choices)>.card:nth-child(odd of :not([hidden])):not(:has(~.card:not([hidden]))),body.simple .modal .cards:not(.acct-choices)>.card:nth-child(odd of :not([hidden],.adv)):not(:has(~.card:not([hidden],.adv))),body.simple #share[data-all] .cards>.card:nth-child(odd of :not([hidden])):not(:has(~.card:not([hidden]))){grid-column:1/-1}body.simple #share[data-all] .cards>.card:nth-child(even of :not([hidden])){grid-column:auto}}
 /* Motion, the way the iPad moves: short springs, interruptible, all off with Reduce Motion (below).
    Only opacity and the separate translate property animate: the transform a panel uses to centre
    itself is never touched, and nothing is ever smaller than its 44 pt while it arrives. */
@@ -628,10 +636,9 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
   </div>
   <button class="btn" id="plainBody" type="button">Reset to plain body</button>
   <section class="sec"><h5>Shape</h5>
-  <div class="lbl">Muscle: less to more<ink-slider id="rMuscle" min="0" max="100" default="50" origin="50" aria-label="Muscle"></ink-slider></div>
-  <div class="lbl">Weight: lighter to heavier<ink-slider id="rWeight" min="0" max="100" default="50" origin="50" aria-label="Weight"></ink-slider></div>
-  <div class="lbl">Height, used for real-world sizes<ink-slider id="rHeight" min="150" max="205" step="1" aria-label="Height"></ink-slider></div>
-  <button class="btn quiet" id="hText" type="button" aria-label="Height: type your own height" style="font-variant-numeric:tabular-nums;align-self:flex-start"></button>
+  <div class="lbl">Muscle<ink-slider id="rMuscle" min="0" max="100" default="50" origin="50" aria-label="Muscle"></ink-slider></div>
+  <div class="lbl">Weight<ink-slider id="rWeight" min="0" max="100" default="50" origin="50" aria-label="Weight"></ink-slider></div>
+  <div class="lbl height-row"><span>Height</span><button class="btn quiet" id="hText" type="button" aria-label="Height: type your own height"></button><ink-slider id="rHeight" min="150" max="205" step="1" aria-label="Height"></ink-slider></div>
   <button class="btn" id="measureMeBtn" type="button">Measure me with a tape</button>
   </section>
   <section class="sec"><h5>From your photos and scans</h5>
@@ -686,7 +693,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 
 <div id="findPop" class="pop glass" role="dialog" aria-label="Find a tool" hidden>
   <div class="pophead"><h3>Find a tool</h3><button class="btn" type="button" data-close="findPop">Done</button></div>
-  <input id="findQ" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type what you want to do, like stencil or erase" aria-label="Find a tool">
+  <input id="findQ" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Stencil, erase, print…" aria-label="Find a tool">
   <div id="findList" role="list"></div>
   <p class="tip" id="findNone" hidden>Nothing by that name. Try another word, like size, print, hair or pose.</p>
 </div>
@@ -808,7 +815,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
       <span id="gap" hidden></span>
       <button class="btn quiet ico i-trash" id="bDelTop" type="button" aria-label="Remove tattoo" title="Remove tattoo"></button>
       <button class="btn quiet ico" id="bSheetMin" type="button" aria-expanded="true" aria-label="Fold the panel down" title="Fold the panel down"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-      <button class="btn primary" id="bDone" type="button">Done</button>
+      <button class="btn" id="bDone" type="button">Done</button>
     </div>
     <div class="seg st-seg" id="statusSeg" role="group" aria-label="This tattoo is"><button class="btn" id="bOnSkin" type="button" data-status="existing" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".9"/><path d="m8 12.5 2.6 2.6L16.2 9.5" fill="none" stroke="var(--st-tick,var(--surface-solid))" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>On my skin</span></button><button class="btn" id="bPlanned" type="button" data-status="planned" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.6"/></svg><span>Planned</span></button></div>
     <div class="row" id="lostRow" hidden><span id="lostText">This picture was lost. Its place and size are kept.</span><button class="btn primary" id="bReplacePic" type="button">Replace picture</button><button class="btn" id="bLookAgain" type="button">Look again</button></div>
@@ -976,7 +983,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 <button class="card i-spark" id="openNew"><b>New to try</b><span>The newest features and where to find them.</span></button>
 <button class="card i-point" id="openGuide" type="button"><b>Show me how it works</b><span>A tattoo on the body in four taps.</span></button>
 <button class="card i-shield" id="openData" type="button"><b>Privacy and your data</b><span>What is kept, where, and how to delete it.</span></button>
-<button class="card i-chat" id="openReport" type="button"><b>Report a problem</b><span>Opens an email to us, with the version and your device in it.</span></button>
+<button class="card i-chat" id="openReport" type="button"><b>Send feedback</b><span>What works, what is confusing, what broke. Opens an email to us.</span></button>
 <button class="card i-check" id="checkVersion" type="button"><b>Which version this is</b><span id="versionWord">Tap to look for a newer one.</span></button>
 </div>
 </div></div>
@@ -1012,7 +1019,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 <div id="share" class="scrim" hidden>
   <div class="modal glass" role="dialog" aria-labelledby="shTitle">
     <header><h2 id="shTitle">Share</h2><button class="btn" type="button" data-close="share">Done</button></header>
-    <div class="cards" id="linkCards"><button class="card i-link" id="cLink" type="button" hidden><b>Send to someone</b><span>A link to a copy they can keep in their own account.</span></button></div>
+    <div class="cards" id="linkCards"><button class="card i-link" id="cLink" type="button" hidden><b>Send to someone</b><span>A link that opens your tattoos on their phone, tablet or computer. No account needed to look.</span></button></div>
     <h3 class="shHead">Ask and agree</h3>
     <div class="cards">
       <button class="card i-approve" id="cApprove" type="button"><b>Ask for approval</b><span>Choose up to 20 planned tattoos for someone to approve or ask you to change.</span></button>
@@ -1064,7 +1071,7 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
       <button class="card i-doc" id="cV47Source" type="button" hidden><b>Save the old app's original file</b><span>The project exactly as it came from the old Ink Atlas.</span></button>
       <button class="card i-doc" id="cV47" type="button"><b>Copy for the old Ink Atlas</b><span>A file the first version of Ink Atlas can open.</span></button>
     </div></details>
-    <button class="btn quiet" id="cRestore" type="button">Open a backup file, including one from the old Ink Atlas</button>
+    <button class="btn quiet" id="cRestore" type="button">Open a backup file</button>
     <button class="btn quiet" id="cRecover" type="button">Find my saves</button>
   </div>
 </div>

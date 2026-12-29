@@ -128,6 +128,9 @@ function learnt(k) { taught.add(k); try { localStorage.setItem(TAUGHT_KEY, JSON.
 
 // a feature that needs the account's email sender is listed only once that is switched on
 const NEW_FEATURES = ALL_FEATURES.filter((f) => !f.needs || (f.needs === 'emailCodes' && emailCodes));
+// someone whose first visit was the guided one is only shown what came after it: hundreds of updates to an app they
+// have never seen mean nothing to them (2026-12-29). Kept per device in ia-first; every older device has the whole list.
+const featuresHere = () => { let since = ''; try { since = localStorage.getItem('ia-first') || ''; } catch (_) { /* private mode */ } return since ? NEW_FEATURES.filter((f) => f.date > since) : NEW_FEATURES; };
 // comments pinned to the body, and the tattoo whose "Ask for a change" box is open (used early by renderUI)
 const pins = { on: false, pending: null, open: null, els: new Map(), ids: '', list: false, filter: 'open', forTattoo: null, find: '' };
 let changeFor = null;
@@ -2125,7 +2128,7 @@ function renderSheet() {
   const ink = !commentOnly && !t.locked && !lost ? inkShareOf(t) : null, padded = !!ink && (ink.w < 0.96 || ink.h < 0.96);
   $('#trimRow').hidden = !padded;
   if (padded) { const s = inchesOf(t); $('#trimText').textContent = `The ink is ${(s.w * ink.w).toFixed(1)} × ${(s.h * ink.h).toFixed(1)} in; empty space round it makes it read ${s.w.toFixed(1)} × ${s.h.toFixed(1)}.`; }
-  $('#moveTip').textContent = commentOnly?'You can say yes or ask for a change, pin a comment under Preview, Comments, and add reference pictures. Only people who can edit can move tattoos.':tapPlaceId?'Tap a spot on the body to place this tattoo. Drag or pinch to adjust the view first.':t.status==='existing'?'Already on you, so fingers on the body won\'t move it. The size, turn and nudge controls here still fine-tune it.':t.locked?'Locked in place: fingers on the body won\'t move it, and everything in this panel still works.':isWrap(t)&&!taught.has('wrapMove')?`Drag it sideways to turn it round your ${/leg/.test(wrapInfo(t).L.key)?'leg':'arm'}, up or down to slide it along. Grab it anywhere, even round the back.`:taught.has('move')?'':'Drag the tattoo to move it. Drag the corner to resize, the dot above to turn. Two fingers on it do both.';
+  $('#moveTip').textContent = commentOnly?'You can say yes or ask for a change, pin a comment under Preview, Comments, and add reference pictures. Only people who can edit can move tattoos.':tapPlaceId?'Tap a spot on the body to place this tattoo. Drag or pinch to adjust the view first.':t.status==='existing'?'Already on you, so fingers on the body won\'t move it. The size, turn and nudge controls here still fine-tune it.':t.locked?'Locked in place: fingers on the body won\'t move it, and everything in this panel still works.':isWrap(t)&&!taught.has('wrapMove')?`Drag it sideways to turn it round your ${/leg/.test(wrapInfo(t).L.key)?'leg':'arm'}, or along to slide it.`:taught.has('move')?'':'Drag it to move it. The square resizes, the dot turns. Two fingers do both.';
 }
 function renderBody() {
   if (typeof scanButtons === 'function') scanButtons();
@@ -2157,6 +2160,9 @@ function toastTime(msg, action, ms = 5200) {
 // "Cannot destructure property ... as it is undefined").
 let preloadFailAt = 0;
 function couldNot(what, e) { return couldNotText(what, Date.now() - preloadFailAt < 4000 ? Object.assign(new Error(WHY.update), { plain: true }) : e); }
+// a message about the last thing is put away the moment another tool is opened, so it never sits over the new one; one
+// with a button of its own (Undo, Find my saves) stays its time
+document.addEventListener('click', (e) => { const t = $('#toast'); if (t && !t.hidden && !t.querySelector('button') && e.target.closest('.sm-menu .btn,#lookMenu .btn,#top .toolbar .btn,#views .btn')) t.hidden = true; }, true);
 function toast(msg, action, fn, ms = 5200) {
   if (typeof workDone === 'function') workDone();
   if (!action && typeof msg === 'string' && (msg.endsWith(WHY.update) || msg.endsWith(WHY.load))) { action = 'Reload'; fn = () => { updateReady = true; reloadForUpdate(); }; ms = Math.max(ms, 12000); }
@@ -3564,6 +3570,7 @@ function drawFrame() {
   try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk()); } finally { if (put) put(); }
 }
 /* ---------- poses ---------- */
+const POSE_FIRST = ['relaxedSides', 'raisedBoth', 'doubleBiceps', 'reachForward', 'twist', 'seated', 'squat'];
 // The body poses in the main view; ink follows and can still be placed. Nothing is saved.
 {
   const list = $('#poseList');
@@ -3572,6 +3579,9 @@ function drawFrame() {
     if (group !== 'Standing') { const h = document.createElement('h4'); h.textContent = group; list.append(h); }
     const grid = document.createElement('div'); grid.className = 'posegrid'; list.append(grid);
     for (const k of keys) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.dataset.pose = k; b.textContent = POSE_CATALOG[k].label; grid.append(b); }
+    // the simple screen starts with the handful people ask for (POSE_FIRST); every other one is a tap away
+    if (group === 'Standing') for (const k of POSE_FIRST) { const b = document.createElement('button'); b.className = 'btn pose-first'; b.type = 'button'; b.dataset.poseFirst = k; b.textContent = POSE_CATALOG[k].label; grid.append(b); }
+    else { grid.classList.add('pose-more'); grid.previousElementSibling.classList.add('pose-more'); }
   }
   for (const [k, m] of Object.entries(MOTION_CATALOG)) { const o = document.createElement('option'); o.value = k; o.textContent = m.label; $('#motionKind').append(o); }
 }
@@ -3581,6 +3591,7 @@ function renderPose() {
   $('#poseBtn').textContent = poseView.active || m.playing ? 'Pose: ' + poseLabel() : 'Pose';
   $('#poseBtn').setAttribute('aria-expanded', String(!$('#posePop').hidden));
   document.querySelectorAll('#poseList [data-pose]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pose === k)));
+  document.querySelectorAll('#poseList [data-pose-first]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.poseFirst === k)));
   $('#motionKind').value = m.kind; $('#motionPlay').textContent = m.playing ? 'Pause' : 'Play'; $('#motionPlay').setAttribute('aria-pressed', String(m.playing));
   document.querySelectorAll('#posePop [data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.speed === m.speed)));
   if (!scrubbing) $('#motionScrub').value = k === 'motion' ? Math.round(m.phase * 100) : 0;
@@ -3592,7 +3603,7 @@ function afterPoseChange() { spotCache.clear(); const t = sel(); if (t && !gest)
 $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); toggle('#lightPop', false); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#posePop'); renderPose(); });
 // poses that bend an elbow or a knee well past straight, for New to try
 const BENT_JOINT = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'squat', 'seated', 'kneeLeft', 'kneeRight']);
-$('#poseList').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
+$('#poseList').addEventListener('click', (e) => { const q = e.target.closest('[data-pose-first]'); if (q) { $(`#poseList [data-pose="${q.dataset.poseFirst}"]`).click(); return; } const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
 $('#motionKind').addEventListener('change', () => {
   const kind = $('#motionKind').value;
   if (['jacks', 'press', 'stretch'].includes(kind)) markTried('armLift');
@@ -4242,12 +4253,12 @@ setSkinIris(eyes ? EYE_COLOURS[eyes] : null); renderEyes();
 let quietTry = false; // settings arriving from the account tick nothing in New to try
 function markTried(id) { if (quietTry || tried.has(id)) return; tried.add(id); writeTried(tried); renderNew(); }
 function renderNew() {
-  const n = untriedCount(tried, NEW_FEATURES); $('#newBtn').hidden = n === 0;
+  const here = featuresHere(), n = untriedCount(tried, here); $('#newBtn').hidden = n === 0;
   if (!$('#newPop').hidden) { let more = false; for (const f of NEW_FEATURES) if (!newSeen.has(f.id)) { newSeen.add(f.id); more = true; } if (more) writeSeen(newSeen); }
-  const u = unseenCount(tried, newSeen, NEW_FEATURES); $('#newCount').textContent = String(u); $('#newCount').hidden = u === 0;
+  const u = unseenCount(tried, newSeen, here); $('#newCount').textContent = String(u); $('#newCount').hidden = u === 0;
   $('#newBtn').setAttribute('aria-label', `New to try, ${n} not tried yet` + (u ? `, ${u} new` : '')); $('#newBtn').setAttribute('aria-expanded', String(!$('#newPop').hidden));
   if ($('#newPop').hidden) return;
-  $('#newList').replaceChildren(...ordered(tried, NEW_FEATURES).map((f) => {
+  $('#newList').replaceChildren(...ordered(tried, here).map((f) => {
     const done = tried.has(f.id);
     const tick = el('button', { class: 'tick', type: 'button', role: 'checkbox', 'aria-checked': String(done), 'aria-label': (done ? 'Tried: ' : 'Not tried yet: ') + f.title, onclick: () => { if (tried.has(f.id)) tried.delete(f.id); else tried.add(f.id); writeTried(tried); renderNew(); } });
     const text = el('div', {}, el('b', { text: f.title }), el('small', { text: f.how }));
@@ -4340,7 +4351,10 @@ const SHOW = {
   newName: () => ['#views', 'Ink Atlas is called Ink It Through now. Everything you made is where you left it.'],
   simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
   guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
-  report: () => { toggle('#planMenu', true); return ['#openReport', 'Say what went wrong, then Open the email. It shows every line that goes with it, and none of your tattoos or photos do.']; },
+  report: () => { toggle('#planMenu', true); return ['#openReport', 'Say what you think, then Open the email. It shows every line that goes with it, and none of your tattoos or photos do.']; },
+  cleanPanel: () => { if (!needTattoo()) return null; return ['#rSize', 'Size is right here now. Drag it, or drag the square on the tattoo.']; },
+  compareLine: () => { showLook(true); return ['#baBtn', 'Before / after starts with the line through your planned tattoo. Drag it either way, and Done at the bottom puts it away.']; },
+  sentLink: () => { toggle('#share', true); return ['#cLink', 'Send to someone makes a link. On a new device it opens straight on the body, with no account needed to look.']; },
   yourData: () => { toggle('#planMenu', true); return ['#openData', 'What is kept and where, with a way to delete your face photo, your body scan, links you sent and your account.']; },
   offline: () => { toggle('#planMenu', true); return ['#offlineCard', 'This line says whether Ink It Through is ready to open and work here with no internet. Tap it for what works offline.']; },
   whichVersion: () => { toggle('#planMenu', true); return ['#checkVersion', 'This line says when the copy you have open was made. Tap it to look for a newer one.']; },
@@ -4715,7 +4729,10 @@ renderNew();
 $('#baBtn').addEventListener('click', () => {
   if (beforeAfter.on) { beforeAfter.set(false); return; }
   if (!plannedShown().length) { toast(hiddenWhy(true) || 'Nothing planned to compare yet. Mark a tattoo as Planned to see it here.'); return; }
-  beforeAfter.set(true); toast('Left: your skin now. Right: with your planned tattoos. Drag the line to compare.');
+  // the line starts down the middle of a planned tattoo, so both halves show the difference at once: at
+  // the middle of the screen the tattoo could sit wholly on the Now side and simply vanish (2026-12-29)
+  const t = sel() && plannedShown().includes(sel()) ? sel() : plannedShown()[0], q = t && screenOf(new V3(...t.pos)), r = $('#stage').getBoundingClientRect();
+  beforeAfter.set(true, q && q.x > r.left + 60 && q.x < r.right - 60 ? (q.x - r.left) / r.width : 0.5);
 });
 /* ---------- ask for approval ---------- */
 // A page for your artist or client: each planned tattoo on the body, its artwork and real size,
@@ -9332,26 +9349,33 @@ function startSimple(opened) {
   simple = createSimple({
     el, onLayout: placeChrome, closePanels: () => { closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false); },
     compare: [
-      { icon: 'ba', title: 'Before and after', sub: 'Drag a line between now and planned', run: click('#baBtn'), on: () => beforeAfter.on },
-      { icon: 'target', title: 'Try other spots', sub: 'The same tattoo on 20 places', run: onTattoo('#bSpots') },
+      { icon: 'ba', title: 'Before and after', sub: 'Slide between now and planned', run: click('#baBtn'), on: () => beforeAfter.on },
+      { icon: 'body', title: 'Try other spots', sub: 'The same tattoo on 20 places', run: onTattoo('#bSpots') },
       { icon: 'three', title: 'Three sizes', sub: 'Smaller, as it is and bigger', run: () => { closePanels(); if (!needTattoo()) return; toggle('#share', true); const c = $('#cSizes'); simple.reveal(c); c.scrollIntoView({ block: 'center' }); c.click(); } },
       { icon: 'age', title: 'How it ages', sub: 'Healed, 10 and 20 years on', run: click('#ageBtn') },
-      { icon: 'photo', title: 'On a photo of me', sub: 'Your tattoos on your own picture', run: click('#onPhotoBtn') },
-      { icon: 'stack', title: 'Other layouts', sub: 'Keep versions of the plan side by side', run: click('#openPlanning') },
+      { icon: 'photo', title: 'On your own skin', sub: 'Through the camera, or on a photo', run: onTattoo('#bTryOn') },
     ],
+    // the four looks people reach for sit side by side at the top, then making art, their work, and help
     more: [
-      { icon: 'eye', title: 'Preview', sub: 'Poses, clothes, light, pain map, tape', run: () => { closePanels(); showLook(true); } },
-      { icon: 'plan', title: 'Plan', sub: 'Projects, layers, notes, references', run: click('#projectsBtn') },
-      { icon: 'pencil', title: 'Procreate', run: click('#drawNew') },
-      { icon: 'brush', title: 'Draw on the skin', run: click('#drawSkin') },
-      { icon: 'paste', title: 'Paste a picture', run: click('#pasteArt') },
+      [
+        { icon: 'pose', title: 'Pose', run: click('#poseBtn') },
+        { icon: 'clothes', title: 'Clothes', run: click('#clothesBtn') },
+        { icon: 'pain', title: 'Pain map', run: click('#painBtn') },
+        { icon: 'eye', title: 'More looks', label: 'More looks: light, tape measure, open skin and more', run: () => { closePanels(); showLook(true); } },
+      ],
       '-',
-      { icon: 'find', title: 'Find a tool', run: () => openFind(true) },
-      { icon: 'spark', title: 'New to try', run: () => { closePanels(); openNew(true); } },
+      { icon: 'brush', title: 'Draw on the skin', run: click('#drawSkin') },
+      { icon: 'pencil', title: 'Procreate', run: click('#drawNew') },
+      '-',
+      { icon: 'folder', title: 'Projects', run: click('#openProjects') },
+      { icon: 'plan', title: 'Plan', sub: 'Layouts, notes and references', run: click('#projectsBtn') },
+      '-',
+      { icon: 'chat', title: 'Send feedback', run: () => { closePanels(); openReport(); } },
       { icon: 'point', title: 'Show me how it works', run: () => { closePanels(); guide.open(); } },
-      { icon: 'chat', title: 'Report a problem', run: () => { closePanels(); openReport(); } },
       { icon: 'shield', title: 'Privacy and your data', run: () => { markTried('yourData'); yourData.open(); } },
       '-',
+      { icon: 'spark', title: 'New to try', show: () => untriedCount(tried, featuresHere()) > 0, run: () => { closePanels(); openNew(true); } },
+      { icon: 'find', title: 'Find a tool', run: () => openFind(true) },
       { icon: 'layers', id: 'moreAll', title: 'Show every tool', run: () => { simple.set(false); toast('Every tool is showing. Plan > Simple screen puts the short version back.'); } },
     ],
     onChange: (on) => { const b = $('#simpleCard'); if (b) { b.setAttribute('aria-checked', String(on)); $('#simpleWord').textContent = on ? 'On. Add, place, compare and share. Everything else is under More.' : 'Off. Every tool is on the screen.'; } },
@@ -9409,7 +9433,7 @@ function startSimple(opened) {
       if (fresh) noUndo(); markTried('guide');
       if (!placed) { select(null); fullBody(0.25); } else { layersDock.setOpen(innerWidth >= LD_WIDE); const t = state.tattoos.find((x) => x.id === mine); if (t) { selectedId = t.id; renderUI(); requestAnimationFrame(() => userFocus(t)); } }
       // nothing is new to someone who has only just arrived: the count starts with the next update
-      if (fresh) { for (const f of NEW_FEATURES) newSeen.add(f.id); writeSeen(newSeen); renderNew(); }
+      if (fresh) { try { localStorage.setItem('ia-first', new Date().toISOString().slice(0, 10)); } catch (e) { /* no storage */ } for (const f of NEW_FEATURES) newSeen.add(f.id); writeSeen(newSeen); renderNew(); }
       flushSave();
     },
   });
