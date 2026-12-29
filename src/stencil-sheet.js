@@ -150,7 +150,7 @@ export function createStencilSheet(C) {
   }
   const sizes = () => ui.items.map((i) => { const z = C.sizeOf(i.id); return z.w.toFixed(3) + 'x' + z.h.toFixed(3); }).join();
   // while a finger sizes the tattoo on the body, the paper keeps up with the lines it has
-  function follow() { if (!ui.open || !ui.items.every((i) => C.tattoo(i.id))) return; const s = sizes(); if (s === lastSizes) return; lastSizes = s; show(); soonTrace(260); }
+  function follow() { if (!ui.open) return; if (!ui.items.every((i) => C.tattoo(i.id))) { refresh(); return; } const s = sizes(); if (s === lastSizes) return; lastSizes = s; show(); soonTrace(260); }
   function changed() { keep(); if (!L.SHEETS[setup.paper]) setup.paper = 'letter'; ui.page = 0; show(); soonFiles(); }
 
   /* ---------- the lines ---------- */
@@ -451,7 +451,7 @@ export function createStencilSheet(C) {
       else { G.on = true; G.it.deg = L.catchTurn(G.deg + (Math.atan2(q.y - G.cy, q.x - G.cx) - G.from) * 180 / Math.PI); }
       show();
     });
-    const end = (e) => { const G = ui.gest; if (!G || G.id !== e.pointerId) return; ui.gest = null; ui.h = ui.v = false; if (e.type === 'pointercancel' && G.on) { if (G.kind === 'move') Object.assign(G.it, { x: G.x, y: G.y }); else if (G.kind === 'turn') G.it.deg = G.deg; } if (G.on && G.kind !== 'pan') { moved(); } else paint(); };
+    const end = (e) => { const G = ui.gest; if (!G || G.id !== e.pointerId) return; ui.gest = null; ui.h = ui.v = false; if (e.type === 'pointercancel' && G.on) { if (G.kind === 'move') Object.assign(G.it, { x: G.x, y: G.y }); else if (G.kind === 'turn') G.it.deg = G.deg; } if (G.on && G.kind !== 'pan') moved(); else { paint(); if (!files) soonFiles(); } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('keydown', (e) => { // on the paper the keys move the stencil there, not the tattoo on the body
       if (e.metaKey || e.ctrlKey || e.altKey) return; const it = active(), d = e.shiftKey ? 10 : 1, k = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];

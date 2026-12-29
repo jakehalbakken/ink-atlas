@@ -2441,7 +2441,7 @@ async function openStencilSheet(id = null) {
     if (!stencilSheet) stencilSheet = m.createStencilSheet({
       el, host: $('#viewport'), toast, markTried, saveFile, openPad, onLayout: () => { placeChrome(); needsRender = true; },
       tattoo: (q) => state.tattoos.find((x) => x.id === q) || null, planned: () => state.tattoos.filter((x) => x.status !== 'existing' && !x.hidden), commentOnly: () => document.body.classList.contains('comment-only'),
-      sizeOf: (q) => { const x = shownSize(state.tattoos.find((y) => y.id === q)), w = x.width * 1000 * state.heightCm / 175; return { w, h: w / x.aspect }; },
+      sizeOf: (q) => { const y0 = state.tattoos.find((y) => y.id === q); if (!y0) return { w: 1, h: 1 }; const x = shownSize(y0), w = x.width * 1000 * state.heightCm / 175; return { w, h: w / x.aspect }; },
       artKey: (q) => { const x = state.tattoos.find((y) => y.id === q); return [x.img, x.imageTopDown === false ? 0 : 1, x.flip ? 1 : 0, x.aspect.toFixed(4), warpKey(warpOf(x))].join('|'); },
       stencil: stencilFor, bindSize: (s) => slider(s, sizeBySlider), sizeToSlider: sliderOfSize, sliding: () => slideSnap,
       closePanels: () => { closePanels(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#spotPop', false); toggle('#preview', false); if (tapPlaceId) tapPlaceId = null; if (tape.on) tapeOff(); if (pain.on) painOff(); if (room && room.on) roomDone(); if (selfV.mode) selfOff(); if (beforeAfter.on) beforeAfter.set(false); showStencil(false); },
