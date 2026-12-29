@@ -1,10 +1,10 @@
 // The maths of lifting a tattoo off a photo (src/photo-cut.js) and fitting the body to photos
-// (src/photo-fit.js), on made-up pictures: skin with uneven light keeps only the ink, an arm in front of
+// (src/photo-solve.js), on made-up pictures: skin with uneven light keeps only the ink, an arm in front of
 // the body keeps the loop to the arm, a piece moved and turned is found again and a different one is not,
 // specks go and dots stay, and a photo of a differently built body is fitted from its joints and outline.
 import assert from 'node:assert/strict';
 import { loopMask, onePart, inkInLoop, shifted, lineUp, blend, despeckle, inkBox } from '../../src/photo-cut.js';
-import { fitPhotos, drawIds, jointAt, project, wholeLimb } from '../../src/photo-fit.js';
+import { fitPhotos, drawIds, jointAt, project, wholeLimb } from '../../src/photo-solve.js';
 import { createRestRig, skinPose } from '../../src/pose.js';
 { // the loop
   const m = loopMask([[2, 2], [8, 2], [8, 8], [2, 8]], { x: 0, y: 0, w: 10, h: 10 }); assert.equal(m.reduce((a, b) => a + b, 0), 36, 'a square loop holds its own pixels');

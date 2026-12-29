@@ -1,7 +1,7 @@
 // Match photos of me: the body takes your shape from photos of you, and the tattoos you already have go on
 // it from the same photos (rebuilt 2026-12-29 after Jake: "right now the match photos is very terrible").
 //
-// One screen beside the body. Photos in, the body fits itself to all of them at once (photo-fit.js in a
+// One screen beside the body. Photos in, the body fits itself to all of them at once (photo-solve.js in a
 // worker), then circling a tattoo on a photo lifts it off, lays it flat (photo-cut.js) and puts it on the
 // body, where it is dragged, sized and turned like any other. The same tattoo circled on another photo is
 // joined on. A photo of only an arm or a leg is told which part it is and its two ends. Everything runs on
@@ -12,7 +12,7 @@ import { loadSkinFinder, releaseSkinFinder, maskAt } from './on-photo.js';
 import { mirrorPoints, exifFocal35 } from './photo-pose.js';
 import { createRestRig, skinPose } from './pose.js';
 import { INDEX } from './mesh.js';
-import { drawIds, scaleCamera, wholeLimb, PARTS } from './photo-fit.js';
+import { drawIds, scaleCamera, wholeLimb, PARTS } from './photo-solve.js';
 import { loopMask, onePart, inkInLoop, layFlat, shifted, lineUp, blend, despeckle, inkBox } from './photo-cut.js';
 import { inkFromDarkening } from './layer-ops.js';
 import { UV_MARGIN } from './decal.js';
@@ -69,7 +69,7 @@ export function createPhotoMe(api) {
     const id = ++jobs;
     if (worker) { worker.terminate(); worker = null; }
     return new Promise((res, rej) => {
-      const w = worker = new Worker(new URL('./photo-fit-worker.js', import.meta.url), { type: 'module' });
+      const w = worker = new Worker(new URL('./photo-solve-worker.js', import.meta.url), { type: 'module' });
       const end = (fn, v) => { w.terminate(); if (worker === w) worker = null; fn(v); };
       w.onmessage = (e) => { if (id !== jobs) return; const d = e.data; if (d.progress != null) onProgress(d.progress); else if (d.done) end(res, d.done); else end(rej, new Error(d.error)); };
       w.onerror = (e) => end(rej, new Error(e.message || 'The fit stopped.'));

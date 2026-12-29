@@ -2,7 +2,7 @@
 // at a random side, tilt and distance, the two ends marked about 1 cm off and the side picked to the nearest
 // of the four. How far from its true spot does the skin in the middle of the picture land?
 // node part-many.mjs [cases a limb] [seed]
-import { fitPhotos, drawIds, jointAt, project, PARTS, FACING, wholeLimb } from '../../../src/photo-fit.js';
+import { fitPhotos, drawIds, jointAt, project, PARTS, FACING, wholeLimb } from '../../../src/photo-solve.js';
 import { createRestRig, skinPose, poseTransforms, axisAngle, POSE_BONES } from '../../../src/pose.js';
 import { INDEX } from '../../../src/mesh.js';
 const N = +(process.argv[2] || 12); let seed = +(process.argv[3] || 1); const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, R = (a, b) => a + (b - a) * rnd();

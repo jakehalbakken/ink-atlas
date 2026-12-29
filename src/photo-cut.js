@@ -4,10 +4,10 @@
 // light under the ink is filled in from the bare skin round it, and each pixel is divided by it, so what
 // is left is how much the ink darkens the skin (white where there is none), the way the app draws ink.
 // layFlat then reads that through the body: every spot of a decal's picture is a spot of skin, and the
-// posed body and the camera (photo-fit.js) say where that spot is in the photo. So a piece on the side
+// posed body and the camera (photo-solve.js) say where that spot is in the photo. So a piece on the side
 // of an arm comes out at its true shape instead of squashed. lineUp finds how one photo's piece has to
 // slide and turn to sit on another photo's, and blend joins them.
-import { project } from './photo-fit.js';
+import { project } from './photo-solve.js';
 
 const LUM = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 

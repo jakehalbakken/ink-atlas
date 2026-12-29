@@ -1,6 +1,6 @@
 // Fits the body to photos away from the screen, so the iPad stays smooth while it works.
 // In: what fitPhotos takes. Out: { progress } messages, then { done } or { error }.
-import { fitPhotos } from './photo-fit.js';
+import { fitPhotos } from './photo-solve.js';
 
 self.onmessage = (e) => {
   try {

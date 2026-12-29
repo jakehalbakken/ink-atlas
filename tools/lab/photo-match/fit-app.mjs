@@ -1,7 +1,7 @@
-// The app's own fit (src/photo-fit.js) on the lab's photos: tape measurements and where tattoos land.
+// The app's own fit (src/photo-solve.js) on the lab's photos: tape measurements and where tattoos land.
 // SIDE=640 sets the longest side worked at. Usage: OUT=<folder> PERSON=<json> node fit-app.mjs front,sideL,back
 import fs from 'node:fs'; import * as L from './lib.mjs';
-const { fitPhotos, drawIds } = await import(L.S + 'photo-fit.js'); const { measureBody, unitsToInches } = await import(L.S + 'body-measure.js');
+const { fitPhotos, drawIds } = await import(L.S + 'photo-solve.js'); const { measureBody, unitsToInches } = await import(L.S + 'body-measure.js');
 const { W, H, PP, createRestRig, skinPose, INDEX, COUNTS } = L, d = process.env.OUT || 'out', SIDE = +(process.env.SIDE || 640), k = SIDE / H, w = Math.round(W * k), h = Math.round(H * k);
 const shots = JSON.parse(fs.readFileSync(d + '/shots.json')), ids = (process.argv[2] || 'front,sideL,back').split(',');
 const rd = (id, e, T) => { const b = fs.readFileSync(`${d}/${id}.${e}`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
