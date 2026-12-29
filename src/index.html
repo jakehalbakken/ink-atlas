@@ -4,6 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ink It Through</title>
+<!-- Opening guard (2026-12-29, Jake: "the site is down rn", minutes after an update). A page the browser, the
+offline copy or the server kept from before an update asks for files that are gone, and used to sit on the
+logo for good. Plain script on purpose, ahead of the app: it asks the site for the page as it is now, checks that
+its main file is there, puts away the offline copy of the APP only (never a save, a setting or the photo
+tools) and opens again, up to three times over about 15 seconds. If that can't be done it says so. t379. -->
+<script>
+(function(){
+  var KEY='ia-reopened',WAIT=[0,4000,10000],busy=false,failed=false,t0=Date.now(),d=document;
+  function done(){return !!(d.body&&(d.body.classList.contains('booted')||d.getElementById('no3d')));}
+  function card(slow){
+    if(done()||!d.body)return;var c=d.getElementById('openFail');if(!c){
+      c=d.createElement('div');c.id='openFail';c.setAttribute('role','alertdialog');c.setAttribute('aria-labelledby','openFailTitle');
+      c.innerHTML='<div><svg width="82" height="72" aria-hidden="true"><use href="#inkMark"/></svg><h1 id="openFailTitle" tabindex="-1"></h1><p id="openFailText"></p><button type="button" class="btn primary" id="openAgain">Try again</button></div>';
+      d.body.appendChild(c);d.getElementById('openAgain').onclick=function(){try{sessionStorage.removeItem(KEY);}catch(e){}this.disabled=true;this.textContent='Trying\u2026';fix(true);};}
+    var b=d.getElementById('openAgain');b.disabled=false;b.textContent='Try again';
+    d.getElementById('openFailTitle').textContent=slow?'Still opening':'Ink It Through didn\'t open';
+    d.getElementById('openFailText').textContent=slow?'This is taking longer than usual. You can wait, or try again.':(navigator.onLine===false?'You look to be offline. ':'')+'Try again in a moment. Anything you saved on this device is still here.';
+    var l=d.getElementById('bootLogo');if(l)l.style.visibility='hidden';
+    try{d.getElementById('openFailTitle').focus({preventScroll:true});}catch(e){}
+  }
+  function forget(){ // the offline copy of the app, for this address only
+    if(!('serviceWorker'in navigator)||!window.caches)return Promise.resolve();
+    return navigator.serviceWorker.getRegistration().then(function(r){var scope=r&&r.scope;if(!r||scope!==location.href.split(/[?#]/)[0].replace(/[^\/]*$/,''))return;
+      return caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n.indexOf('precache')>0&&n.slice(-scope.length)===scope;}).map(function(n){return caches.delete(n);}));}).then(function(){return r.unregister();});});
+  }
+  function fix(asked){
+    if(busy)return;busy=true;var n=0;try{var k=(sessionStorage.getItem(KEY)||'').split(':');n=asked||!(Date.now()-k[1]<20000)?0:+k[0]||0;sessionStorage.setItem(KEY,(n+1)+':'+Date.now());}catch(e){n=asked?0:WAIT.length;} // no way to count: never loop
+    if(n>=WAIT.length){busy=false;return card(false);}
+    setTimeout(function(){
+    var here=location.href.split(/[?#]/)[0],q=here+'?fresh='+Date.now(); // a new address, so no kept copy can answer
+    fetch(q,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(h){
+      var m=/<script[^>]+type="module"[^>]+src="([^"]+)"/.exec(h);if(!m)throw 0;
+      return fetch(new URL(m[1],here).href,{cache:'reload'}).then(function(r){if(!r.ok||!/javascript/.test(r.headers.get('content-type')||''))throw 0;});
+    }).then(function(){return fetch(here,{cache:'reload'});}).then(forget).then(function(){location.reload();
+    }).catch(function(){busy=false;if(asked||navigator.onLine===false)card(false);else fix();});
+    },WAIT[n]);
+  }
+  addEventListener('error',function(e){var n=e.target;if(done()||failed||!n||n.tagName!=='SCRIPT'||n.type!=='module')return;failed=true;if(d.body)fix();else d.addEventListener('DOMContentLoaded',function(){fix();});},true);
+  var iv=setInterval(function(){if(done()){clearInterval(iv);var c=d.getElementById('openFail');if(c)c.remove();try{sessionStorage.removeItem(KEY);}catch(e){}return;}if(!failed&&!busy&&Date.now()-t0>45000&&!d.getElementById('openFail'))card(true);},1000);
+})();
+</script>
+<style>#openFail{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:var(--bg,#17181d);color:var(--text,#f2f1ee);text-align:center;font:400 17px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}#openFail>div{max-width:400px;display:flex;flex-direction:column;align-items:center;gap:14px}#openFail h1{font-size:22px;line-height:1.2;margin:0;outline:none}#openFail p{margin:0}#openFail button{min-height:48px;padding:0 24px}</style>
 <meta name="description" content="Plan your next tattoo on a 3D body. Place it, size it and see how it looks before it's ink.">
 <!-- What a text message or chat shows for the address. The same for every link, a sent copy or an invite too: it says nothing about whose it is or what is in it. No og:url, which would turn those links into the plain address. -->
 <meta property="og:type" content="website">
