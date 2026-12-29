@@ -139,7 +139,7 @@ const V3 = THREE.Vector3;
 const SKINS = ['#f1d3bd', '#e0b394', '#c6916c', '#9a6644', '#6a422a'];
 const FOV = 30;
 var selfV = { mode: null, parts: null, L: null, Lkey: '', yaw: 0, pitch: 1, fov: 80, seen: null, soft: null, seenKey: '', mesh: null, headless: null, headlessOf: null, hand: 'R', high: false, turnBody: 0, gap: 0.6, pose: null, phone: null, frameKey: '', frame: null, handKey: '', handAt: null, focus: null, best: null, bestFor: '', bestRun: 0, skip: null, unseen: null };
-const STENCIL = getComputedStyle(document.documentElement).getPropertyValue('--select').trim() || '#8474ff'; // set in index.html with the other colors
+const STENCIL = getComputedStyle(document.documentElement).getPropertyValue('--select').trim() || '#e5352b'; // set in index.html with the other colors
 
 /* ---------- state ---------- */
 // v2: muscle and weight run 0..1 with 0.5 = average; `fit` holds the fine-tune sliders (-1..1, see fit.js).
@@ -2249,7 +2249,7 @@ $('#bLock').addEventListener('click', () => { const t = sel(); if (!t) return; s
 // also locks it in place, as before; one undo step
 function setStatus(t, want) { if (!t || (t.status === 'existing' ? 'existing' : 'planned') === want) return false; snapshot(); t.status = want; t.locked = want === 'existing'; markTried('statusSwitch'); commit(); return true; }
 for (const b of document.querySelectorAll('#statusSeg .btn')) b.addEventListener('click', () => setStatus(sel(), b.dataset.status));
-$('#bHide').addEventListener('click', () => { const t = sel(); if (!t) return; snapshot(); t.hidden = !t.hidden; commit(); if (t.hidden) markTried('hideTile'); });
+$('#bHide').addEventListener('click', () => { const t = sel(); if (!t) return; snapshot(); t.hidden = !t.hidden; commit(); if (t.hidden) { markTried('hideTile'); markTried('hideFirst'); } });
 $('#bFlipVertical').addEventListener('click',()=>{const t=sel();if(!t)return;snapshot();t.imageTopDown=!t.imageTopDown;commit();});
 // Copy to other side: the same artwork, mirrored, at the matching spot on the other side of the
 // body (the body is symmetric left to right). It shares the artwork, so cleaning one up offers
@@ -3071,7 +3071,7 @@ function renderProcreateBar() {
 // body still turns the view, and two fingers still zoom and pan. Nothing is saved until the
 // drawing comes back as a new tattoo.
 let paint = null, drawGuideUrl = null, paintTake = false, paintK = 1, paintSoft = true;
-const paintMat = new THREE.MeshBasicMaterial({ color: 0x8474ff, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const paintMat = new THREE.MeshBasicMaterial({ color: STENCIL, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 function startPaint() {
   markTried('draw-new'); openFind(false);
   if (poseView.active) { poseFirst('Turn off the pose first, then paint the area.'); return; }
@@ -3302,7 +3302,7 @@ function startSkinDraw(t, o) {
   s.tool = drawPrefs.tool === 'area' && !s.hasArea ? 'pencil' : drawPrefs.tool; s.color = drawPrefs.color; s.sizeMm = drawMm(drawPrefs.size); s.opacity = drawPrefs.opacity / 100;
   skinDraw = { id: t.id, s, fresh: !!o.fresh, from: o.from || null, orig: structuredClone(t), snap: undoStack[undoStack.length - 1], autoKey: null, timer: 0, busy: false, ask: false };
   document.body.classList.add('drawing'); s.redraw(); syncDecals(); renderDrawBar(); refreshUndo(); markTried('drawSkin');
-  if (!taught.has('drawSkin')) { learnt('drawSkin'); toast(s.hasArea ? 'Draw on the purple area with the Pencil or a finger. Two fingers move the view.' : 'Draw on the layer with the Pencil or a finger. Two fingers move the view.'); }
+  if (!taught.has('drawSkin')) { learnt('drawSkin'); toast(s.hasArea ? 'Draw on the red area with the Pencil or a finger. Two fingers move the view.' : 'Draw on the layer with the Pencil or a finger. Two fingers move the view.'); }
   return true;
 }
 // Leaves drawing; the layer shows its saved picture again.
@@ -4352,6 +4352,8 @@ const SHOW = {
   simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
   guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
   report: () => { toggle('#planMenu', true); return ['#openReport', 'Say what you think, then Open the email. It shows every line that goes with it, and none of your tattoos or photos do.']; },
+  inkColors: () => ['#shareBtn', 'One main button, in ink. Red is kept for the sliders and the outline on the skin.'],
+  hideFirst: () => { if (!needTattoo()) return null; return ['#bHide', 'Hide takes this tattoo off the body for now. Show, in the same place, brings it back.']; },
   cleanPanel: () => { if (!needTattoo()) return null; return ['#rSize', 'Size is right here now. Drag it, or drag the square on the tattoo.']; },
   compareLine: () => { showLook(true); return ['#baBtn', 'Before / after starts with the line through your planned tattoo. Drag it either way, and Done at the bottom puts it away.']; },
   sentLink: () => { toggle('#share', true); return ['#cLink', 'Send to someone makes a link. On a new device it opens straight on the body, with no account needed to look.']; },

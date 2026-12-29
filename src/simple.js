@@ -20,7 +20,8 @@ body.simple #layersDock:not([data-all]) .ld-line{grid-template-columns:minmax(0,
 body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) :is(#bWarp,#bProcreate,.editor-arrange,#refRow,#gap,#bLock:not([aria-pressed=true])){display:none!important}
 body.simple #sheet #quickSpots{display:inline-flex!important}#quickSize{flex-direction:column;gap:10px;padding:2px 2px 4px}#quickSize .lbl{margin:0}
 @media (max-width:699px){body.simple #quickSize .lbl:has(#rTurn){display:none}} /* two fingers and the dot turn it; a phone keeps the room for the body */
-body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) .editor-quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) .editor-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) .editor-quick:has(#bLock[aria-pressed=true]){grid-template-columns:repeat(5,minmax(0,1fr))}
 body.simple :is(#bodyPop,#share,#posePop):not([data-all]) .adv{display:none!important}
 body.simple :is(#bodyPop,#share,#posePop)[data-all] .simple-more{display:none!important}
 /* Match photos of me isn't good enough for someone new yet (Jake, 2026-12-29: "It doesn't really work"): only Show every tool, Find a tool and Show me bring it up */
@@ -102,7 +103,9 @@ export function createSimple(o) {
   // size, the first thing anyone changes, is on the panel itself; Show every tool has it under More controls as before
   const quick = el('div', { id: 'quickSize', class: 'simple-only' }), sliders = ['#rSize', '#rTurn'].map((s) => $(s)?.closest('.lbl')).filter(Boolean), home = sliders[0]?.parentElement;
   $('#statusSeg')?.before(quick);
-  const seat = (now) => { if (!home) return; if (now) quick.append(...sliders); else home.prepend(...sliders); };
+  // a locked tattoo keeps its Lock tile on the short panel, so it can be unlocked there; otherwise it sits in the second row
+  const lockTile = $('#bLock'), lockNext = lockTile?.nextElementSibling;
+  const seat = (now) => { if (lockTile) { if (now) $('#bCleanup')?.after(lockTile); else lockNext?.before(lockTile); } if (!home) return; if (now) quick.append(...sliders); else home.prepend(...sliders); };
   $('#bCleanup')?.before(el('button', { class: 'btn i-body', id: 'quickSpots', type: 'button', style: 'display:none', text: 'Other spots', onclick: () => $('#bSpots').click() }));
   const applies = () => on && !document.body.classList.contains('comment-only');
   function paint() {

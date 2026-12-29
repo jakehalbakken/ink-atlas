@@ -1269,7 +1269,7 @@ async function drawNow() {
   if (photoMode()) { await drawPhotoMode(g, r); return; }
   if (view.fitFor !== 'tpl') fitView([t.bounds.minX, t.bounds.minY, t.bounds.maxX, t.bounds.maxY], 'tpl');
   const css = getComputedStyle(root), col = (n, d) => (css.getPropertyValue(n).trim() || d);
-  const line = col('--line-strong', '#888'), accent = col('--stencil', '#8474ff'), muted = col('--muted', '#999');
+  const line = col('--line-strong', '#888'), accent = col('--live', '#ff453a'), muted = col('--muted', '#999');
   await drawContent(g, viewAffine(), r, { grid: true, line, accent, muted, labels: true });
   // handles and landmarks on top, in screen space
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1300,7 +1300,7 @@ async function drawContent(g, M, r, o = {}) {
   g.save(); g.clip();
   if (o.grid) grid(g, M, t, o.line);
   // focal point
-  if (r.focal) { const fo = r.focal, c = G.point(t, K.fAt(fo.deg, r.seam, r.limb), fo.at * t.slant); g.save(); setAffine(g, M); g.strokeStyle = o.accent || '#8474ff'; g.lineWidth = 1.4 / Math.abs(M[0]); g.setLineDash([4 / Math.abs(M[0]), 3 / Math.abs(M[0])]); roundRect(g, c[0] - fo.w / 2, c[1] - fo.h / 2, fo.w, fo.h, 8); g.stroke(); g.restore(); }
+  if (r.focal) { const fo = r.focal, c = G.point(t, K.fAt(fo.deg, r.seam, r.limb), fo.at * t.slant); g.save(); setAffine(g, M); g.strokeStyle = o.accent || '#e5352b'; g.lineWidth = 1.4 / Math.abs(M[0]); g.setLineDash([4 / Math.abs(M[0]), 3 / Math.abs(M[0])]); roundRect(g, c[0] - fo.w / 2, c[1] - fo.h / 2, fo.w, fo.h, 8); g.stroke(); g.restore(); }
   // the existing tattoo: its photo while it is being registered; once traced, the traced ink (the
   // body shows only the ink, never the photo's own skin)
   const m = (e.ink || e.gap) ? await masks(false) : null, traced = !!(m && m.ink && e.ink);
@@ -1325,7 +1325,7 @@ async function drawContent(g, M, r, o = {}) {
   g.restore();
   if (o.repeat) return;
   // outline, rings and the cut edges (on the leg the cut is not an edge, so only the rings)
-  setAffine(g, M); g.lineWidth = 1.5 / Math.abs(M[0]); g.strokeStyle = o.accent || '#8474ff';
+  setAffine(g, M); g.lineWidth = 1.5 / Math.abs(M[0]); g.strokeStyle = o.accent || '#e5352b';
   if (o.body) for (const u of [0, t.slant]) { g.beginPath(); for (let i = 0; i <= 96; i++) { const q = G.point(t, -0.5 + i / 96, u); i ? g.lineTo(...q) : g.moveTo(...q); } g.stroke(); }
   else { g.beginPath(); ol.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.stroke(); }
   for (const sg of t.segs.slice(1)) { g.beginPath(); for (let i = 0; i <= 48; i++) { const q = G.point(t, -0.5 + i / 48, sg.u0); i ? g.lineTo(...q) : g.moveTo(...q); } g.stroke(); }
@@ -1385,7 +1385,7 @@ function bufferRing(m, bufMm) {
 }
 async function drawPhotoMode(g, r) {
   const p = activePhoto(r); if (!p) return;
-  const dpr = view.dpr || 1, accent = getComputedStyle(root).getPropertyValue('--stencil').trim() || '#8474ff';
+  const dpr = view.dpr || 1, accent = getComputedStyle(root).getPropertyValue('--live').trim() || '#ff453a';
   if (ui.sub === 'straighten') {
     const im = await C.loadImg(p.img); if (!im) return;
     if (view.fitFor !== 'raw:' + p.id) { fitView([0, 0, p.pw, p.ph], 'photo'); view.fitFor = 'raw:' + p.id; }
@@ -1720,7 +1720,7 @@ async function syncOverlayNow() {
   if (overlayCanvas.width !== f.w || overlayCanvas.height !== f.h) { overlayCanvas.width = f.w; overlayCanvas.height = f.h; if (overlayTex) { overlayTex.dispose(); overlayTex = null; } }
   const g = overlayCanvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, f.w, f.h);
   const k2 = f.w / f.wMm, M = [k2, 0, 0, -k2, f.originMm[0] * k2, f.originMm[1] * k2];
-  await drawContent(g, M, r, { fill: 'rgba(255,255,255,.10)', accent: '#8474ff', body: true });
+  await drawContent(g, M, r, { fill: 'rgba(255,255,255,.10)', accent: '#e5352b', body: true });
   // a thin strip past each cut repeats the other end, so the leg shows no line where the art
   // crosses the cut (the picture is read smoothly right up to its edge)
   const t = tpl(r);

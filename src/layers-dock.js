@@ -80,7 +80,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-thumb{position:relative;overflow:visible}#layersDock .ld-thumb img{border-radius:10px}
 #layersDock .ld-thumb b{position:absolute;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/18px var(--body);text-align:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
 #layersDock .ld-thumb b.cmts{right:-5px;top:-5px;background:var(--fill-strong,#555);color:var(--text)}#layersDock .ld-thumb b.cmts.new{background:#e5484d;color:#fff}
-#layersDock .ld-thumb b.peer{left:-5px;bottom:-5px;background:var(--stencil,#8b7cff);color:#fff}
+#layersDock .ld-thumb b.peer{left:-5px;bottom:-5px;background:var(--stencil);color:var(--on-accent)}
 #layersDock.open .ld-badge,#layersDock.open .ld-cap{display:none}
 #layersDock .ld-head{display:flex;align-items:center;gap:4px}
 #layersDock.open .ld-head{padding:8px 8px 6px 16px;min-height:60px}
@@ -128,7 +128,7 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 #layersDock .ld-track.ld-swiped .ld-line{background:var(--surface-solid)}#layersDock .ld-row.on .ld-track.ld-swiped .ld-line{background:linear-gradient(var(--stencil-soft),var(--stencil-soft)),var(--surface-solid)}
 #layersDock .ld-swipe{position:absolute;z-index:0;top:0;right:0;bottom:0;display:flex}
 #layersDock .ld-swipe button{width:72px;min-height:44px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);color:var(--on-accent,#fff);cursor:pointer;padding:0}
-#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4b4e5a);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--accent-fill,var(--stencil))}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-accent,#fff)}
+#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4a4641);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--accent-fill,var(--stencil))}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-danger,#fff)}
 #layersDock .ld-pickzone{position:absolute;z-index:0;top:0;left:0;bottom:0;width:96px;display:flex;align-items:center;padding-left:18px;background:var(--stencil-soft);color:var(--stencil)}
 #layersDock .ld-row.picked .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
 #layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--accent-fill);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
@@ -154,7 +154,7 @@ body.comment-only #layersDock .ld-swipe,body.comment-only #layersDock .ld-pickba
 #layersDock .ld-tiles{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #layersDock .ld-tiles button{min-height:56px;min-width:44px;border:1px solid var(--line);border-radius:var(--r-md,14px);background:var(--fill);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);cursor:pointer;padding:4px 2px}
 #layersDock .ld-tiles button:disabled{opacity:.4;cursor:default}#layersDock .ld-tiles button.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}#layersDock .ld-tiles button.danger{color:var(--danger)}
-#layersDock .ld-ask{flex:1 1 100%;margin:0 4px;font-weight:600}#layersDock .ld-pickbar .btn.danger-fill{background:var(--danger-fill,var(--danger));border-color:transparent;color:var(--on-accent,#fff)}
+#layersDock .ld-ask{flex:1 1 100%;margin:0 4px;font-weight:600}#layersDock .ld-pickbar .btn.danger-fill{background:var(--danger-fill,var(--danger));border-color:transparent;color:var(--on-danger,#fff)}
 @media (prefers-reduced-motion:no-preference){#layersDock .ld-line.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}#layersDock .ld-row.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}}`;
 
 // Options: getState, getImages, selectedId(), pick(id) (select it the way a tray chip does),

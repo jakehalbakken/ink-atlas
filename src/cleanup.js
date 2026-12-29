@@ -168,7 +168,7 @@ const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2', 'wdot'];
 const CROP_KINDS = ['crop', 'cropmove', 'cropedge'];
 
 const STYLE = `
-#ink-cleanup{--ic-bg:var(--bg,#121318);--ic-text:var(--text,#f1f2f6);--ic-muted:var(--muted,#a0a5b3);--ic-card:var(--surface-raised,#23252e);--ic-fill:var(--fill,rgba(255,255,255,.07));--ic-fill2:var(--fill-strong,rgba(255,255,255,.12));--ic-line:var(--line,rgba(255,255,255,.12));--ic-accent:var(--stencil,#8474ff);--ic-on:var(--seg-on,#4b4e5a);--ic-danger:var(--danger,#ff8f86);
+#ink-cleanup{--ic-bg:var(--bg,#141312);--ic-text:var(--text,#f5f2ee);--ic-muted:var(--muted,#aaa39a);--ic-card:var(--surface-raised,#292623);--ic-fill:var(--fill,rgba(255,255,255,.07));--ic-fill2:var(--fill-strong,rgba(255,255,255,.12));--ic-line:var(--line,rgba(255,255,255,.12));--ic-accent:var(--stencil,#f5f2ee);--ic-on:var(--seg-on,#4a4641);--ic-danger:var(--danger,#ff8f86);
  position:fixed;inset:0;z-index:10000;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:10px;background:var(--ic-bg);color:var(--ic-text);box-sizing:border-box;
  padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font:400 15px/1.35 var(--body,-apple-system,BlinkMacSystemFont,system-ui,sans-serif);overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;animation:ic-in .22s ease-out}
 @keyframes ic-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -190,7 +190,7 @@ const STYLE = `
 @media (max-width:700px){#ink-cleanup .ic-title{display:none}}
 /* a phone: Start over is its glyph alone, so Done always has its place in the row (it ran off the edge, 2026-12-29) */
 @media (max-width:520px){#ink-cleanup .ic-bar{gap:0}#ink-cleanup .ic-bar .ic-side{gap:0}#ink-cleanup .ic-bar .ic-plain{padding-left:8px;padding-right:8px}#ink-cleanup .ic-bar [data-action=reset]{font-size:0;width:44px;min-width:44px;padding:0;line-height:0;display:flex;align-items:center;justify-content:center}#ink-cleanup .ic-bar [data-action=reset] svg{display:block!important}}
-#ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
+#ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1f1d1b);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
 #ink-cleanup [hidden]{display:none!important}
 #ink-cleanup .ic-confirm p{margin:0 0 4px;font-size:15px;font-weight:600}
 #ink-cleanup .ic-confirm button{width:100%}
@@ -221,7 +221,7 @@ const STYLE = `
 #ink-cleanup canvas.ic-graph{position:static;width:100%;height:auto;aspect-ratio:1/1;max-height:240px;border-radius:12px;background:var(--ic-fill);filter:none;touch-action:none}
 #ink-cleanup canvas.ic-hist{aspect-ratio:3/1;max-height:110px}
 #ink-cleanup .ic-swatch{display:inline-block;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);vertical-align:middle}
-#ink-cleanup .ic-history{position:absolute;right:0;top:52px;z-index:6;width:min(300px,calc(100vw - 32px));max-height:min(60vh,460px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:8px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));animation:ic-pop .18s ease-out;transform-origin:top right}
+#ink-cleanup .ic-history{position:absolute;right:0;top:52px;z-index:6;width:min(300px,calc(100vw - 32px));max-height:min(60vh,460px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--surface-solid,#1f1d1b);border-radius:16px;padding:8px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));animation:ic-pop .18s ease-out;transform-origin:top right}
 #ink-cleanup .ic-history[hidden]{display:none}
 #ink-cleanup .ic-history h3{margin:4px 8px 6px;font-size:13px;font-weight:650;color:var(--ic-muted);text-transform:uppercase;letter-spacing:.04em}
 #ink-cleanup .ic-history button{width:100%;justify-content:flex-start;background:transparent;font-weight:500;gap:10px;text-align:left}
@@ -265,7 +265,7 @@ const STYLE = `
 #ink-cleanup .ic-layer select.ic-pick{margin-top:0}
 #ink-cleanup ink-slider{display:block;position:relative;height:44px;touch-action:pan-y;cursor:pointer;outline:none}
 #ink-cleanup ink-slider .sl-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--ic-fill2);pointer-events:none}
-#ink-cleanup ink-slider .sl-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--ic-accent)}
+#ink-cleanup ink-slider .sl-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--live,#ff453a)}
 #ink-cleanup ink-slider .sl-thumb{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45);pointer-events:none}
 #ink-cleanup canvas.ic-sel{position:absolute;left:50%;top:50%;pointer-events:none;filter:none;display:none}
 #ink-cleanup canvas.ic-float{position:absolute;left:0;top:0;pointer-events:none;display:none;transform-origin:center}

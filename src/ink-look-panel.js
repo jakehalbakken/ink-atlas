@@ -58,7 +58,7 @@ const CSS = `#inkLook{position:fixed;z-index:5;left:calc(12px + env(safe-area-in
 #inkLook .lk-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 2px;font-weight:600;font-size:14.5px;cursor:pointer}
 #inkLook .lk-switch input{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill-strong,var(--line));position:relative;margin:0;cursor:pointer;flex:none;transition:background .2s}
 #inkLook .lk-switch input::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
-#inkLook .lk-switch input:checked{background:var(--stencil)}#inkLook .lk-switch input:checked::after{transform:translateX(20px)}
+#inkLook .lk-switch input:checked{background:var(--good,#34c759)}#inkLook .lk-switch input:checked::after{transform:translateX(20px)}
 #inkLook .lk-foot{display:flex;gap:8px;margin-top:14px}#inkLook .lk-foot .btn{flex:1}
 #inkLook .lk-note{margin:12px 2px 0;color:var(--muted);font-size:12.5px}
 #inkLook .lk-locked{margin:10px 2px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:14px}
