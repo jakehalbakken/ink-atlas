@@ -181,7 +181,7 @@ const STYLE = `
 #ink-cleanup button.ic-icon{padding:0;width:44px}
 #ink-cleanup button.ic-primary{background:var(--accent-fill,var(--ic-accent));color:var(--on-accent,#fff);min-width:84px}
 #ink-cleanup button.ic-danger{color:var(--ic-danger)}
-#ink-cleanup button[aria-pressed=true].ic-icon{background:var(--stencil-soft,rgba(132,116,255,.22));color:var(--ic-text)}
+#ink-cleanup button[aria-pressed=true].ic-icon{background:var(--stencil-soft,color-mix(in srgb,var(--stencil) 22%,transparent));color:var(--ic-text)}
 #ink-cleanup .ic-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:56px;position:relative;grid-column:1/-1}
 #ink-cleanup .ic-side{display:flex;align-items:center;gap:4px;position:relative;z-index:1}
 #ink-cleanup .ic-title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;white-space:nowrap}
@@ -189,7 +189,7 @@ const STYLE = `
 #ink-cleanup .ic-note{display:block;font-size:12px;color:var(--ic-muted)}
 @media (max-width:700px){#ink-cleanup .ic-title{display:none}}
 /* a phone: Start over is its glyph alone, so Done always has its place in the row (it ran off the edge, 2026-12-29) */
-@media (max-width:520px){#ink-cleanup .ic-bar{gap:0}#ink-cleanup .ic-bar .ic-side{gap:0}#ink-cleanup .ic-bar .ic-plain{padding-left:8px;padding-right:8px}#ink-cleanup .ic-bar [data-action=reset]{font-size:0;width:44px;min-width:44px;padding:0;display:grid;place-items:center}#ink-cleanup .ic-bar [data-action=reset] svg{display:block}}
+@media (max-width:520px){#ink-cleanup .ic-bar{gap:0}#ink-cleanup .ic-bar .ic-side{gap:0}#ink-cleanup .ic-bar .ic-plain{padding-left:8px;padding-right:8px}#ink-cleanup .ic-bar [data-action=reset]{font-size:0;width:44px;min-width:44px;padding:0;line-height:0;display:flex;align-items:center;justify-content:center}#ink-cleanup .ic-bar [data-action=reset] svg{display:block!important}}
 #ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
 #ink-cleanup [hidden]{display:none!important}
 #ink-cleanup .ic-confirm p{margin:0 0 4px;font-size:15px;font-weight:600}
@@ -225,7 +225,7 @@ const STYLE = `
 #ink-cleanup .ic-history[hidden]{display:none}
 #ink-cleanup .ic-history h3{margin:4px 8px 6px;font-size:13px;font-weight:650;color:var(--ic-muted);text-transform:uppercase;letter-spacing:.04em}
 #ink-cleanup .ic-history button{width:100%;justify-content:flex-start;background:transparent;font-weight:500;gap:10px;text-align:left}
-#ink-cleanup .ic-history button[aria-current=step]{background:var(--stencil-soft,rgba(132,116,255,.22));font-weight:650}
+#ink-cleanup .ic-history button[aria-current=step]{background:var(--stencil-soft,color-mix(in srgb,var(--stencil) 22%,transparent));font-weight:650}
 #ink-cleanup .ic-history button.ic-later{color:var(--ic-muted);font-style:italic}
 #ink-cleanup .ic-history .n{min-width:22px;color:var(--ic-muted);font-variant-numeric:tabular-nums;font-size:12px}
 #ink-cleanup .ic-src{position:absolute;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none;display:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}

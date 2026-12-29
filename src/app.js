@@ -139,7 +139,7 @@ const V3 = THREE.Vector3;
 const SKINS = ['#f1d3bd', '#e0b394', '#c6916c', '#9a6644', '#6a422a'];
 const FOV = 30;
 var selfV = { mode: null, parts: null, L: null, Lkey: '', yaw: 0, pitch: 1, fov: 80, seen: null, soft: null, seenKey: '', mesh: null, headless: null, headlessOf: null, hand: 'R', high: false, turnBody: 0, gap: 0.6, pose: null, phone: null, frameKey: '', frame: null, handKey: '', handAt: null, focus: null, best: null, bestFor: '', bestRun: 0, skip: null, unseen: null };
-const STENCIL = '#8474ff';
+const STENCIL = getComputedStyle(document.documentElement).getPropertyValue('--select').trim() || '#8474ff'; // set in index.html with the other colors
 
 /* ---------- state ---------- */
 // v2: muscle and weight run 0..1 with 0.5 = average; `fit` holds the fine-tune sliders (-1..1, see fit.js).
@@ -1325,7 +1325,7 @@ function setSaved(text, bad, onTap) {
   // every save on an 11 inch iPad on its side, Full body flipping between its label and its icon
   // and the toolbar jumping off the right edge for a frame, which also let go of a held Undo
   // (2026-11-28); any other line lets go of the kept width
-  const n = $('#saved'), routine = !bad && /^Sav(ing|ed)\b/.test(text) && !/Tap to/.test(text);
+  const n = $('#saved'), routine = !bad && /^(Sav(ing|ed)|Offline)\b/.test(text) && !/Tap to/.test(text);
   n.style.minWidth = routine && n.dataset.routine ? Math.ceil(n.getBoundingClientRect().width) + 'px' : '';
   if (routine) n.dataset.routine = '1'; else delete n.dataset.routine;
   n.textContent = text; n.classList.toggle('bad', !!bad);
@@ -9482,6 +9482,14 @@ function startAccount() {
     },
     rename(name) { state.projectName = name; commit(); },
     backup: () => $('#cBackup').click(), openPolicy: () => yourData.open('policy'), reportLink: (link) => { location.href = linkReportMail(link).href; },
+    // a copy someone sent is on the body: put the tips away, and look at the tattoo when there is just one
+    sentOpened() { $('#coach').hidden = true; const on = state.tattoos.filter((t) => !t.hidden); if (on.length === 1) userFocus(on[0]); else fullBody(); },
+    // a dead link on a device with nothing on it: start the way anyone new starts
+    welcome() {
+      let seen = false; try { seen = localStorage.getItem('ia-coach') === '1'; } catch (e) { /* no storage */ }
+      if (seen || driven() || !looksBlank(state) || guardSave || holdBlank) return;
+      $('#coach').hidden = true; state = freshState(); selectedId = null; skinMat.color.set(skinColor()); applyShape(); clearHistory(); commit(); guide.open();
+    },
     setSaved, toast, saveNow: () => save(), tried: (id = 'accounts') => markTried(id),
     // who else has the shared project open, and the tattoo each has selected
     setPeers(list) { peersHere = Array.isArray(list) ? list : []; renderTray(); applyFollow(); peerPoints(); renderTyping(); },

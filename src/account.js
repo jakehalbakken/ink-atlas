@@ -647,7 +647,7 @@ export function createAccount(api) {
   function signInView(note) {
     const name = h('input', { type: 'text', autocomplete: 'name', placeholder: 'Your name', maxlength: '60', 'aria-label': 'Your name' });
     const email = h('input', { type: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Email', 'aria-label': 'Email', inputmode: 'email' });
-    const pass = h('input', { type: 'password', autocomplete: mode === 'create' ? 'new-password' : 'current-password', placeholder: mode === 'create' ? 'Make a password (6 or more characters)' : 'Password', 'aria-label': 'Password', minlength: '6' });
+    const pass = h('input', { type: 'password', autocomplete: mode === 'create' ? 'new-password' : 'current-password', placeholder: mode === 'create' ? 'Make a password (6 or more)' : 'Password', 'aria-label': 'Password', minlength: '6' });
     const go = h('button', { class: 'btn primary', type: 'submit', text: mode === 'create' ? 'Create account' : 'Sign in' });
     const tabs = h('div', { class: 'acct-seg', role: 'group', 'aria-label': 'New or returning' },
       h('button', { class: 'btn', type: 'button', 'aria-pressed': mode === 'create' ? 'true' : 'false', text: 'New here', onclick: () => { mode = 'create'; show('signin', note); } }),
@@ -691,7 +691,7 @@ export function createAccount(api) {
   }
 
   function moveView() {
-    const snap = api.snapshot(), n = countText(snap.state), name = api.projectName();
+    const snap = api.snapshot(), n = howMany(snap.state), name = api.projectName();
     const shelfBox = h('input', { type: 'checkbox', id: 'acctShelf' });
     const shelfRow = h('label', { class: 'acct-check', for: 'acctShelf', hidden: true }, shelfBox, h('span', { text: '' }));
     import('./shelf.js').then(async ({ openProjectShelf }) => { try { const s = await openProjectShelf(); const rows = await s.list(); s.close(); if (rows.length) { shelfRow.hidden = false; shelfRow.querySelector('span').textContent = `Also add the ${rows.length} project${rows.length === 1 ? '' : 's'} saved in Projects on this device`; shelfRow.dataset.n = rows.length; } } catch (e) { /* no shelf */ } });
@@ -709,7 +709,7 @@ export function createAccount(api) {
             const { openProjectShelf } = await import('./shelf.js'); const s = await openProjectShelf();
             try { for (const r of await s.list()) { const row = await s.get(r.id); if (row) await cloud.create(row.state, row.images, row.name, doneSet()); } } finally { s.close(); }
           }
-          done(); show('home'); msg('Added to your account.', true);
+          done(); show('home');
         }) }),
         h('button', { class: 'btn', type: 'button', text: 'Not now', onclick: () => { done(); status('Saved on this device only'); show('home'); } })));
   }
@@ -1021,7 +1021,7 @@ export function createAccount(api) {
   // reset: straight after signing in with an emailed code because the password was forgotten
   function passwordView(reset) {
     view = reset ? 'reset' : 'password'; panel.replaceChildren(); msgEl = h('p', { class: 'acct-msg', role: 'status' });
-    const pass = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'New password (6 or more characters)', 'aria-label': 'New password' });
+    const pass = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'New password (6 or more)', 'aria-label': 'New password' });
     const after = () => { resetting = false; if (reset && !asked() && !myBind() && !following()) { show('move'); msg('New password saved.', true); } else { show('home'); msg(reset ? 'New password saved. You are signed in.' : 'Password saved.', true); } };
     put(header(reset ? 'Set a new password' : 'Set a password', reset ? null : () => show('home')), h('p', { class: 'muted', text: reset ? 'You are signed in. Choose a new password to use from now on, on any device.' : 'Sign in with it on any device, no email needed.' }),
       h('form', { class: 'acct-form', onsubmit: (e) => { e.preventDefault(); if (pass.value.length < 6) { msg('Use at least 6 characters.'); return; } run(async () => { await cloud.setPassword(pass.value); after(); }); } }, pass, h('button', { class: 'btn primary', type: 'submit', text: 'Save password' })),
@@ -1133,9 +1133,11 @@ export function createAccount(api) {
     setBind(null);
     if (user()) { follow(true); ls.set(ASKED, user().id); await push(); close(); api.toast(`Opened "${s.name}" and saved it to your account.`); }
     else { close(); sentBar(s); }
+    if (api.sentOpened) api.sentOpened();
     api.saveNow();
   }
-  const emptyHere = () => { const t = api.snapshot().state; return !(t.tattoos || []).length && !waitOf(t) && !t.paint && !myBind(); };
+  // samples are not work: a new device has them on the body before the link has been read
+  const emptyHere = () => !myBind() && !!api.looksBlank && api.looksBlank(api.snapshot().state);
   let fromBar = null;
   function sentBar(s) {
     if (fromBar) fromBar.remove();
@@ -1153,7 +1155,7 @@ export function createAccount(api) {
     put(header(gone ? 'This link has ended' : 'The link did not open'), logo(64), msgEl,
       h('p', { class: 'muted', text: gone ? 'The person who sent it can make you a new one from Share.' : 'Nothing on this device has changed.' }),
       h('div', { class: 'acct-row' }, h('button', { class: 'btn primary', type: 'button', id: 'acctDeadGo', text: 'Go to Ink It Through', onclick: () => { close(); if (api.welcome) api.welcome(); } })));
-    msg(why, true);
+    msg(why, true); msgEl.classList.add('plain');
   }
   // samples count here: "only the samples" read as a fault to the person it was sent to
   const howMany = (s) => { const n = (s.tattoos || []).length; return n_(n, waitOf(s)); };

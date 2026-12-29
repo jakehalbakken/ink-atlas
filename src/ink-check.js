@@ -46,7 +46,7 @@ export function onSkin(rgb, skin, opacity = 0.92) { return skin.map((s, i) => s 
 // A plain name for an ink colour, so the summary can say "the yellow".
 export function colourName([r, g, b]) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, s = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
-  if (s < 0.18 || mx - mn < 24) return l > 0.85 ? 'white' : l > 0.6 ? 'light grey' : l > 0.25 ? 'grey' : 'black';
+  if (s < 0.18 || mx - mn < 24) return l > 0.85 ? 'white' : l > 0.6 ? 'light gray' : l > 0.25 ? 'gray' : 'black';
   let hue; const d = mx - mn;
   if (mx === r) hue = ((g - b) / d + 6) % 6; else if (mx === g) hue = (b - r) / d + 2; else hue = (r - g) / d + 4;
   hue *= 60;
