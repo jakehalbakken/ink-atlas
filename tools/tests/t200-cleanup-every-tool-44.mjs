@@ -35,7 +35,7 @@ export default async function (p) {
     await p.$eval(`#ink-cleanup .ic-tools [data-mode="${m}"]`, (b) => b.click()); await wait(350);
     for (const [w, h] of sizes) {
       await p.setViewport({ width: w, height: h, hasTouch: true, deviceScaleFactor: 1 }); await wait(400);
-      const bad = await probe();
+      let bad = await probe(); for (let i = 0; bad.length && i < 10; i++) { await wait(300); bad = await probe(); } // a slow machine is still turning the screen
       assert.deepEqual(bad, [], `${m} at ${w}x${h}: every control is 44 pt and in reach`);
     }
     await p.setViewport({ width: 1180, height: 820, hasTouch: true, deviceScaleFactor: 1 }); await wait(300);

@@ -35,6 +35,7 @@ export default async function(p){
  await press('#bodyBtn',{browserClick:true});assert.ok(await p.$eval('#bodyPop',e=>e.hidden),'pen closes Body, once');
  const picks=await p.evaluate(()=>{window.__picks=0;const f=document.querySelector('#file'),o=f.click;f.click=()=>{window.__picks++;};window.__restorePick=()=>{f.click=o;};return 0;});
  assert.equal(await press('#add',{browserClick:true}),1,'pen taps Upload tattoo once');
+ assert.equal(await press('#addFile',{browserClick:true}),1,'pen taps Photo or file once');
  assert.equal(await p.evaluate(()=>{const n=window.__picks;window.__restorePick();return n;}),1+picks,'Upload opens the photo picker once');
  // tray chip selects the tattoo with the pen
  const id=await p.evaluate(()=>window.__ink.state().tattoos[0].id);

@@ -1,0 +1,64 @@
+name: Build the copy for inkitthrough.com
+
+# The app at its own address. The site is built here, where the account settings already are, for the
+# root of a domain, and put on the branch `inkitthrough-site` as plain files with the few lines that
+# tell Cloudflare how to serve them (hosting/). Cloudflare watches that one branch and sends the files
+# out as they are, so Cloudflare needs none of the app's keys and builds nothing.
+# The GitHub Pages site (deploy.yml) is separate: nothing here changes it. See docs/own-domain.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: own-domain
+  cancel-in-progress: true
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SITE_BRANCH: inkitthrough-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build for the root of the domain
+        run: |
+          # friends sign in here, so a copy without accounts is never published
+          test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_ANON_KEY" || { echo "::error::The account settings are missing, so nothing was published."; exit 1; }
+          # the commit's own time, so the same commit always builds the same files
+          BUILD_TIME="$(git log -1 --format=%cI)" npm run build:domain
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_EMAIL_CODES: ${{ vars.SUPABASE_EMAIL_CODES }}
+      - name: Check it before it goes out
+        run: node tools/check-domain-build.mjs dist-domain/site
+      - name: Put it on the site branch
+        run: |
+          FROM="$(git rev-parse --short HEAD)"
+          cd dist-domain
+          git init -q -b "$SITE_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git add -A
+          git commit -q -m "Site built from $FROM"
+          # one commit, replaced each time: old builds would only make the repository bigger
+          if git fetch -q --depth 1 origin "$SITE_BRANCH" 2>/dev/null && [ "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+            echo "The site is already this build, so nothing was sent."
+          else
+            git push -q --force origin "HEAD:refs/heads/$SITE_BRANCH"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

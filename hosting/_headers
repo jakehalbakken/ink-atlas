@@ -1,0 +1,8 @@
+# Read by Cloudflare (inkitthrough.com). Not used by the GitHub Pages copy.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# No long Cache-Control for /assets/: Cloudflare would put it on a missing file's 404 too, and a device
+# would keep that for good. The service worker already keeps the app's files on the device.

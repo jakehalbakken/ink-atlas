@@ -13,3 +13,4 @@ dist-mm
 /dist-dbg/
 /dist-b*/
 dist-paywall
+dist-domain*/

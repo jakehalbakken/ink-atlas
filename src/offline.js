@@ -27,12 +27,17 @@ export function roomFor(estimate, mb = VISION_MB) {
   return estimate.quota - (estimate.usage || 0) > (mb + KEEP_FREE_MB) * 1e6;
 }
 
+// A phone is often on mobile data, and an iPhone never says so: it is asked first, once, before the photo
+// tools come down (2026-12-24). So is any device set to save data. A tool used there still gets its own part.
+export const asksFirst = (w, h, saveData) => !!saveData || Math.min(w || 9999, h || 9999) < 600;
+
 // What the "Use with no internet" line says. s: { sw, core, got, total, phase, online }
-// phase: 'idle' | 'getting' | 'ready' | 'noroom' | 'failed'
+// phase: 'idle' | 'ask' | 'getting' | 'ready' | 'noroom' | 'failed'
 export function offlineWords(s) {
   if (!s.sw) return "This browser can't keep Ink It Through for use with no internet. Your saves still stay on this device.";
   if (!s.core) return s.online ? 'Getting ready to open with no internet. Keep this page open a moment.' : 'Ink It Through gets ready for no internet the next time it opens online.';
   if (s.phase === 'ready') return 'Ready. Ink It Through opens and works here with no internet, photo tools included.';
+  if (s.phase === 'ask') return 'Opens with no internet. Tap to get the photo tools too, about ' + VISION_MB + ' MB. Wi-Fi is best.';
   if (s.phase === 'getting') return `Opens with no internet. Getting the photo tools ready too: ${s.got} of ${s.total}.`;
   if (s.phase === 'noroom') return 'Opens with no internet. The photo tools need about ' + VISION_MB + ' MB more free space on this device to work offline too.';
   return s.online ? 'Opens with no internet. The photo tools get ready in a moment.' : "Opens with no internet. The photo tools get ready next time you're online.";
@@ -48,6 +53,8 @@ const MINE = OWN.startsWith('ink-atlas-preview-vision') ? /^ink-atlas-preview-vi
 
 export function startOffline({ toast, busy, onWords }) {
   const st = { sw: 'serviceWorker' in navigator && typeof caches !== 'undefined', core: false, got: 0, total: 0, phase: 'idle', online: navigator.onLine !== false };
+  const YES = 'ia-offline-photo';
+  const ask = () => { try { return !localStorage.getItem(YES) && asksFirst(screen.width, screen.height, navigator.connection && navigator.connection.saveData); } catch (e) { return false; } };
   const say = () => { if (onWords) onWords(offlineWords(st), st); };
   const base = (import.meta.env && import.meta.env.BASE_URL) || '/';
   const url = (f) => new URL(base + 'vision/' + f, location.href).href;
@@ -71,6 +78,7 @@ export function startOffline({ toast, busy, onWords }) {
       st.got = have.length;
       if (have.length === files.length) { st.phase = 'ready'; say(); await tidy(); return; }
       if (navigator.onLine === false) { st.phase = 'idle'; say(); return; }
+      if (ask()) { st.phase = 'ask'; say(); return; }
       let est = null; try { est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; } catch (e) { est = null; }
       if (!roomFor(est)) { st.phase = 'noroom'; say(); return; }
       st.phase = 'getting'; say();
@@ -121,5 +129,7 @@ export function startOffline({ toast, busy, onWords }) {
     state: () => ({ ...st }),
     words: () => offlineWords(st),
     check,
+    // the person said yes to the photo tools on a phone: remembered on this device
+    getTools() { try { localStorage.setItem(YES, '1'); } catch (e) { /* this time only */ } return check(); },
   };
 }

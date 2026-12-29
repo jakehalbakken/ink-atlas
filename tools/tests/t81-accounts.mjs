@@ -26,7 +26,7 @@ export default async function (p) {
     q.on('pageerror', (e) => console.log('PAGEERROR(2)', e.message));
     return q;
   };
-  const ready = async (pg, url) => { if (url) await pg.goto(url, { waitUntil: 'load' }); await until(pg, () => window.__ink && window.__ink.ready() && window.__ink.account(), null, 'app ready'); await pg.evaluate(() => { const c = document.querySelector('#coachOk'); if (c && c.offsetParent) c.click(); try { localStorage.setItem('ia-coach', '1'); } catch { /* fine */ } const w = document.querySelector('#coach'); if (w) w.hidden = true; }); };
+  const ready = async (pg, url) => { if (url) await pg.goto(url, { waitUntil: 'load' }); await until(pg, () => window.__ink && window.__ink.ready() && window.__ink.account(), null, 'app ready', 90000); await pg.evaluate(() => { const c = document.querySelector('#coachOk'); if (c && c.offsetParent) c.click(); try { localStorage.setItem('ia-coach', '1'); } catch { /* fine */ } const w = document.querySelector('#coach'); if (w) w.hidden = true; }); };
   try {
     const url = p.url().split('?')[0];
     await ready(p);
@@ -147,6 +147,8 @@ export default async function (p) {
     assert.ok(!(await r.evaluate(() => location.search)).includes('share'), 'the link id leaves the address bar');
     assert.match(await r.$eval('#account', (e) => e.textContent), /Jake sent you/);
     await r.screenshot({ path: 'shots/t81-shared.png' });
+    // a way to report what was sent, on the same screen, that sends nothing by itself
+    await r.click('#acctReportLink'); await wait(200); assert.match(await r.$eval('#account', (e) => e.textContent), /email to hello@inkitthrough\.com with this link in it\. Nothing goes until you send it/); assert.equal(await r.evaluate(() => window.__ink.account().view), 'shared');
     await clickText(r, 'Open it');
     await until(r, () => window.__ink.account().view === 'signin', null, 'offered an account');
     assert.equal(await r.evaluate(() => window.__ink.state().tattoos[0].name), 'A again', 'the shared project is open');

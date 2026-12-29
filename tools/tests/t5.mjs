@@ -18,13 +18,14 @@ export default async function (p) {
   const page = () => p.evaluate(() => JSON.stringify({ sx: window.scrollX, sy: window.scrollY, dl: document.documentElement.scrollLeft, dt: document.documentElement.scrollTop, bl: document.body.scrollLeft, bt: document.body.scrollTop, vv: [window.visualViewport.pageLeft, window.visualViewport.pageTop, window.visualViewport.scale] }));
   const box = async (sel) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, sel);
   const before = await page(); const m0 = await p.evaluate(() => window.__ink.state().muscle);
-  let b = await box('#rMuscle'); const y = b.y + b.h / 2, x0 = b.x + b.w * 0.6;
+  // the slider goes to the finger, and the old save opens at 0.9: start near the left end and end well short of it
+  let b = await box('#rMuscle'); const y = b.y + b.h / 2, x0 = b.x + b.w * 0.25;
   await p.touchscreen.touchStart(x0, y);
   for (let i = 1; i <= 10; i++) { await p.touchscreen.touchMove(x0 + i * 8, y + (i % 2 ? 3 : -3)); await wait(16); }
   await p.touchscreen.touchEnd(); await wait(300);
   const m1 = await p.evaluate(() => window.__ink.state().muscle);
   const after = await page();
-  console.log('SLIDER DRAG muscle', m0, '->', m1, '| page before', before, 'after', after, m1 > m0 && before === after ? 'PASS' : 'FAIL');
+  console.log('SLIDER DRAG muscle', m0, '->', m1, '| page before', before, 'after', after, Math.abs(m1 - (0.25 + 80 / b.w)) < 0.06 && m1 !== m0 && before === after ? 'PASS' : 'FAIL');
 
   await p.evaluate(() => { document.querySelectorAll('#fitGroups details').forEach((d) => { d.open = true; }); });
   await wait(200);

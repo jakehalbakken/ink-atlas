@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 export default async function (p) {
   const wait = (n = 300) => new Promise((r) => setTimeout(r, n));
+  // the panel may still be opening and scrolling on a slow machine: read the ring once it has stopped moving
+  const ringStill = async () => { let was = '', same = 0; for (let i = 0; i < 50 && same < 4; i++) { const now = await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => { const e = document.querySelector('#pointRing'), b = e.getBoundingClientRect(); r(e.hidden ? 'none' + Math.random() : [b.left, b.top, b.width, b.height].map(Math.round).join()); }))); same = now === was ? same + 1 : 0; was = now; await wait(150); } };
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 });
   await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(1500);
@@ -18,7 +20,7 @@ export default async function (p) {
       const k = rows.findIndex((r) => r[0] === label);
       assert.ok(k >= 0 && k < 2, `${w}x${h} ${q}: ${label} in the first two (${rows.slice(0, 3).map((r) => r[0]).join(' / ')})`);
       assert.match(rows[k][1], where, `${q}: where it lives`);
-      await p.evaluate((k) => document.querySelectorAll('#findList .find-row')[k].click(), k); await wait(1100);
+      await p.evaluate((k) => document.querySelectorAll('#findList .find-row')[k].click(), k); await wait(1100); await ringStill();
       const res = await p.evaluate((sel) => {
         const ring = document.querySelector('#pointRing'), want = document.querySelector(sel); const box = want.closest('label') || want;
         if (!ring || ring.hidden) return { err: 'no ring' };

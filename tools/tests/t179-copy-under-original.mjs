@@ -13,7 +13,7 @@ export default async function (p) {
     const I = window.__ink, P = I.positions(), s = structuredClone(I.state()), base = s.tattoos[0];
     const find = (re, side) => { const st = []; for (let v = 0; v < 13380; v++) { const pl = I.pain().at(v).place; if (pl && re.test(pl) && side * P[v * 3] > 0) st.push(v); } return st[Math.floor(st.length / 2)]; };
     const make = (id, name, v) => { const t = structuredClone(base); t.id = id; t.name = name; t.pos = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; t.status = 'planned'; t.locked = false; delete t.group; delete t.review; delete t.fromLayer; return t; };
-    const a = make('idA', 'Anchor', find(/forearm/i, -1)), b = make('idB', 'Bird', find(/thigh/i, 1)), c = make('idC', 'Crown', find(/thigh/i, -1));
+    const a = make('idA', 'Anchor', find(/forearm/i, -1)), b = make('idB', 'Bird', find(/thigh, front/i, 1)), c = make('idC', 'Crown', find(/thigh, front/i, -1));
     a.normal = [-0.3 / Math.hypot(0.3, 0.95), 0, 0.95 / Math.hypot(0.3, 0.95)]; b.normal = [0, 0, 1]; c.normal = [0, 0, 1];
     s.tattoos = [a, b, c]; s.groups = []; I.loadState(s);
   });

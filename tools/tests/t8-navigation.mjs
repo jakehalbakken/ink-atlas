@@ -8,10 +8,13 @@ export default async function (p) {
   await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(800);
   const initial = await p.evaluate(() => JSON.stringify(window.__ink.state()));
   async function visible(label) {
-    const r = await p.evaluate(() => {
+    // the layout follows the viewport a moment late on a slow machine
+    const read = () => p.evaluate(() => {
       const v = visualViewport, ids = ['#top','#full','#layersDock'];
       return ids.map(id => { const r = document.querySelector(id).getBoundingClientRect(); return {id,x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:r.width,h:r.height,v:{x:v.offsetLeft,y:v.offsetTop,w:v.width,h:v.height,scale:v.scale}}; });
     });
+    const fits = (q) => q.x >= q.v.x-2 && q.y >= q.v.y-2 && q.right <= q.v.x+q.v.w+2 && q.bottom <= q.v.y+q.v.h+2;
+    let r = await read(); for (let i = 0; i < 20 && !r.every(fits); i++) { await wait(300); r = await read(); }
     for (const q of r) assert(q.x >= q.v.x-2 && q.y >= q.v.y-2 && q.right <= q.v.x+q.v.w+2 && q.bottom <= q.v.y+q.v.h+2, `${label} ${JSON.stringify(q)}`);
     console.log(label, 'controls within visual viewport', r[0].v);
   }
@@ -32,7 +35,7 @@ export default async function (p) {
   await p.setViewport({width:1180,height:820,deviceScaleFactor:1,isMobile:true,hasTouch:true}); await wait();
   await visible('landscape');
   await p.evaluate(() => { Object.assign(window.__ink.goal,{r:0.22,tx:.7,ty:1.9,tz:.5}); });
-  await p.click('#full'); await wait(300); await p.waitForFunction(() => window.__ink.settled(), { timeout: 10000 });
+  await p.click('#full'); await wait(300); await p.waitForFunction(() => window.__ink.settled(), { timeout: 45000 });
   assert(await p.evaluate(() => { const k = window.__ink, a = k.freeArea(), c = k.projectPoint([0, 0.9, 0]); return k.cur.r > 3 && Math.abs(k.cur.ty - 0.73) < .01 && Math.abs(c.x - (a.left + a.right) / 2) < 40; }), 'Full body resets camera, the body in the middle of the space beside Layers');
   // Cancel a two-pointer gesture, then confirm fresh one-finger orbit is accepted.
   const recovered = await p.evaluate(() => {

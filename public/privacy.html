@@ -4,21 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-blot-32.png">
 <title>Privacy policy</title>
 <style>
 :root{color-scheme:light dark}
-body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:Canvas;color:CanvasText}
+/* the text follows the size picked on the device, and two fingers zoom the page */
+html{font-size:106.25%}@supports (font:-apple-system-body){@media (pointer:coarse){html{font:-apple-system-body}}}
+body{margin:0;font:1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:Canvas;color:CanvasText}
 main{max-width:680px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px 0 8px}
+picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{padding-top:20px!important}h1{font-size:1.76rem;line-height:1.15;margin:0 0 12px}h2{font-size:1.18rem;margin:32px 0 8px}
 .draft{padding:12px 14px;border-radius:12px;background:#8883;font-weight:600}
 </style>
 </head>
 <body>
+<!-- outside main: the app shows only main, under its own bar -->
+<picture><source srcset="logo-on-dark.svg" media="(prefers-color-scheme:dark)"><img src="logo-on-light.svg" alt="Ink It Through" height="68"></picture>
 <main>
 <h1>Privacy policy</h1>
-<p class="draft">Draft, 24 December 2026. Not in force until the parts in [square brackets] are filled in and it has been approved.</p>
+<p class="draft">Draft, 28 December 2026. This is how the app works today. The final version will also say which country the server is in.</p>
 <p>Ink It Through is a tattoo planner. You put pictures of tattoos on a 3D body, and sometimes pictures of your own body beside them. This page says what is kept, where it is kept and who can see it.</p>
-<p>It is run by [business name]. Write to [contact email] with any question, or to ask for your information or have it deleted.</p>
+<p>Ink It Through is run by Jacob Halbakken, who is the "we" on this page. Write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a> with any question, or to ask for your information or have it deleted.</p>
 
 <h2>The short version</h2>
 <ul>
@@ -26,7 +31,7 @@ h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px
 <li>Photos used to match your body, skin or hair, or to show tattoos on you, are read on your device and are not kept or sent.</li>
 <li>If you make an account, your projects and their pictures are copied to our server so you can open them on other devices.</li>
 <li>There are no ads, no tracking and no visitor statistics. Your information is not sold and is not used to train AI.</li>
-<li>You can delete your account in the app: More, then Privacy and your data.</li>
+<li>You can delete your projects, pictures and links in the app: More, then Privacy and your data.</li>
 </ul>
 
 <h2>What stays on your device</h2>
@@ -62,10 +67,14 @@ h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px
 <li><b>We</b> can reach what is stored on the server when we need to fix a problem or the law requires it. We do not look through your projects otherwise.</li>
 </ul>
 
+<h2>If you write to us</h2>
+<p>Report a problem opens an email in your own mail app. It holds what you type, the version of the app, the kind of device and browser, and the screen size. It never holds your tattoos, photos or projects, and nothing goes until you send it. We keep your message and address to answer you and fix the problem.</p>
+
 <h2>Companies that help run it</h2>
 <ul>
-<li>Supabase stores accounts, projects and pictures, in [server region].</li>
-<li>[Web host] delivers the app to your browser. Like any website, it sees your internet address when you open it.</li>
+<li>Supabase stores accounts, projects and pictures.</li>
+<li>Cloudflare passes on email sent to hello@inkitthrough.com, and Google holds the mailbox it arrives in.</li>
+<li>Cloudflare delivers the app at inkitthrough.com, and GitHub delivers it at its older github.io address. Like any website, they see your internet address when you open it.</li>
 </ul>
 
 <h2>How long it is kept</h2>
@@ -76,14 +85,21 @@ h1{font-size:30px;line-height:1.15;margin:0 0 12px}h2{font-size:20px;margin:32px
 </ul>
 
 <h2>Deleting your account</h2>
-<p>In the app, open More, then Privacy and your data, then Delete my account. It deletes your projects, pictures, daily backups, links and sign-in. People you invited lose the projects you own. It cannot be undone, so save a backup first if you may want your work again.</p>
-<p>Three things are left: the copy on your own device, comments you made on someone else's project, and copies that other people already saved from a link you sent. Our server company may hold its own safety copies for up to [number] days after that.</p>
-
-<h2>Your choices</h2>
-<p>You can see, change, save and delete your work in the app. Depending on where you live, you may have more rights by law, such as asking for a copy of what we hold or complaining to a data protection office. Write to [contact email] and we will answer within 30 days.</p>
+<p>In the app, open More, then Privacy and your data, then Delete my account. It deletes your projects, the pictures in them, daily backups, links, name and settings. People you invited lose the projects you own. It cannot be undone, so save a backup first if you may want your work again.</p>
+<p>Some things are left:</p>
+<ul>
+<li>your email address and scrambled password on the list of sign-ins, and pictures in projects you invited people to, which nobody can open in the app any more. The app cannot remove these by itself yet, so write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a> and we will.</li>
+<li>the copy on your own device</li>
+<li>comments you made on someone else's project</li>
+<li>copies that other people already saved from a link you sent</li>
+<li>safety copies that our server company may hold for a while</li>
+</ul>
 
 <h2>Age</h2>
-<p>Ink It Through is for people aged [18] or over. If you think someone younger has made an account, write to us and we will delete it.</p>
+<p>Ink It Through is for people who are 18 or older, and it is not meant for anyone younger. If you think someone under 18 has made an account, write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a> and we will delete it.</p>
+
+<h2>Your choices</h2>
+<p>You can see, change, save and delete your work in the app. Depending on where you live, you may have more rights by law, such as asking for a copy of what we hold or complaining to a data protection office. Write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a>.</p>
 
 <h2>Changes</h2>
 <p>If this page changes in a way that matters, the app will say so before the change applies.</p>

@@ -23,8 +23,8 @@ export default async function (p) {
   for (const s of ['#add', '#drawNew']) { const r = await rect(s); assert.ok(r.vis && r.w >= 44 && r.h >= 44, s + ' is a 44pt target'); }
   const n = await p.evaluate(() => window.__ink.state().tattoos.length);
   assert.equal(await p.$$eval('#ldList .ld-tat', (e) => e.length), n, 'a line per tattoo');
-  // Add tattoo opens the file picker
-  assert.equal(await p.evaluate(() => { let hit = false; const f = document.querySelector('#file'); const c = f.click; f.click = () => { hit = true; }; document.querySelector('#add').click(); f.click = c; return hit; }), true, 'the + adds a tattoo');
+  // Add tattoo asks where from, and Photo or file opens the file picker
+  assert.equal(await p.evaluate(() => { let hit = false; const f = document.querySelector('#file'); const c = f.click; f.click = () => { hit = true; }; document.querySelector('#add').click(); if (document.querySelector('#addMenu').hidden) return false; document.querySelector('#addFile').click(); f.click = c; return hit; }), true, 'the + adds a tattoo');
 
   // the edit panel stacks under Layers in one column
   await p.click('#ldList .ld-tat'); await wait(700);

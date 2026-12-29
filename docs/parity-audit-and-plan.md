@@ -1176,7 +1176,20 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 - `src/skin-piece.js` pure maths (loop raster, the loop read back through the warp and liquify into the artwork's own pixels, cut or copy, piece names), `skin-piece-unit.mjs` passes. Browser check `t361-lift-piece.mjs` written, waiting for the QA machine. Not checked on the iPad yet.
 - No new stored fields: the piece is an ordinary tattoo, the earlier artwork an ordinary version.
 
-## Ready for other people (2026-12-24, on branch claude/project-thread-15tha0, not on the preview or live yet)
+## Ready for other people (2026-12-24, live)
 - Male genitals off everywhere, older projects open with every tattoo in place (`genitals-default-unit`). Built and tested headless.
 - Guided first open, simple screen, Privacy and your data, Links I sent, Delete my account, licences page. Built and tested headless (t368, t369, t370, `accounts-rls-unit`). Not checked on the iPad.
-- Waiting on Jake: read the policy draft and fill its brackets; run `supabase/setup.sql` once more so deleting an account also removes the sign-in.
+- First visit fixes (2026-12-24, found on inkitthrough.com, live): I already have an account opens sign in (t371); a browser that can't show 3D says so instead of staying on Loading (t372).
+- Report this link on a sent copy, and phones asked before the photo tools come down (2026-12-24; live since 2026-12-27). `report-unit.mjs`, `offline-unit.mjs`, t81.
+- Text that follows the device's text size, the 3D body and each move in words for a screen reader, Nudge by 1 cm, and 18 or older in the policy, terms and sign up (2026-12-28; not live until Jake says so): t377, t378, `say-unit.mjs`. Not checked with VoiceOver or a bigger text size on the iPad.
+- Logo 53 in place of 45, in the app, icons, pages and the link picture (2026-12-27; live the same day): t376. Not checked on the iPad.
+- Logo 45, the link picture for texts, Report a problem and the draft terms of use (2026-12-24; live since 2026-12-27): t375, t376. Not checked on the iPad.
+- The plus offers Paste a picture (2026-12-24, Jake; live since 2026-12-27): it opened the iPad's own photo list straight away, and paste sat under More. Now every plus asks Photo or file, or Paste a picture. t374. Not checked on the iPad.
+- Opening a project from the account (2026-12-24, Jake on inkitthrough.com with 103 tattoos: every button grey, Done too; live since 2026-12-27): one picture that stopped on the way down, or just a slow line, held the whole panel with nothing said. It showed at the new address because a project already on a device never has to come down; the same fault was in the app at both addresses. Now a screen of its own counts the pictures, Cancel and Done always work and change nothing, a picture that goes quiet for 20 seconds is asked for again (three tries), and then Try again carries on from what has come, or a copy opens on this device without the rest, not tied to the account. t373. Not checked on the iPad.
+- Waiting on Jake: read the policy draft (it lists what the final version still has to say); run `supabase/setup.sql` once more so deleting an account also removes the sign-in.
+
+## Match photos of me, rebuilt (2026-12-29, Jake: "Rebuild it")
+
+- Built: one screen beside the body. Several photos fitted together to one body shape, each with its own pose and camera; circle a tattoo with a finger to put it on the body in place and at size; the same tattoo in another photo joined on; photos of only an arm or a leg from two taps; mirror photos flipped; one undo step, Cancel leaves no trace. All on the device.
+- Gone with the old one: automatic tattoo boxes, Front, Side and Back under the picture, the skin tone offer from a back photo (Match a photo of your skin is still in Skin tone).
+- Tested: `photo-cut-unit.mjs`, t380 and t381 at both iPad orientations and a phone, `tools/lab/photo-match` for the numbers. Made-up people only. Not checked: real skin, faded or coloured ink, body hair, busy rooms, the iPad's speed and memory.

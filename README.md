@@ -21,7 +21,6 @@ that). Open the URL they print.
   worker are generated so it can be added to the iPad home screen).
 - Pushing to `main` deploys to GitHub Pages via
   `.github/workflows/deploy.yml`. The live base path is `/ink-atlas/`.
-- `npm run icons` regenerates the PWA icons in `public/` (needs Chrome).
 - `npm run shot` serves `dist/` and takes a headless screenshot
   (`tools/tests/*.mjs` are scripted checks: `npm run shot -- out.png tools/tests/t1.mjs`).
 
