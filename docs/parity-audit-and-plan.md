@@ -1180,6 +1180,7 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 - Male genitals off everywhere, older projects open with every tattoo in place (`genitals-default-unit`). Built and tested headless.
 - Guided first open, simple screen, Privacy and your data, Links I sent, Delete my account, licences page. Built and tested headless (t368, t369, t370, `accounts-rls-unit`). Not checked on the iPad.
 - First visit fixes (2026-12-24, found on inkitthrough.com, live): I already have an account opens sign in (t371); a browser that can't show 3D says so instead of staying on Loading (t372).
+- An old page after an update opens itself again instead of staying on the logo (2026-12-29; built, not live): t379. Not checked on the iPad.
 - Report this link on a sent copy, and phones asked before the photo tools come down (2026-12-24; live since 2026-12-27). `report-unit.mjs`, `offline-unit.mjs`, t81.
 - Text that follows the device's text size, the 3D body and each move in words for a screen reader, Nudge by 1 cm, and 18 or older in the policy, terms and sign up (2026-12-28; not live until Jake says so): t377, t378, `say-unit.mjs`. Not checked with VoiceOver or a bigger text size on the iPad.
 - Logo 53 in place of 45, in the app, icons, pages and the link picture (2026-12-27; live the same day): t376. Not checked on the iPad.
