@@ -17,7 +17,7 @@ export default async function (p) {
       window.attempts++;
       if (window.cancelNext) {
         window.cancelNext = false;
-        throw new DOMException('Cancelled by the user', 'AbortError');
+        throw new DOMException('Canceled by the user', 'AbortError');
       }
       window.approvalFile = await files[0].text();
     } });

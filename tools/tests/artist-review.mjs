@@ -104,7 +104,7 @@ export default async function (p) {
 
   await review('#cPacket');
   await click('#reviewCancel');
-  assert.deepEqual(await snapshot(), before, 'cancelling the packet leaves the project untouched');
+  assert.deepEqual(await snapshot(), before, 'canceling the packet leaves the project untouched');
   await review('#cPacket');
   await send(true);
   await review('#cPacket');
@@ -119,7 +119,7 @@ export default async function (p) {
   await click('#reviewCancel');
   assert.deepEqual(await snapshot(), before, 'no approval recorded on cancel');
   await review('#cApprove');
-  assert.equal(await p.evaluate(() => window.files.length), 2, 'nothing sent on opening or cancelling');
+  assert.equal(await p.evaluate(() => window.files.length), 2, 'nothing sent on opening or canceling');
   await click('#reviewComments');
   await click('#reviewRefs');
   assert.equal(await p.$eval('#reviewPlan', e => e.checked), false);

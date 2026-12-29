@@ -38,7 +38,7 @@ export default async function (p) {
     await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(1500);
     await p.evaluate(() => window.__ink.select(window.__ink.state().tattoos[0].id)); await wait(700);
     await p.evaluate(() => { document.querySelectorAll('#editorAdvanced details.fold').forEach((f) => (f.open = true)); document.querySelector('#refRow').scrollIntoView({ block: 'center' }); }); await wait(500);
-    assert.ok(await p.evaluate(() => !!document.querySelector('#bLook')?.getClientRects().length), `${w}x${h} the edit sheet shows Blend and colour`);
+    assert.ok(await p.evaluate(() => !!document.querySelector('#bLook')?.getClientRects().length), `${w}x${h} the edit sheet shows Blend and color`);
     const plain = await fits();
     assert.deepEqual(plain, [], `${w}x${h} plain: ${plain.join('; ')}`);
     // a long mode line under the label
@@ -49,7 +49,7 @@ export default async function (p) {
     await p.evaluate(() => { if (!document.querySelector('#bLook')?.getClientRects().length) window.__ink.select(window.__ink.state().tattoos[0].id); }); await wait(600);
     await p.evaluate(() => { document.querySelectorAll('#editorAdvanced details.fold').forEach((f) => (f.open = true)); document.querySelector('#refRow').scrollIntoView({ block: 'center' }); }); await wait(500);
     const mode = await p.$eval('#bLookMode', (n) => n.textContent);
-    assert.match(mode, /^Colour burn, hue \+120°.*inverted$/, `${w}x${h} the mode line shows: ${mode}`);
+    assert.match(mode, /^Color burn, hue \+120°.*inverted$/, `${w}x${h} the mode line shows: ${mode}`);
     const withMode = await fits();
     assert.deepEqual(withMode, [], `${w}x${h} with "${mode}": ${withMode.join('; ')}`);
     // the mode line is cut inside the button, never past it
@@ -58,5 +58,5 @@ export default async function (p) {
     const widths = await p.evaluate(() => ['bLook', 'bRefs'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
     console.log(`${w}x${h} ok, widths ${widths.join(' and ')}, invert ${inv}, mode "${mode}"`);
   }
-  console.log('PASS t219 Blend and colour and References keep their words inside their buttons, with and without a mode line, at four sizes');
+  console.log('PASS t219 Blend and color and References keep their words inside their buttons, with and without a mode line, at four sizes');
 }

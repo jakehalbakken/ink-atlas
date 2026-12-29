@@ -67,7 +67,7 @@ assert.match(mergePlan(mk(), ['a', 'd']).why, /one kind/);
 // darkening back to ink: white is clear, black is black, a grey over white comes back as see-through black
 { const px = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255, 255, 128, 128, 255]); inkFromDarkening(px);
   assert.equal(px[3], 0); assert.deepEqual([...px.slice(4, 8)], [0, 0, 0, 255]);
-  assert.ok(px[8] < 2 && Math.abs(px[11] - 127) <= 1, 'grey is half black');
+  assert.ok(px[8] < 2 && Math.abs(px[11] - 127) <= 1, 'gray is half black');
   assert.ok(px[12] > 250 && px[13] < 3 && Math.abs(px[15] - 127) <= 1, 'pink is half-strength red');
   // multiplied back on white it gives the same darkening
   const r = 255 - px[15] / 255 * (255 - px[12]); assert.ok(Math.abs(r - 255) < 2); const gch = 255 - px[15] / 255 * (255 - px[13]); assert.ok(Math.abs(gch - 128) < 2); }

@@ -40,7 +40,7 @@ assert.equal(at(r.lines, 21, 130), 1, 'wide bar end edge');
 a = art();
 for (let y = 50; y < 150; y++) for (let x = 40; x < 160; x++) put(a, x, y, x < 100 ? [210, 20, 30, 255] : [20, 40, 200, 255]);
 r = stencilLines(a, W, H, { line: 4 });
-assert.ok(at(r.lines, 99, 100) || at(r.lines, 100, 100), 'line where the colours meet');
+assert.ok(at(r.lines, 99, 100) || at(r.lines, 100, 100), 'line where the colors meet');
 assert.equal(at(r.lines, 70, 100), 0, 'inside the red is empty'); assert.equal(at(r.lines, 130, 100), 0, 'inside the blue is empty');
 // the same colours only shaded (close in colour) get no inside line
 a = art();
@@ -54,7 +54,7 @@ put(a, 20, 20, [0, 0, 0, 255]); put(a, 21, 20, [0, 0, 0, 255]);
 for (let y = 100; y < 160; y++) for (let x = 100; x < 160; x++) put(a, x, y, [215, 215, 215, 255]);
 r = stencilLines(a, W, H, { line: 4, detail: 0.3 });
 assert.equal(at(r.lines, 20, 20), 0, 'a speck is dropped');
-assert.equal(r.inkPixels, 0, 'light grey is left out at low detail');
+assert.equal(r.inkPixels, 0, 'light gray is left out at low detail');
 r = stencilLines(a, W, H, { line: 4, detail: 1 });
 assert.ok(r.inkPixels > 3000 && at(r.lines, 100, 130) === 1, 'and kept at full detail');
 
@@ -77,4 +77,4 @@ const out = Buffer.from(pngWithDpi(new Uint8Array(png), 300));
 const types = []; for (let p = 8; p < out.length;) { const len = out.readUInt32BE(p), t = out.toString('ascii', p + 4, p + 8); types.push(t); assert.equal(out.readUInt32BE(p + 8 + len), crc(out.subarray(p + 4, p + 8 + len)), 'CRC of ' + t); if (t === 'pHYs') { assert.equal(out.readUInt32BE(p + 8), 11811); assert.equal(out[p + 16], 1); } p += 12 + len; }
 assert.deepEqual(types, ['IHDR', 'pHYs', 'IDAT', 'IEND'], 'one pHYs, right after the header');
 assert.deepEqual(pngWithDpi(Uint8Array.from([1, 2, 3]), 300), Uint8Array.from([1, 2, 3]), 'not a PNG: left alone');
-console.log('PASS stencil-unit: fills become outlines, thin strokes whole, colour edges, specks and shading, size, PNG dpi');
+console.log('PASS stencil-unit: fills become outlines, thin strokes whole, color edges, specks and shading, size, PNG dpi');

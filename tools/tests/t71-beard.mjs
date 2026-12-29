@@ -32,10 +32,10 @@ export default async function (p) {
   for (const [t, hgt, fits] of btns) assert.ok(hgt >= 44 && fits, `${t}: big enough and inside the panel (${hgt})`);
   // bald, so the colour row is hidden until there is a beard
   await p.click('#hairRow [data-hair="none"]'); await wait(200);
-  assert.equal(await hidden('#hairCols'), true, 'no colours for no hair and no beard');
+  assert.equal(await hidden('#hairCols'), true, 'no colors for no hair and no beard');
 
   await p.click('#beardRow [data-beard="stubble"]'); await wait(300);
-  assert.equal(await hidden('#hairCols'), false, 'colours show for a beard');
+  assert.equal(await hidden('#hairCols'), false, 'colors show for a beard');
   assert.equal(await p.$eval('#beardRow [data-beard="stubble"]', (e) => e.getAttribute('aria-pressed')), 'true');
   let s = await spots();
   console.log('beard on', s.count, 'vertices, deepest', s.most.toFixed(4));
@@ -56,7 +56,7 @@ export default async function (p) {
   assert.ok(bs.visible && bs.strands > 10000, 'full beard strands show');
   const was = await p.evaluate(() => window.__ink.hair());
   await p.click('[data-hair-colour="blond"]'); await wait(200);
-  assert.notDeepEqual(await p.evaluate(() => window.__ink.hair()), was, 'colour picked');
+  assert.notDeepEqual(await p.evaluate(() => window.__ink.hair()), was, 'color picked');
   await p.click('#hairRow [data-hair="short"]'); await wait(200);
   await p.keyboard.press('Escape'); await wait(200);
   await look(0, 'full-front'); await look(0.9, 'full-side');
@@ -84,5 +84,5 @@ export default async function (p) {
   await p.reload(); await p.waitForFunction(() => window.__ink && window.__ink.ready()); await wait(600);
   assert.equal(await p.evaluate(() => window.__ink.beard()), 'full', 'kept on this device');
   assert.ok((await p.evaluate(() => window.__ink.beardStrands())).visible, 'strands back after a reload');
-  console.log('PASS t71 beard: three styles, buttons big enough, takes the hair colour, strands for Full, stays on the face in a pose, grows again on a new shape, kept on this device');
+  console.log('PASS t71 beard: three styles, buttons big enough, takes the hair color, strands for Full, stays on the face in a pose, grows again on a new shape, kept on this device');
 }

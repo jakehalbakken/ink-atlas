@@ -20,5 +20,5 @@ assert.equal(make((f) => { f(110, 290, 50, 135); f(95, 130, 100, 300); f(270, 30
 assert.equal(make((f) => { f(110, 290, 60, 135); f(80, 130, 100, 420); f(270, 320, 100, 420); }).style, 'long', 'past the chin');
 // colour: the middle of the hair, not the shine or the shadow
 const c = make((f) => { f(110, 290, 70, 100, [90, 60, 40]); f(110, 290, 100, 108, [250, 240, 230]); f(110, 290, 108, 116, [5, 5, 5]); });
-assert.equal(c.colour, '#5a3c28', 'hair colour ' + c.colour);
-console.log('PASS hair-photo-unit: bald, buzz, short, fuller and long hair told apart; colour without shine or shadow');
+assert.equal(c.colour, '#5a3c28', 'hair color ' + c.colour);
+console.log('PASS hair-photo-unit: bald, buzz, short, fuller and long hair told apart; color without shine or shadow');

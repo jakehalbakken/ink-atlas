@@ -14,8 +14,8 @@ export function planSittings(hours, { colour = 0, start = '', gapWeeks = 3 } = {
   const what = (i) => {
     if (n === 1) return 'The whole piece';
     if (i === 0) return 'Outline';
-    if (i === n - 1) return coloured ? 'Colour and finish' : 'Shading and finish';
-    if (coloured && n >= 4 && i >= Math.ceil((n - 1) / 2)) return 'Colour';
+    if (i === n - 1) return coloured ? 'Color and finish' : 'Shading and finish';
+    if (coloured && n >= 4 && i >= Math.ceil((n - 1) / 2)) return 'Color';
     return 'Shading';
   };
   const t0 = parse(start);

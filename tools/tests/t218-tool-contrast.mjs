@@ -40,7 +40,7 @@ export default async function (p) {
     const id = await p.evaluate(() => window.__ink.state().tattoos[0].id);
     await p.evaluate((id) => window.__ink.select(id), id); await wait(600);
     await p.evaluate(() => document.querySelector('#bLook').click()); await wait(1200);
-    out.push(await need(theme, 'Blend and colour Done', '#lkDone'));
+    out.push(await need(theme, 'Blend and color Done', '#lkDone'));
     out.push(await need(theme, 'the picked mode letter', '#inkLook .lk-mode[aria-pressed=true] i'));
     out.push(await need(theme, 'a mode letter', '#inkLook .lk-mode[aria-pressed=false] i'));
     await esc();
@@ -53,5 +53,5 @@ export default async function (p) {
     await p.evaluate(() => document.querySelector('#ink-cleanup [data-action=cancel], #ink-cleanup button[aria-label=Cancel]')?.click()); await wait(800); await esc();
     console.log(theme, out.join(', '));
   }
-  console.log('PASS t218 Blend and colour, Clean up and Layers words read at 4.5 to 1 in both looks');
+  console.log('PASS t218 Blend and color, Clean up and Layers words read at 4.5 to 1 in both looks');
 }

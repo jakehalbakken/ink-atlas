@@ -56,7 +56,7 @@ const G = b64(BODY_IDX_GENITAL, Uint16Array), mid = (I, t) => [0, 1, 2].map((k) 
 const ink = (id, pos, normal) => ({ id, name: 'Rose', img: 'k', aspect: 1, pos, normal, width: 0.04, rot: 0.3, opacity: 0.9 });
 const near = []; let onGroin = 0;
 for (let t = 0; t * 3 < INDEX.length; t++) { if (INDEX[t * 3] >= COUNTS.body) continue; const p = mid(INDEX, t), groin = Math.abs(p[0]) < 0.12 && p[1] > 0.72 && p[1] < 0.95 && p[2] > -0.05; if (!groin && t % 97) continue; if (groin) onGroin++; const v = INDEX[t * 3] * 3; near.push(ink('b' + t, p, [N[v], N[v + 1], N[v + 2]])); }
-assert.ok(onGroin > 150, 'enough ink round the groin: ' + onGroin);
+assert.ok(onGroin > 150, 'enough ink around the groin: ' + onGroin);
 {
   const s = { ...kept, tattoos: near }, was = JSON.stringify(s.tattoos), r = rehomeGroinInk(s, P, N, INDEX, COUNTS);
   assert.equal(r.tattoos, 0); assert.equal(JSON.stringify(s.tattoos), was, 'not one tattoo on the body moved');
@@ -78,4 +78,4 @@ assert.ok(onGroin > 150, 'enough ink round the groin: ' + onGroin);
   const again = JSON.stringify(s); rehomeGroinInk(s, P, N, INDEX, COUNTS); assert.equal(JSON.stringify(s), again, 'opening it again changes nothing');
   const off = { ...kept, genitals: false, tattoos: [ink('x', mid(G, 700), [0, 0, 1])] }, w = JSON.stringify(off); rehomeGroinInk(off, P, N, INDEX, COUNTS); assert.equal(JSON.stringify(off), w, 'a project that never showed them is left alone');
 }
-console.log('genitals-default-unit: ok,', near.length, 'tattoos on the body,', onGroin, 'round the groin');
+console.log('genitals-default-unit: ok,', near.length, 'tattoos on the body,', onGroin, 'around the groin');

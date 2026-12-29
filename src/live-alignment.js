@@ -26,5 +26,5 @@ export function findCentreLine(moving,{threshold=.006}={}){
  if(!valid(moving)||moving.locked||moving.status==='existing'||moving.hidden)return null;
  const n=unit(moving.normal),x=moving.pos[0];if(Math.abs(x)>threshold||Math.abs(n[0])>.6)return null;
  const mf=frame(moving),mh=Math.abs(mf.r[1])*moving.width/2+Math.abs(mf.u[1])*moving.width/moving.aspect/2,[,y,z]=moving.pos,lift=.001*Math.sign(n[2]||1);
- return {referenceId:null,referenceName:'',lines:[{axis:'x',kind:'Centre of the body',from:[0,y-mh-.03,z+lift],to:[0,y+mh+.03,z+lift],error:-x}],candidate:[0,y,z],score:Math.abs(x)};
+ return {referenceId:null,referenceName:'',lines:[{axis:'x',kind:'Center of the body',from:[0,y-mh-.03,z+lift],to:[0,y+mh+.03,z+lift],error:-x}],candidate:[0,y,z],score:Math.abs(x)};
 }

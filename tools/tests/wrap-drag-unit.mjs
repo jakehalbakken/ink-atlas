@@ -25,10 +25,10 @@ near(limbPoint(ax, -1, 0, 0.05).s, ax.ext / 2, 1e-12, 'clamped at the top'); nea
 const start = limbPlace(ax, limbPoint(ax, 0.75, 0.2, 0.05).point), up0 = [0, 1, 0];
 const d = new LimbDrag(ax, start, limbPlace(ax, limbPoint(ax, 0.7, 1.0, 0.05).point), up0);
 let spot = d.step(limbPlace(ax, limbPoint(ax, 0.72, 1.5, 0.05).point));
-let at = limbPlace(ax, spot.point); near(at.s, 0.77, 1e-9, 'slid along by the finger'); near(wrapAngle(at.angle - 0.7), 0, 1e-9, 'turned round by the finger');
+let at = limbPlace(ax, spot.point); near(at.s, 0.77, 1e-9, 'slid along by the finger'); near(wrapAngle(at.angle - 0.7), 0, 1e-9, 'turned around by the finger');
 // right round in small steps comes back to the start, through the back
 for (let k = 1; k <= 24; k++) spot = d.step(limbPlace(ax, limbPoint(ax, 0.72, 1.5 + k * Math.PI / 12, 0.05).point));
-at = limbPlace(ax, spot.point); near(wrapAngle(at.angle - 0.7), 0, 1e-9, 'right round lands on the same angle'); near(d.dA, 0.5 + 2 * Math.PI, 1e-9, 'counted the whole way round');
+at = limbPlace(ax, spot.point); near(wrapAngle(at.angle - 0.7), 0, 1e-9, 'right around lands on the same angle'); near(d.dA, 0.5 + 2 * Math.PI, 1e-9, 'counted the whole way around');
 // the finger off the limb: nothing; back on: carries on from there, no jump
 assert.equal(d.step(null), null, 'off the limb does nothing');
 const before = d.spot().point; spot = d.step(limbPlace(ax, limbPoint(ax, 0.6, -2, 0.05).point));
@@ -38,8 +38,8 @@ const u = spin([1, 0, 0], [0, 1, 0], Math.PI / 2); near(u[2], -1, 1e-12, 'spin x
 
 // share round: a band 2 pi r wide reaches all the way, a small square a small share
 const at0 = { r: 0.05, dir: [0, -1, 0] }, n = [0, 0, 1];
-near(shareRound([1, 0, 0], [0, 1, 0], n, 2 * Math.PI * 0.05, 0.04, at0).share, 1, 1e-12, 'band all the way round');
-near(shareRound([0, 1, 0], [-1, 0, 0], n, 0.3, 0.04, at0).share, 0.04 / (2 * Math.PI * 0.05), 1e-12, 'turned a quarter: its height goes round');
+near(shareRound([1, 0, 0], [0, 1, 0], n, 2 * Math.PI * 0.05, 0.04, at0).share, 1, 1e-12, 'band all the way around');
+near(shareRound([0, 1, 0], [-1, 0, 0], n, 0.3, 0.04, at0).share, 0.04 / (2 * Math.PI * 0.05), 1e-12, 'turned a quarter: its height goes around');
 assert.ok(shareRound([1, 0, 0], [0, 1, 0], n, 0.03, 0.03, at0).share < 0.15, 'small piece');
 
 // Wrap it round: long side round the limb (square to dir), top towards the body (against dir)
@@ -49,8 +49,8 @@ for (const base of [0, 0.4, 2.2, -2.9]) {
   for (const aspect of [4, 0.25]) {
     const r = rotRound(xb, yb, dir, aspect);
     const right = [0, 1, 2].map((i) => Math.cos(r) * xb[i] + Math.sin(r) * yb[i]), upv = [0, 1, 2].map((i) => -Math.sin(r) * xb[i] + Math.cos(r) * yb[i]);
-    if (aspect >= 1) { near(dot(right, dir), 0, 1e-12, `wide: right goes round (${base})`); near(dot(upv, dir), -1, 1e-12, `wide: top towards the body (${base})`); }
-    else { near(dot(upv, dir), 0, 1e-12, `tall: up goes round (${base})`); near(dot(right, dir), -1, 1e-12, `tall: right towards the body (${base})`); }
+    if (aspect >= 1) { near(dot(right, dir), 0, 1e-12, `wide: right goes around (${base})`); near(dot(upv, dir), -1, 1e-12, `wide: top towards the body (${base})`); }
+    else { near(dot(upv, dir), 0, 1e-12, `tall: up goes around (${base})`); near(dot(right, dir), -1, 1e-12, `tall: right towards the body (${base})`); }
   }
 }
 // rotFor gives back the turn that makes up point where asked

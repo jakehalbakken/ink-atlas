@@ -21,7 +21,7 @@ const m = cylinders(), edges = edgeTris(m.index, m.tris);
 const tri = 4 * 48 * 2 + 6;
 const g = girthAt(m.pos, m.index, tri, [0.04, 0.091, 0], [0, 1, 0], edges);
 const ideal = 2 * 48 * 0.04 * Math.sin(Math.PI / 48);
-assert.ok(g != null && Math.abs(g - ideal) < 1e-4, `the loop round one cylinder: ${g} vs ${ideal}`);
+assert.ok(g != null && Math.abs(g - ideal) < 1e-4, `the loop around one cylinder: ${g} vs ${ideal}`);
 // a tilted plane still closes, a little longer
 const t2 = girthAt(m.pos, m.index, tri, [0.04, 0.091, 0], [0.2, 1, 0].map((v, _, a) => v / Math.hypot(...a)), edges);
 assert.ok(t2 > g && t2 < g * 1.1, 'a slanted cut is a little longer: ' + t2);
@@ -29,8 +29,8 @@ assert.ok(t2 > g && t2 < g * 1.1, 'a slanted cut is a little longer: ' + t2);
 assert.equal(girthAt(m.pos, m.index, tri, [0.04, 0.091, 0], [0, 0, 1], edges), null, 'an open cut gives nothing');
 
 assert.equal(fitNote(0.05, 0.08, 0.25, 0.2), '');
-assert.equal(fitNote(0.15, 0.08, 0.25, 0.2), 'wraps more than half way round');
-assert.equal(fitNote(0.23, 0.08, 0.25, 0.2), 'too wide, it goes nearly all the way round');
+assert.equal(fitNote(0.15, 0.08, 0.25, 0.2), 'wraps more than half way around');
+assert.equal(fitNote(0.23, 0.08, 0.25, 0.2), 'too wide, it goes nearly all the way around');
 assert.equal(fitNote(0.05, 0.25, 0.25, 0.2), 'too long for here at this size');
 assert.equal(fitNote(0.05, 0.25, 0, 0), '', 'nothing to go on: nothing said');
 console.log('spot-fit-unit ok');

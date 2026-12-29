@@ -41,7 +41,7 @@ export default async function (p) {
 
   // Move it: drag 100 px right with a small wobble, which stays straight across
   await p.click('[data-action=tomove]'); await wait(100);
-  assert.equal(await p.$eval('.ic-xbox', (n) => n.style.display), 'block', 'the transform box is round the selection');
+  assert.equal(await p.$eval('.ic-xbox', (n) => n.style.display), 'block', 'the transform box is around the selection');
   await p.evaluate(() => window.__drag(1, [290, 100], [390, 104]));
   await wait(100);
   assert.match(await p.$eval('[data-readout]', (n) => n.textContent), /^Moved [\d.]+ in right ·/, 'it says how far, in inches');
@@ -97,7 +97,7 @@ export default async function (p) {
   await p.evaluate(() => window.__drag(1, [90, 40], [220, 160]));
   assert.match(await info(), /Selected: /, 'a box selects');
   await p.evaluate(() => { const q = [[80, 30], [300, 30], [300, 175], [80, 175]].map((x) => window.__pic(...x)); document.querySelector('[data-value=lasso]').click(); document.querySelector('#ic-sel-op').value = 'subtract'; document.querySelector('#ic-sel-op').dispatchEvent(new Event('change')); window.__fire('pointerdown', 1, q[0]); for (const x of q.slice(1)) window.__fire('pointermove', 1, x); window.__fire('pointerup', 1, q[3]); });
-  assert.match(await info(), /Nothing selected/, 'a lasso round it takes it away');
+  assert.match(await info(), /Nothing selected/, 'a lasso around it takes it away');
   await p.evaluate(() => { document.querySelector('#ic-sel-op').value = 'new'; document.querySelector('#ic-sel-op').dispatchEvent(new Event('change')); });
   await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control');
   await p.keyboard.press('v'); await p.keyboard.down('Shift'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.up('Shift'); await p.keyboard.press('ArrowLeft');

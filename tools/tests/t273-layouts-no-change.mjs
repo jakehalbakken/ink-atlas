@@ -22,7 +22,7 @@ export default async function (p) {
     assert.equal(await u(), u0, tab + ': the same name takes no undo step');
     assert.equal(await st(), s0, tab + ': the same name changes nothing');
     await rename(tab, '  ' + name + '  ');
-    assert.equal(await u(), u0, tab + ': the same name with spaces round it takes no undo step');
+    assert.equal(await u(), u0, tab + ': the same name with spaces around it takes no undo step');
     const row = await p.evaluate(() => document.querySelector('.ink-planning .ip-text b')?.textContent);
     assert.equal(row, name, tab + ': the line shows its name again');
     await rename(tab, name + ' two');

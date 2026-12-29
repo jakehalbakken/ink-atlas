@@ -47,5 +47,5 @@ export default async function(p){
  const t2=await p.evaluate(id=>window.__ink.state().tattoos.find(t=>t.id===id).width,sun.id);
  assert.ok(Math.abs(t2*100*H/175/2.54-1)<0.01,'undo puts it back');
  await p.click('#icClose');
- console.log('PASS t77 ink check: on skin, colours show, fine lines at an inch, the size that fixes them, one undo step, looking changes nothing');
+ console.log('PASS t77 ink check: on skin, colors show, fine lines at an inch, the size that fixes them, one undo step, looking changes nothing');
 }

@@ -4,7 +4,7 @@ import { placeLabels, sizeLabel, leader } from '../../src/size-labels.js';
 const W = 1000, H = 800, w = 200, h = 30;
 const ov = (a, b) => a.x < b.x + w && a.x + w > b.x && a.y < b.y + h && a.y + h > b.y;
 let [a] = placeLabels([{ box: [400, 100, 600, 300], w, h }], W, H);
-assert.deepEqual(a, { x: 400, y: 306, side: 'near' }, 'centred just under its tattoo');
+assert.deepEqual(a, { x: 400, y: 306, side: 'near' }, 'centered just under its tattoo');
 [a] = placeLabels([{ box: [400, 600, 600, 790], w, h }], W, H);
 assert.equal(a.y, 600 - 6 - h, 'over it near the bottom');
 [a] = placeLabels([{ box: [0, 100, 50, 150], w, h }], W, H);

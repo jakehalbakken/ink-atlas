@@ -118,7 +118,7 @@ export default async function (p) {
   const alphaAt = (x, y) => { const i = Math.round((x + 15 - tb.minX) * 4 - 0.5), j = Math.round((tb.maxY + 15 - y) * 4 - 0.5); return i < 0 || j < 0 || i >= art.w || j >= art.h ? 0 : A[j * art.w + i]; };
   const on = (f, u) => alphaAt(...point(t, f, u)) > 128;
   const missing = []; for (let f = -0.49; f <= 0.49; f += 0.01) if (!on(f, 50)) missing.push(f.toFixed(2));
-  assert.deepEqual(missing, [], 'the band goes all the way round at 50 mm up');
+  assert.deepEqual(missing, [], 'the band goes all the way around at 50 mm up');
   // its lower edge where it was drawn (45 mm along the skin), across the middle and near both cuts
   for (const f of [-0.45, -0.2, 0, 0.3, 0.48]) { let u = 40; while (u < 50 && !on(f, u)) u += 0.1; near(u, 45, 0.5, `band edge at f ${f}`); }
   // the blob drawn across the right cut: the part inside stays, the part past it is now at the left end

@@ -6,8 +6,8 @@ import { evenness, evennessText } from '../../src/symmetry.js';
 const toCm = 100; // 1 unit = 1 m
 const mid = { id: 'a', pos: [0.012, 1.3, 0.12], width: 0.08, rot: 0 };
 let e = evenness(mid, [mid], toCm);
-assert.equal(e.kind, 'centre'); assert.equal(e.side, 'left'); assert.equal(evennessText(e), '0.5 in left of the centre line.');
-assert.equal(evennessText(evenness({ ...mid, pos: [-0.001, 1.3, 0.12] }, [], toCm)), 'On the centre line.');
+assert.equal(e.kind, 'centre'); assert.equal(e.side, 'left'); assert.equal(evennessText(e), '0.5 in left of the center line.');
+assert.equal(evennessText(evenness({ ...mid, pos: [-0.001, 1.3, 0.12] }, [], toCm)), 'On the center line.');
 assert.equal(evenness({ ...mid, pos: [0.15, 1.3, 0.12], width: 0.05 }, [], toCm), null, 'out on the side: nothing');
 const L = { id: 'l', name: 'Rose (left)', artworkId: 'w', pos: [0.15, 1.3, 0.1], width: 0.06, rot: 0.2 };
 const R = { id: 'r', name: 'Rose (right)', artworkId: 'w', pos: [-0.15, 1.3, 0.1], width: 0.06, rot: -0.2 };

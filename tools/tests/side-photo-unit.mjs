@@ -73,4 +73,4 @@ for (const k of SIDE_KEYS) {
 }
 assert.equal(fit.weight, front.weight, 'weight kept'); assert.equal(fit.fit.shoulders, 0.4); assert.equal(fit.fit.waist, -0.3, 'what a front photo set is kept');
 assert.ok(fit.fit.depth > 0.2 && fit.fit.belly > 0.15, 'deeper with a rounder belly ' + JSON.stringify(fit.fit));
-console.log('PASS side-photo-unit: a side outline reads the body\'s chest, belly and seat depth, either way round, and finds a deeper body again with only the depth sliders');
+console.log('PASS side-photo-unit: a side outline reads the body\'s chest, belly and seat depth, either way around, and finds a deeper body again with only the depth sliders');

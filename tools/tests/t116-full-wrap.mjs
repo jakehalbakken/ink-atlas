@@ -40,7 +40,7 @@ export default async function (p) {
   assert.equal(res.cover.length, 5, 'all five placed');
   for (const c of res.cover) {
     assert.ok(c.cover > 0.97, `${c.name}: the whole band is on the skin, no holes (${(c.cover * 100).toFixed(1)}%)`);
-    assert.ok(c.stretch < 1.9 && c.low > 0.45, `${c.name}: even scale round the limb (${c.low.toFixed(2)} to ${c.stretch.toFixed(2)})`);
+    assert.ok(c.stretch < 1.9 && c.low > 0.45, `${c.name}: even scale around the limb (${c.low.toFixed(2)} to ${c.stretch.toFixed(2)})`);
   }
   for (const c of res.span.filter((c) => /ankle/.test(c.name))) {
     const h = c.name === 'ankle three quarters' ? 0.16 / 4 : 0.2 / 4;
@@ -64,5 +64,5 @@ export default async function (p) {
     assert.ok(c.stretch < 1.35 && c.low > 0.5, `${c.name}: stays one band, no torn prong (${c.low.toFixed(2)} to ${c.stretch.toFixed(2)})`);
   }
   await look('ankle-turned', { theta: 1.57, phi: 1.45, r: 0.6, tx: 0.19, ty: 0.15, tz: 0 });
-  console.log('PASS t116 a band round the ankle, wrist and upper arm closes on itself with no holes, and a turned band stays whole');
+  console.log('PASS t116 a band around the ankle, wrist and upper arm closes on itself with no holes, and a turned band stays whole');
 }

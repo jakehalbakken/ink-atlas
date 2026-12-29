@@ -45,7 +45,7 @@ export default async function(p){
  let box=await p.$eval('#rsArt',e=>e.getBoundingClientRect().width);
  assert.ok(Math.abs(box-wIn*96)<1,`real size at 96 ppi: ${box} vs ${wIn*96}`);
  assert.match(await p.$eval('#rsText',e=>e.textContent),/in .*cm/);
- const bg=await p.$eval('#realSize',e=>getComputedStyle(e).backgroundColor);assert.notEqual(bg,'rgba(0, 0, 0, 0)','skin coloured');
+ const bg=await p.$eval('#realSize',e=>getComputedStyle(e).backgroundColor);assert.notEqual(bg,'rgba(0, 0, 0, 0)','skin colored');
  await p.$eval('#rsCheck',e=>e.click());const card=await p.$eval('#rsCard',e=>e.getBoundingClientRect().width);assert.ok(Math.abs(card-3.37*96)<1,'card outline at scale');
  for(let i=0;i<5;i++)await p.$eval('#rsBigger',e=>e.click());
  await p.$eval('#rsCalDone',e=>e.click());const kept=await p.evaluate(()=>+localStorage.getItem('ia-screen-ppi'));

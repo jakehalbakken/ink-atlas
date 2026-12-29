@@ -33,5 +33,5 @@ export default async function (p) {
   for (const x of await loose()) bad.add(x);
   assert.deepEqual([...bad], [], 'hover looks a tap would leave behind: ' + [...bad].join(', '));
   assert.equal(await p.evaluate(() => matchMedia('(hover: hover)').matches), false, 'a touch screen does not match hover:hover');
-  console.log('PASS t156 no sticky hover: every :hover look is for a mouse or trackpad only, across the main page, Blend and colour, Clean up, Share, Preview and the measured wrap');
+  console.log('PASS t156 no sticky hover: every :hover look is for a mouse or trackpad only, across the main page, Blend and color, Clean up, Share, Preview and the measured wrap');
 }

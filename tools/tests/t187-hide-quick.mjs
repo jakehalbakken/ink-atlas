@@ -43,7 +43,7 @@ export default async function (p) {
   // hide the nearest: another one is nearest now
   await ink((n) => { const t = window.__ink.state().tattoos.find((q) => q.name === n + ' renamed'); t.hidden = true; window.__ink.commitTest(); }, near); await wait(900);
   const g1 = await gap();
-  assert.ok(!g1.includes(near + ' renamed') && /T\d+$/.test(g1), 'a hidden neighbour is skipped: ' + g1);
+  assert.ok(!g1.includes(near + ' renamed') && /T\d+$/.test(g1), 'a hidden neighbor is skipped: ' + g1);
   // undo twice: the first line again
   await ink(() => document.querySelector('#undo').click()); await wait(600);
   await ink(() => document.querySelector('#undo').click()); await wait(900);

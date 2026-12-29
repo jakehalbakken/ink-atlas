@@ -35,7 +35,7 @@ export default async function (p) {
   // tapping the selected line opens its options, and Zoom to it is among them
   await p.click(`#ldList .ld-tat[data-id="${sun}"]`); await wait(400);
   const acts = await p.$$eval(`#ldList .ld-row[data-id="${sun}"] .ld-acts .btn`, (bs) => bs.map((b) => b.textContent.trim()));
-  for (const w of ['Zoom to it', 'Duplicate', 'Merge down', 'Blend and colour', 'Delete', 'Move earlier', 'Move later', 'On my skin', 'Planned']) assert.ok(acts.includes(w), 'options have ' + w + ': ' + acts);
+  for (const w of ['Zoom to it', 'Duplicate', 'Merge down', 'Blend and color', 'Delete', 'Move earlier', 'Move later', 'On my skin', 'Planned']) assert.ok(acts.includes(w), 'options have ' + w + ': ' + acts);
   await all44(`#ldList .ld-row[data-id="${sun}"] .ld-acts .btn, #ldList .ld-row[data-id="${sun}"] .ld-acts .ld-name`);
   assert.ok(await p.$eval('#ldList .ld-acts .ld-name', (e) => parseFloat(getComputedStyle(e).fontSize) >= 16), 'the name box is 16 px or more, so the iPad does not zoom');
   // rename in place: one undo step

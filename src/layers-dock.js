@@ -261,7 +261,7 @@ export function createLayersDock(o) {
     });
     const eye = ib(t.hidden ? EYE_OFF : EYE, `${t.hidden ? 'Show' : 'Hide'} ${t.name || 'tattoo'}`, () => o.change((s) => changeSelected(s, [t.id], { hidden: !t.hidden })), 'ld-eye' + (t.hidden ? ' off' : ''));
     const more = ib(DOTS, `More for ${t.name || 'tattoo'}`, () => { openMore = openMore === t.id ? null : t.id; lastKey = ''; render(); }, 'ld-more'); more.setAttribute('aria-expanded', String(openMore === t.id));
-    const mode = blendOf(t), look = ib(`<span>${blendLetter(mode)}</span>`, `Blend and colour for ${t.name || 'tattoo'}: ${blendName(mode)}`, () => o.openLook?.(t.id), 'ld-mode' + (hasLook(t) ? ' set' : ''));
+    const mode = blendOf(t), look = ib(`<span>${blendLetter(mode)}</span>`, `Blend and color for ${t.name || 'tattoo'}: ${blendName(mode)}`, () => o.openLook?.(t.id), 'ld-mode' + (hasLook(t) ? ' set' : ''));
     look.title = hasLook(t) ? describeLook(t) : blendName(DEFAULT_BLEND);
     line.append(pick, look, eye, more); const track = el('div', 'ld-track'); track.append(line); row.append(track);
     if (openSwipe === t.id) { track.classList.add('ld-swiped'); track.prepend(swipeActs(t)); line.style.transform = `translateX(${-SWIPE.actions}px)`; }
@@ -285,7 +285,7 @@ export function createLayersDock(o) {
       const below = lineBelow(state, t.id), merge = btn('Merge down', () => { openMore = null; o.merge?.([t.id, below]); }); merge.disabled = !below;
       if (below) merge.setAttribute('aria-label', `Merge ${t.name || 'tattoo'} down into ${(state.tattoos.find((x) => x.id === below) || {}).name || 'the tattoo below it'}`);
       acts.append(btn('Zoom to it', () => { openMore = null; lastKey = ''; render(); o.zoom ? o.zoom(t.id) : o.pick(t.id); }), btn('Duplicate', () => { openMore = null; o.duplicate?.(t.id); }), merge,
-        btn('Blend and colour', () => { openMore = null; lastKey = ''; render(); o.openLook?.(t.id); }));
+        btn('Blend and color', () => { openMore = null; lastKey = ''; render(); o.openLook?.(t.id); }));
       acts.append(up, down, btn(t.locked ? 'Unlock' : 'Lock', () => o.change((s) => changeSelected(s, [t.id], { locked: !t.locked }))));
       if (t.group) acts.append(btn('Take out of group', () => o.change((s) => { const x = s.tattoos.find((v) => v.id === t.id); if (x) delete x.group; })));
       const del = btn('Delete', () => { openMore = null; o.remove?.([t.id]); }); del.classList.add('danger'); acts.append(del);

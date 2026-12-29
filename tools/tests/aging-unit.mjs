@@ -20,7 +20,7 @@ assert.ok(last > width(fresh) + 3, '20 years is clearly softer than fresh');
 // light colours fade sooner than black; the soft grey edge of a black line does not
 {
   const { fadeExtra } = await import('../../src/aging.js');
-  assert.equal(fadeExtra(15, 15, 15), 0, 'black'); assert.equal(fadeExtra(120, 120, 120), 0, 'line-edge grey');
+  assert.equal(fadeExtra(15, 15, 15), 0, 'black'); assert.equal(fadeExtra(120, 120, 120), 0, 'line-edge gray');
   assert.ok(fadeExtra(250, 220, 60) > fadeExtra(200, 30, 30), 'yellow fades sooner than red');
   assert.ok(fadeExtra(200, 30, 30) > 0 && fadeExtra(200, 30, 30) < 0.2, 'red a little');
   assert.ok(fadeExtra(250, 200, 220) > 0.3, 'pastel pink a lot');

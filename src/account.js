@@ -892,7 +892,7 @@ export function createAccount(api) {
           h('button', { class: 'card slim acct-go i-trash', type: 'button', id: 'acctDelete', onclick: () => show('delete') }, h('b', { text: 'Delete my account' }))),
         // a switch row, like Settings: the label on the left, the switch on the right, the footnote under it
         (() => { const b2 = h('button', { class: 'btn acct-switch', type: 'button', id: 'acctPrefs' }, h('span', { text: 'Same on every device' }), h('i', { 'aria-hidden': 'true' })); const paint = () => { b2.setAttribute('aria-pressed', String(!ls.get(PREFS_OFF))); }; paint(); b2.addEventListener('click', () => { setPrefsOn(!!ls.get(PREFS_OFF)); paint(); msg(ls.get(PREFS_OFF) ? 'Settings on this device stay here now.' : 'Settings follow you again.', true); }); return b2; })(),
-        h('p', { class: 'muted', text: 'Your hair, beard, body hair, eye colour, light and hourly rate follow you to every device you sign in on. Your face photo stays on the device it was taken on.' })),
+        h('p', { class: 'muted', text: 'Your hair, beard, body hair, eye color, light and hourly rate follow you to every device you sign in on. Your face photo stays on the device it was taken on.' })),
       h('div', { class: 'acct-row' }, h('button', { class: 'btn danger', type: 'button', text: 'Sign out', onclick: () => signOutView() })));
     try {
       const rows = await cloud.list();

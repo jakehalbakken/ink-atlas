@@ -26,7 +26,7 @@ export default async function(p){
    const t=await tat();
    // which side: the body's own left is +x
    if(!s.mid)assert.ok(side==='L'?t.pos[0]>0.02:t.pos[0]<-0.02,`${s.id} ${side}: on that side ${t.pos}`);
-   else assert.ok(Math.abs(t.pos[0])<0.03,`${s.id}: on the centre line ${t.pos}`);
+   else assert.ok(Math.abs(t.pos[0])<0.03,`${s.id}: on the center line ${t.pos}`);
    const want=facing[s.dir]||[side==='L'?1:-1,0,0];
    const dot=want[0]*t.normal[0]+want[1]*t.normal[1]+want[2]*t.normal[2];
    assert.ok(dot>(/wrist|forearm/.test(s.id)?0.15:0.35),`${s.id} ${side}: faces ${s.dir} (${dot.toFixed(2)})`);
