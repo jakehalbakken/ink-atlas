@@ -129,7 +129,8 @@ export function createPhotoMe(api) {
     const all = despeckle(blend(rec.sources.map((s) => pieceIn(s, c, W, H, s.off, [-m.box.cx, -m.box.cy])))), b = inkBox(all); if (!b) return null;
     const o = document.createElement('canvas'); o.width = b.w; o.height = b.h; const d = new ImageData(b.w, b.h);
     for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = ((y + b.y) * W + x + b.x) * 3, j = (y * b.w + x) * 4; d.data[j] = all.dark[i]; d.data[j + 1] = all.dark[i + 1]; d.data[j + 2] = all.dark[i + 2]; d.data[j + 3] = 255; }
-    inkFromDarkening(d.data); o.getContext('2d').putImageData(d, 0, 0); const url = o.toDataURL('image/png'); o.width = o.height = 0;
+    inkFromDarkening(d.data); o.getContext('2d', { willReadFrequently: true }).putImageData(d, 0, 0); // read straight back, so it stays off the graphics chip
+     const url = o.toDataURL('image/png'); o.width = o.height = 0;
     const q = flatBox(b, c, W, H);
     return { url, aspect: b.w / b.h, width: q.w, cx: m.box.cx + q.cx, cy: m.box.cy + q.cy };
   }

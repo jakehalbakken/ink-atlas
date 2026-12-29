@@ -474,6 +474,8 @@ function freeArea() {
   if (guide && guide.isOpen) { const r = guide.card.getBoundingClientRect(); if (r.left > b.left + b.width * 0.4) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); }
   if (!sh.hidden && $('#bodyMatch').hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.height) { if (col) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); } }
   const ld = $('#layersDock'); if (ld && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) > 0) { const lr = ld.getBoundingClientRect(); if (lr.width) right = Math.min(right, lr.left - 8); }
+  // on a phone Match photos of me stands along the bottom
+  if (!col && !$('#bodyMatch').hidden) bottom = Math.min(bottom, $('#bodyMatch').getBoundingClientRect().top - 14);
   bottom = Math.max(top + 80, bottom);
   // a panel open at the left (Try other spots) takes that side too
   const lk = document.getElementById('inkLook'), sp = lk && !lk.hidden && innerWidth > 600 ? lk : !$('#spotPop').hidden ? $('#spotPop') : $('#bodyMatch'), spr = sp.hidden ? null : sp.getBoundingClientRect();

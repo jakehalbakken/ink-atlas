@@ -46,7 +46,7 @@ export async function person(p, tag, shots, screen) {
     // a finger drawn round a tattoo on the photo showing
     circle: async (box) => {
       const r = await onPhoto(), cx = (box.x + box.w / 2) / VW, cy = (box.y + box.h / 2) / VH, rx = Math.max(box.w / VW * 0.75, 9 / r[2]) + 0.006, ry = Math.max(box.h / VH * 0.75, 9 / r[3]) + 0.006, at = (a) => [r[0] + (cx + Math.cos(a) * rx) * r[2], r[1] + (cy + Math.sin(a) * ry) * r[3]];
-      await p.mouse.move(...at(0)); await p.mouse.down(); for (let i = 1; i <= 24; i++) await p.mouse.move(...at(i / 24 * Math.PI * 2)); await p.mouse.up(); await wait(80); await idle();
+      await p.mouse.move(...at(0)); await p.mouse.down(); for (let i = 1; i <= 24; i++) await p.mouse.move(...at(i / 24 * Math.PI * 2)); const t0 = Date.now(); await p.mouse.up(); await wait(80); await idle(); console.log('circle took', ((Date.now() - t0) / 1000).toFixed(1), 's');
     },
     tap: async ([x, y]) => { const r = await onPhoto(); await p.mouse.click(r[0] + x * r[2], r[1] + y * r[3]); await wait(120); await idle(); },
     // how far a tattoo's ink sits from where the person has it, and its size against theirs

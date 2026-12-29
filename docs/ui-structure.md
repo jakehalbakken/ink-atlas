@@ -15,7 +15,7 @@ A panel opened from the top bar (Body, Preview and its panels, New to try, Go ba
 
 **View lock** (`#viewLock`, 2026-11-19, Jake: "lock the view in place on the body so that it doesn't move"): one-finger turns, two-finger pinch and pan, the wheel, double-tap, Full body and the view buttons leave the camera alone, and picking or adding a tattoo never moves it; a tap still picks. A throttled toast says how to unlock. Kept per device with the view it holds (localStorage `ia-view-lock`), never in the project. **Lock in place** on a tattoo only stops the body (drags, two fingers, handles, tap to place, Open skin taps); every control in its panel, the keys, Try other spots, Clean up and Blend and colour still work. Tapping a tattoo on the body opens Layers at its line (unfolds its group, scrolls to it); on a phone it only marks the line.
 
-Nothing else floats on the left any more. Panels open from the button that owns them and sit under the top bar at the right (Body, Preview's panels, New to try, Go back to), except Match a photo of me and Try other spots, which stay at the left so the body stays clear beside them. Bars for a mode (How I see it, tape measure, pain map, open skin, comments, follow, tap to place, paint, Procreate) sit centred under the top bar.
+Nothing else floats on the left any more. Panels open from the button that owns them and sit under the top bar at the right (Body, Preview's panels, New to try, Go back to), except Match photos of me and Try other spots, which stay at the left so the body stays clear beside them. Bars for a mode (How I see it, tape measure, pain map, open skin, comments, follow, tap to place, paint, Procreate) sit centred under the top bar.
 
 ## The simple screen and the guided start (2026-12-24)
 
