@@ -16,6 +16,7 @@
 //   both changed it, the two are put together (src/merge.js) instead of making a copy.
 // - Signed out, or with accounts not set up, nothing here runs and the app is as it was.
 import { logo } from './logo.js';
+import { driven } from './simple.js';
 import { REPORT_TO } from './report.js';
 import { cutText, firstLetter } from './text-fit.js';
 import { cloudConfigured, emailCodes, openCloud, openShare, plainError, inTime, stopped } from './cloud.js';
@@ -72,7 +73,7 @@ export function createAccount(api) {
   const stateJson = () => JSON.stringify(api.snapshot().state);
   // Whether new work on this device goes into this person's account, and whether they were
   // asked yet. Both are cleared on sign out, so the next person to sign in here is asked again.
-  const FOLLOW = 'ia-cloud-follow', ASKED = 'ia-cloud-asked';
+  const FOLLOW = 'ia-cloud-follow', ASKED = 'ia-cloud-asked', KNOWN = 'ia-acct-known';
   const following = () => !!(user() && ls.get(FOLLOW) === user().id);
   const follow = (on) => ls.set(FOLLOW, on && user() ? user().id : null);
   const asked = () => !!(user() && ls.get(ASKED) === user().id);
@@ -95,7 +96,7 @@ export function createAccount(api) {
   const STUCK = 'Saved on this device. Tap to put it in your account';
   // Offline mode (2026-12-22): with no internet the account simply waits. The line says so calmly, with no
   // ! and nothing to tap, and the send goes as soon as the iPad is back online (the 'online' listener).
-  const OFFLINE = "Saved on this device. Your account catches up when you're back online";
+  const OFFLINE = 'Offline. Saved on this device';
   const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
   async function openFix() { try { await ready(); } catch (e) { api.toast(plainError(e)); return; } open(); show(user() ? 'fix' : 'signin'); }
 
@@ -573,7 +574,8 @@ export function createAccount(api) {
     if (bind && bind.uid !== u.id) setBind(null);
     refreshBadge();
     // signed in only to see their links or delete the account: nothing is sent up first
-    if (goAfter) { const v = goAfter; goAfter = null; show(v); return; }
+    ls.set(KNOWN, '1');
+    if (goAfter) { const v = goAfter; goAfter = null; if (v === 'send') sendLink(); else show(v); return; }
     if (pendingJoin) { const t = pendingJoin; pendingJoin = null; await joinWith(t); return; }
     // this device's save was missing or unreadable: bring the account's copy back instead of sending the blank one up
     if (myBind() && blankOverReal()) {
@@ -632,6 +634,7 @@ export function createAccount(api) {
     else if (v === 'home') homeView();
     else if (v === 'link') linkView(extra);
     else if (v === 'shared') sharedView(extra);
+    else if (v === 'dead') deadView(extra);
     else if (v === 'invite') inviteView(extra);
     else if (v === 'inviteRole') inviteRoleView();
     else if (v === 'changes') changesView();
@@ -1109,7 +1112,8 @@ export function createAccount(api) {
   async function sendLink() {
     await ready().catch((e) => { api.toast(plainError(e)); throw e; });
     open();
-    if (!user()) { mode = 'signin'; show('signin', 'Sign in to send a link. It keeps the copy in your account so the link keeps working.'); return; }
+    // someone who has never signed in here has no account to sign in to: the form starts on New here, and the link is made as soon as they are in
+    if (!user()) { mode = ls.get(KNOWN) ? 'signin' : 'create'; goAfter = 'send'; show('signin', 'A free account keeps your link working. Your link is ready right after this.'); return; }
     view = 'busy'; panel.replaceChildren(header('Send to someone'), h('p', { text: 'Making the link…' }));
     try {
       const snap = api.snapshot();
@@ -1120,23 +1124,48 @@ export function createAccount(api) {
     } catch (e) { show('home'); msg(plainError(e)); }
   }
 
+  // Looking needs no account (2026-12-29): the artist a link was sent to used to land on a sign up form over
+  // the tattoo they came to see. The bar along the bottom says who it is from and offers to keep it.
+  async function openSent(s) {
+    if (myBind()) await push();
+    const safe = myBind() && myBind().sig === currentSig();
+    await api.open(s.state, s.images, s.name, { keepCopy: !safe && !emptyHere(), reason: 'Before opening a project someone sent' });
+    setBind(null);
+    if (user()) { follow(true); ls.set(ASKED, user().id); await push(); close(); api.toast(`Opened "${s.name}" and saved it to your account.`); }
+    else { close(); sentBar(s); }
+    api.saveNow();
+  }
+  const emptyHere = () => { const t = api.snapshot().state; return !(t.tattoos || []).length && !waitOf(t) && !t.paint && !myBind(); };
+  let fromBar = null;
+  function sentBar(s) {
+    if (fromBar) fromBar.remove();
+    const away = () => { fromBar.remove(); fromBar = null; };
+    fromBar = h('div', { id: 'sentBar', class: 'glass', role: 'group', 'aria-label': 'A project someone sent you' },
+      h('p', {}, h('b', { text: `From ${s.fromName || 'someone'}` }), h('span', { text: s.missing.length ? `${s.missing.length} picture${s.missing.length === 1 ? '' : 's'} could not be fetched` : `${s.name} · ${howMany(s.state)}. Tap one to look closer.` })),
+      h('button', { class: 'btn', type: 'button', id: 'sentKeep', text: 'Keep a copy', onclick: () => { pendingShare = s.name; mode = ls.get(KNOWN) ? 'signin' : 'create'; open(); show('signin', `A free account keeps "${s.name}" and opens it on your other devices.`); } }),
+      api.reportLink ? h('button', { class: 'btn quiet', type: 'button', id: 'sentReport', text: 'Report', 'aria-label': 'Report this link', onclick: () => { api.reportLink(location.origin + location.pathname + '?share=' + s.id); api.toast(`That opens an email to ${REPORT_TO} with this link in it. Nothing goes until you send it.`); } }) : null,
+      h('button', { class: 'btn quiet', type: 'button', id: 'sentClose', text: 'Close', onclick: away }));
+    (document.querySelector('#viewport') || document.body).append(fromBar);
+  }
+  // a link that does not open says that and nothing else, not under a sign up form
+  function deadView(why) {
+    const gone = /no longer|not there|does not/i.test(why);
+    put(header(gone ? 'This link has ended' : 'The link did not open'), logo(64), msgEl,
+      h('p', { class: 'muted', text: gone ? 'The person who sent it can make you a new one from Share.' : 'Nothing on this device has changed.' }),
+      h('div', { class: 'acct-row' }, h('button', { class: 'btn primary', type: 'button', id: 'acctDeadGo', text: 'Go to Ink It Through', onclick: () => { close(); if (api.welcome) api.welcome(); } })));
+    msg(why, true);
+  }
+  // samples count here: "only the samples" read as a fault to the person it was sent to
+  const howMany = (s) => { const n = (s.tattoos || []).length; return n_(n, waitOf(s)); };
   function sharedView(s) {
-    const n = countText(s.state);
+    const n = howMany(s.state);
     put(header('Someone sent you a project'), logo(64),
       h('p', { text: `${s.fromName || 'Someone'} sent you "${s.name}", ${n}.` }),
       s.missing.length ? h('p', { class: 'muted', text: `${s.missing.length} artwork file${s.missing.length === 1 ? '' : 's'} could not be fetched and will be left out.` }) : null,
       h('p', { class: 'muted', text: 'Opening it keeps what is on screen now in Projects on this device.' }),
       msgEl,
       h('div', { class: 'acct-row' },
-        h('button', { class: 'btn primary', type: 'button', text: 'Open it', onclick: () => run(async () => {
-          if (myBind()) await push();
-          const safe = myBind() && myBind().sig === currentSig();
-          await api.open(s.state, s.images, s.name, { keepCopy: !safe, reason: 'Before opening a project someone sent' });
-          setBind(null);
-          if (user()) { follow(true); ls.set(ASKED, user().id); await push(); close(); api.toast(`Opened "${s.name}" and saved it to your account.`); }
-          else { pendingShare = s.name; mode = 'create'; show('signin', `"${s.name}" is open on this device. Make a free account to keep it and open it on your other devices.`); }
-          api.saveNow();
-        }) }),
+        h('button', { class: 'btn primary', type: 'button', text: 'Open it', onclick: () => run(() => openSent(s)) }),
         h('button', { class: 'btn', type: 'button', text: 'Not now', onclick: () => close() })),
       // a picture used without asking, or worse: it opens a mail with this link in it, sent by the person themselves
       api.reportLink ? h('button', { class: 'btn quiet', type: 'button', id: 'acctReportLink', text: 'Report this link', onclick: () => { api.reportLink(location.origin + location.pathname + '?share=' + s.id); msg(`That opens an email to ${REPORT_TO} with this link in it. Nothing goes until you send it.`, true); } }) : null);
@@ -1171,8 +1200,11 @@ export function createAccount(api) {
     if (shareId) {
       open(); const line = h('p', { id: 'acctOpening', role: 'status', 'aria-live': 'polite', text: 'Opening the link…' });
       view = 'busy'; panel.replaceChildren(header('Someone sent you a project'), logo(64), line);
-      try { const s = await openShare(shareId, (n, of) => { line.textContent = `Opening the link: ${n} of ${of} picture${of === 1 ? '' : 's'}`; }); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.'); show('shared', s); }
-      catch (e) { show(user() ? 'home' : 'signin'); msg(plainError(e)); }
+      try { const s = await openShare(shareId, (n, of) => { line.textContent = `Opening the link: ${n} of ${of} picture${of === 1 ? '' : 's'}`; }); if (!s.state || !Array.isArray(s.state.tattoos)) throw new Error('That link does not hold an Ink It Through project.');
+        // nothing of theirs on this device: straight to the body. Work on the screen is asked about first. (A driven
+        // browser gets the question unless a check asks for the real thing with ia-real, as in simple.js)
+        if (emptyHere() && !driven()) await openSent(s); else show('shared', s); }
+      catch (e) { show('dead', plainError(e)); }
     }
   }
 

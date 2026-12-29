@@ -188,6 +188,8 @@ const STYLE = `
 #ink-cleanup h2{font-size:17px;font-weight:650;margin:0}
 #ink-cleanup .ic-note{display:block;font-size:12px;color:var(--ic-muted)}
 @media (max-width:700px){#ink-cleanup .ic-title{display:none}}
+/* a phone: Start over is its glyph alone, so Done always has its place in the row (it ran off the edge, 2026-12-29) */
+@media (max-width:520px){#ink-cleanup .ic-bar{gap:0}#ink-cleanup .ic-bar .ic-side{gap:0}#ink-cleanup .ic-bar .ic-plain{padding-left:8px;padding-right:8px}#ink-cleanup .ic-bar [data-action=reset]{font-size:0;width:44px;min-width:44px;padding:0;display:grid;place-items:center}#ink-cleanup .ic-bar [data-action=reset] svg{display:block}}
 #ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
 #ink-cleanup [hidden]{display:none!important}
 #ink-cleanup .ic-confirm p{margin:0 0 4px;font-size:15px;font-weight:600}
@@ -318,7 +320,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const hint = (m) => `<p class="ic-hint">${TOOLS.find(t => t[0] === m)[2]}</p>`;
     host.innerHTML = `<style>${STYLE}</style>
 <header class="ic-bar">
- <div class="ic-side"><button type="button" class="ic-plain" data-action="cancel">Cancel</button><button type="button" class="ic-plain" data-action="reset">Start over</button>
+ <div class="ic-side"><button type="button" class="ic-plain" data-action="cancel">Cancel</button><button type="button" class="ic-plain" data-action="reset" aria-label="Start over"><svg class="ic-restart" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M4 11a8 8 0 1 1 2.3 6.4"/><path d="M4 5v6h6"/></svg>Start over</button>
   <div class="ic-confirm" role="alertdialog" aria-label="Discard changes" hidden><p>Throw away these changes?</p><button type="button" class="ic-danger" data-action="discard">Discard changes</button><button type="button" data-action="keep">Keep editing</button></div></div>
  <div class="ic-title"><h2 id="ic-title">Clean up</h2><span class="ic-note">Your original picture is kept</span></div>
  <div class="ic-side"><button type="button" class="ic-icon ic-plain" data-action="undo" aria-label="Undo" title="Undo" disabled>${icon('undo')}</button><button type="button" class="ic-icon ic-plain" data-action="redo" aria-label="Redo" title="Redo" disabled>${icon('redo')}</button><button type="button" class="ic-icon ic-plain" data-action="history" aria-pressed="false" aria-label="History" title="History (Y)">${icon('history')}</button><button type="button" class="ic-icon ic-plain" data-action="compare" aria-pressed="false" aria-label="Show original" title="Show original: tap, or press and hold">${icon('compare')}</button><button type="button" class="ic-primary" data-action="apply">Done</button>
