@@ -35,7 +35,7 @@ export default async function (p) {
     }
   }
   await p.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready();
-  const lead = { 'Before and after': () => document.querySelector('#baBtn').getAttribute('aria-pressed') === 'true', 'Try other spots': '#spotPop', 'Three sizes': '#preview', 'How it ages': '#agePop', Preview: '#lookMenu', Plan: '#planMenu', Procreate: '#pcMenu', 'Find a tool': '#findPop', 'New to try': '#newPop', 'Show me how it works': '#guide', 'Privacy and your data': '#dataSheet' };
+  const lead = { 'Before and after': () => document.querySelector('#baBtn').getAttribute('aria-pressed') === 'true', 'Try other spots': '#spotPop', 'Three sizes': '#preview', 'How it ages': '#agePop', 'On your own skin': '#tryOn', Pose: '#posePop', Clothes: '#clothesPop', 'Pain map': '#painBar', 'More looks': '#lookMenu', 'Send feedback': '#reportSheet', Plan: '#planMenu', Procreate: '#pcMenu', 'Find a tool': '#findPop', 'New to try': '#newPop', 'Show me how it works': '#guide', 'Privacy and your data': '#dataSheet' };
   for (const [title, want] of Object.entries(lead)) {
     await p.evaluate((t) => { const b = [...document.querySelectorAll('.sm-menu .btn')].find((x) => (x.querySelector('b') || x).textContent === t); b.click(); }, title); if (title === 'Three sizes') await p.waitForFunction(() => document.querySelector('#preview').getClientRects().length, { timeout: 30000 }).catch(() => 0); else await wait(700);
     const ok = typeof want === 'string' ? (await vis(want)).length > 0 : await p.evaluate(want); assert.ok(ok, title + ' opens');

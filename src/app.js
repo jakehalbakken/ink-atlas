@@ -9447,6 +9447,8 @@ function startAccount() {
     snapshot: () => ({ state, images: usedImages() }),
     cameUpEmpty: () => cameUpEmpty || looksBlank(state),
     looksBlank: (s) => looksBlank(s),
+    // a save on this device that could not be opened is still waiting, so nothing opens by itself over it
+    saveHeld: () => guardSave || holdBlank,
     // how many of a project's tattoos are the person's own (samples left out)
     realCount: (s) => (s && Array.isArray(s.tattoos) ? s.tattoos.filter((t) => t && !isSample(t)).length : 0),
     waitingCount: (s) => waitingOf(s),

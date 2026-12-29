@@ -56,7 +56,7 @@ export default async function (p) {
   const inverted = await ink(); assert.ok(inverted > plain + 15, `inverted dark ink is light: ${inverted.toFixed(0)}`);
   await p.screenshot({ path: 'shots/t128-invert.png' });
   await p.click('#undo'); await wait(400);
-  assert.match(await p.$eval('#toast', (n) => n.textContent), /colours of/, 'undo names the colors');
+  assert.match(await p.$eval('#toast', (n) => n.textContent), /colors of/, 'undo names the colors');
   await p.click('#lkModes [data-blend=colorBurn]'); await wait(400);
   assert.equal(await p.$eval('#bLookMode', (n) => n.textContent), await p.evaluate((id) => { const t = window.__ink.state().tattoos.find((x) => x.id === id); return t ? 'Color burn, hue +120°' : ''; }, sun.id), 'the edit sheet says what is set');
   const tried = await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '[]'));

@@ -1137,7 +1137,7 @@ export function createAccount(api) {
     api.saveNow();
   }
   // samples are not work: a new device has them on the body before the link has been read
-  const emptyHere = () => !myBind() && !!api.looksBlank && api.looksBlank(api.snapshot().state);
+  const emptyHere = () => !myBind() && !(api.saveHeld && api.saveHeld()) && !!api.looksBlank && api.looksBlank(api.snapshot().state);
   let fromBar = null;
   function sentBar(s) {
     if (fromBar) fromBar.remove();
