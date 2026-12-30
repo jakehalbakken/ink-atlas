@@ -106,7 +106,7 @@ export function bottom(J, c) {
     const inn = knee ? cat(bez(tip, [tip[0] + 0.022, c.crotchY - 0.06], [-wk, c.kneeY + 0.12], [-wk, c.kneeY]), bez([-wk, c.kneeY], [-wk, c.kneeY - 0.12], [-wh, c.hemY + 0.12], [-wh, c.hemY])) : bez(tip, [tip[0] + 0.012, c.crotchY - 0.05], [-wh, c.hemY + (c.crotchY - c.hemY) * 0.3], [-wh, c.hemY]);
     const edges = [
       { name: 'hem', pts: line([-wh, c.hemY], [wh, c.hemY]) },
-      { name: 'out', pts: cat(out, bez(hipSide, [hipSide[0], c.hipY + 0.05], [waistSide[0] + 0.006, c.waistY - 0.05], waistSide)) },
+      { name: 'out', pts: cat(out, bez(hipSide, [hipSide[0] + 0.001, c.hipY + 0.035], [waistSide[0] + (hipSide[0] - waistSide[0]) * 0.35, c.waistY - 0.035], waistSide)) },
       { name: 'waist', pts: line(waistSide, waistMid) },
       { name: 'rise', pts: bez(waistMid, [waistMid[0] - (back ? 0.022 : 0.006), c.crotchY + (back ? 0.1 : 0.09)], [-xc - ext * 0.45, c.crotchY + (back ? 0.004 : 0.008)], tip) },
       { name: 'in', pts: inn },
@@ -165,23 +165,23 @@ export const CUTS = {
     female: { neckW: 0.095, neckTop: 1.442, neckF: 1.3, neckB: 1.35, shX: 0.132, shY: 1.432, pitX: 0.21, pitY: 1.235, hook: 0.7, hemX: 0.188, hemY: 1.16, midZ: 0.05, collar: { h: 0.0105, pull: 0.93, top: 0.98 }, band: { h: 0.03, pull: 0.9 } },
   },
   pants: {
-    male: { waistY: 0.95, waistF: 0.213, waistB: 0.223, hipY: 0.85, hipF: 0.243, hipB: 0.262, crotchY: 0.79, extF: 0.045, extB: 0.1, more: 0.012, thigh: 0.142, knee: 0.1, kneeY: 0.47, hem: 0.089, hemY: 0.05, waistband: { h: 0.038, pull: 1 } },
-    female: { waistY: 0.995, waistF: 0.206, waistB: 0.216, hipY: 0.85, hipF: 0.25, hipB: 0.268, crotchY: 0.762, extF: 0.042, extB: 0.1, more: 0.012, thigh: 0.14, knee: 0.095, kneeY: 0.46, hem: 0.084, hemY: 0.055, midZ: 0.025, waistband: { h: 0.036, pull: 0.985 } },
+    male: { waistY: 0.95, waistF: 0.213, waistB: 0.223, hipY: 0.85, hipF: 0.236, hipB: 0.252, crotchY: 0.79, extF: 0.045, extB: 0.1, more: 0.012, thigh: 0.142, knee: 0.1, kneeY: 0.47, hem: 0.089, hemY: 0.05, waistband: { h: 0.038, pull: 1 } },
+    female: { waistY: 0.995, waistF: 0.206, waistB: 0.216, hipY: 0.85, hipF: 0.244, hipB: 0.26, crotchY: 0.762, extF: 0.042, extB: 0.1, more: 0.012, thigh: 0.14, knee: 0.095, kneeY: 0.46, hem: 0.084, hemY: 0.055, midZ: 0.025, waistband: { h: 0.036, pull: 0.985 } },
   },
   shorts: {
-    male: { waistY: 0.95, waistF: 0.222, waistB: 0.232, hipY: 0.85, hipF: 0.255, hipB: 0.275, crotchY: 0.785, extF: 0.048, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.47, hem: 0.16, hemY: 0.61, waistband: { h: 0.036, pull: 0.94, rib: 1 } },
-    female: { waistY: 0.99, waistF: 0.21, waistB: 0.22, hipY: 0.85, hipF: 0.262, hipB: 0.282, crotchY: 0.757, extF: 0.045, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.46, hem: 0.164, hemY: 0.655, midZ: 0.025, waistband: { h: 0.036, pull: 0.93, rib: 1 } },
+    male: { waistY: 0.95, waistF: 0.222, waistB: 0.232, hipY: 0.85, hipF: 0.245, hipB: 0.262, crotchY: 0.785, extF: 0.048, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.47, hem: 0.16, hemY: 0.61, waistband: { h: 0.036, pull: 0.94, rib: 1 } },
+    female: { waistY: 0.99, waistF: 0.21, waistB: 0.22, hipY: 0.85, hipF: 0.252, hipB: 0.27, crotchY: 0.757, extF: 0.045, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.46, hem: 0.164, hemY: 0.655, midZ: 0.025, waistband: { h: 0.036, pull: 0.93, rib: 1 } },
   },
   joggers: {
-    male: { waistY: 0.95, waistF: 0.225, waistB: 0.235, hipY: 0.85, hipF: 0.258, hipB: 0.278, crotchY: 0.778, extF: 0.048, extB: 0.105, more: 0.014, thigh: 0.158, knee: 0.122, kneeY: 0.47, hem: 0.105, hemY: 0.115, waistband: { h: 0.042, pull: 0.9, rib: 1 }, cuff: { h: 0.058, pull: 0.62 } },
-    female: { waistY: 0.99, waistF: 0.215, waistB: 0.225, hipY: 0.85, hipF: 0.264, hipB: 0.284, crotchY: 0.75, extF: 0.045, extB: 0.105, more: 0.014, thigh: 0.156, knee: 0.118, kneeY: 0.46, hem: 0.1, hemY: 0.115, midZ: 0.025, waistband: { h: 0.042, pull: 0.88, rib: 1 }, cuff: { h: 0.055, pull: 0.6 } },
+    male: { waistY: 0.95, waistF: 0.225, waistB: 0.235, hipY: 0.85, hipF: 0.248, hipB: 0.264, crotchY: 0.778, extF: 0.048, extB: 0.105, more: 0.014, thigh: 0.158, knee: 0.122, kneeY: 0.47, hem: 0.105, hemY: 0.115, waistband: { h: 0.042, pull: 0.9, rib: 1 }, cuff: { h: 0.058, pull: 0.62 } },
+    female: { waistY: 0.99, waistF: 0.215, waistB: 0.225, hipY: 0.85, hipF: 0.254, hipB: 0.272, crotchY: 0.75, extF: 0.045, extB: 0.105, more: 0.014, thigh: 0.156, knee: 0.118, kneeY: 0.46, hem: 0.1, hemY: 0.115, midZ: 0.025, waistband: { h: 0.042, pull: 0.88, rib: 1 }, cuff: { h: 0.055, pull: 0.6 } },
   },
   leggings: {
     male: { waistY: 0.965, waistF: 0.19, waistB: 0.2, hipY: 0.85, hipF: 0.215, hipB: 0.235, crotchY: 0.835, extF: 0.035, extB: 0.075, more: 0.008, thigh: 0.122, knee: 0.076, kneeY: 0.49, hem: 0.05, hemY: 0.085, waistband: { h: 0.045, pull: 0.97 } },
     female: { waistY: 1.0, waistF: 0.182, waistB: 0.192, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.803, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.077, kneeY: 0.48, hem: 0.046, hemY: 0.085, midZ: 0.025, waistband: { h: 0.055, pull: 0.97 } },
   },
   swim: {
-    male: { waistY: 0.925, waistF: 0.194, waistB: 0.204, hipY: 0.85, hipF: 0.217, hipB: 0.237, crotchY: 0.832, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.1, kneeY: 0.49, hem: 0.127, hemY: 0.785, lift: 0.016, waistband: { h: 0.03, pull: 0.97 } },
+    male: { waistY: 0.925, waistF: 0.194, waistB: 0.204, hipY: 0.85, hipF: 0.211, hipB: 0.229, crotchY: 0.832, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.1, kneeY: 0.49, hem: 0.127, hemY: 0.785, lift: 0.016, waistband: { h: 0.03, pull: 0.97 } },
     female: { waistY: 0.93, waistF: 0.192, waistB: 0.202, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.8, extF: 0.032, extB: 0.075, more: 0.008, thigh: 0.126, knee: 0.1, kneeY: 0.48, hem: 0.13, hemY: 0.765, lift: 0.016, midZ: 0.025, waistband: { h: 0.024, pull: 0.97 } },
   },
 };

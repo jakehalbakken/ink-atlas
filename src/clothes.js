@@ -13,8 +13,8 @@
 import { POSE_BONES, boneWeightSum } from './pose.js';
 import { INDEX, COUNTS } from './mesh.js';
 
-export const TOPS = Object.freeze({ none: 'None', tank: 'Tank top', tee: 'T-shirt', long: 'Long sleeve' });
-export const BOTTOMS = Object.freeze({ none: 'None', swim: 'Swim briefs', shorts: 'Shorts', pants: 'Long pants' });
+export const TOPS = Object.freeze({ none: 'None', bra: 'Sports bra', tank: 'Tank top', tee: 'T-shirt', long: 'Long sleeve', crew: 'Sweatshirt' });
+export const BOTTOMS = Object.freeze({ none: 'None', swim: 'Underwear', shorts: 'Shorts', leggings: 'Leggings', pants: 'Jeans', joggers: 'Sweatpants' });
 
 function descendants(root) {
   const i0 = POSE_BONES.findIndex((b) => b.name === root), out = [root], keep = new Set([i0]);
@@ -120,13 +120,14 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
   void turns;
   // which way is into the cloth at each open edge, along the drawn mesh
   const inward = new Int32Array(rim.length).fill(-1); { const isRim = new Set(rim.map((v) => d.of[v])); rim.forEach((v, i) => { const w = d.of[v]; let best = -1; for (let k = d.links.off[w]; k < d.links.off[w + 1]; k++) if (!isRim.has(d.links.list[k])) { best = d.links.list[k]; break; } inward[i] = best; }); }
-  const geo = new THREE.BufferGeometry(), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cuv = new Float32Array(total * 2), info = new Float32Array(total * 4), sh = new Float32Array(total).fill(1);
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cuv = new Float32Array(total * 2), info = new Float32Array(total * 4), cart = new Float32Array(total * 2), sh = new Float32Array(total).fill(1);
   const src = (i) => (i < count ? i : rim[(i - count) / 3 | 0]);
   const meta = seamDistances(g, d);
   for (let i = 0; i < total; i++) { const v = src(i); cuv[i * 2] = d.uv[v * 2]; cuv[i * 2 + 1] = d.uv[v * 2 + 1]; info[i * 4] = i < count ? meta.hem[v] : 0; info[i * 4 + 1] = meta.seam[v]; info[i * 4 + 2] = g.panels[d.pan[v]].rib ? 1 : 0; info[i * 4 + 3] = d.pan[v]; }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('cuv', new THREE.BufferAttribute(cuv, 2)); geo.setAttribute('cinfo', new THREE.BufferAttribute(info, 4)); geo.setAttribute('cshade', new THREE.BufferAttribute(sh, 1).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(new THREE.BufferAttribute(index, 1));
-  const fabric = createFabric({ THREE, look, g, colour, lift: slot === 'top' ? 0.0095 : 0.006 });
+  const fabric = createFabric({ THREE, look, g, colour, lift: slot === 'top' ? 0.011 : 0.006 });
+  { const q = [0, 0]; for (let i = 0; i < total; i++) { const v = src(i); fabric.artAt(q, d.uv[v * 2], d.uv[v * 2 + 1], d.pan[v]); cart[i * 2] = q[0]; cart[i * 2 + 1] = q[1]; } geo.setAttribute('cart', new THREE.BufferAttribute(cart, 2)); }
   const mesh = new THREE.Mesh(geo, fabric.material); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false;
   const W = {
     g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null,
@@ -192,7 +193,7 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, f
   function layer() {
     pad.fill(0); const b = worn.bottom, t = worn.top; if (!t) return; if (!b) { t.S.pad = null; return; }
     const { P, N, links: { off, list: nb } } = body, X = b.S.X, near = b.S.near;
-    for (let i = 0; i < b.g.n; i++) { const v = near[i], o = i * 3, p = v * 3, h = (X[o] - P[p]) * N[p] + (X[o + 1] - P[p + 1]) * N[p + 1] + (X[o + 2] - P[p + 2]) * N[p + 2] + 0.0018; if (h > pad[v] && h < 0.06) pad[v] = h; }
+    for (let i = 0; i < b.g.n; i++) { const v = near[i], o = i * 3, p = v * 3, h = (X[o] - P[p]) * N[p] + (X[o + 1] - P[p + 1]) * N[p + 1] + (X[o + 2] - P[p + 2]) * N[p + 2] + 0.003; if (h > pad[v] && h < 0.06) pad[v] = h; }
     for (let it = 0; it < 2; it++) { const was = pad.slice(); for (let v = 0; v < COUNTS.body; v++) { let m = 0, c = 0; for (let k = off[v]; k < off[v + 1]; k++) { const h = was[nb[k]]; if (h > 0) { m += h; c++; } } if (c > 1) pad[v] = Math.max(was[v] * 0.85, was[v] ? was[v] * 0.6 + m / c * 0.4 : m / c * 0.9); } }
     t.S.pad = pad;
   }
