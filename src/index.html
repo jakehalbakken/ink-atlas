@@ -86,6 +86,7 @@ tools) and opens again, up to three times over about 15 seconds. If that can't b
   --stencil:#f5f2ee; --accent:var(--stencil); --stencil-soft:rgba(245,242,238,.15); --accent-fill:#f5f2ee; --on-accent:#141312;
   --live:#ff453a; --live-fill:#d92d20; --select:#e5352b;
   --danger:#ff8f86; --danger-fill:#d83b31; --on-danger:#fff; --good:#5fcf8f;
+  --wear-tile:linear-gradient(#5b5751,#4a4641);
   --shadow:0 12px 34px rgba(0,0,0,.34); --hairline:inset 0 1px 0 var(--fill-soft);
   --r-sm:10px; --r-md:14px; --r-lg:20px;
   --panel:var(--surface); --panel-solid:var(--surface-solid);
@@ -101,6 +102,7 @@ tools) and opens again, up to three times over about 15 seconds. If that can't b
   --text:#171514; --muted:#5f5850; --faint:#928a80;
   --stencil:#171514; --stencil-soft:rgba(23,21,20,.1); --accent-fill:#171514; --on-accent:#fff;
   --live:#d92d20; --danger:#b3261e; --danger-fill:#d83b31; --good:#1f9a5a;
+  --wear-tile:linear-gradient(#e4dfd7,#d6d0c6);
   --shadow:0 10px 30px rgba(40,36,30,.14); --hairline:inset 0 1px 0 rgba(255,255,255,.6);
   --stage-a:#fbf9f5; --stage-b:#e8e3db; --stage-c:#d2cbc0;
   color-scheme:light;
@@ -235,10 +237,17 @@ body.hands-on #top,body.hands-on #views,body.hands-on #lookMenu,body.hands-on #d
 #undo{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#historyPop{left:auto;right:16px;z-index:6;width:340px;max-height:calc(100% - 190px);overflow:auto}#historyList{display:flex;flex-direction:column;gap:6px}#historyList .btn{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;text-align:left}#historyList .spotsub{font-size:12px;opacity:.7;flex:none}@media (max-width:600px){#historyPop{left:16px;right:16px;width:auto}}#agePop,#lightPop{z-index:5;width:360px}
 #agePop .posegrid,#lightPop .posegrid{grid-template-columns:repeat(4,1fr)}#lightPop .posegrid .btn{padding:0 4px;font-size:13px}#lightPop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}#agePop .posegrid .btn{padding:0 4px;font-size:13px}#agePop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 #clothesPop{z-index:5;width:360px}
-#clothesPop .posegrid{grid-template-columns:repeat(4,1fr)}#clothesPop .posegrid .btn{padding:2px 6px;font-size:13px}
-#clothesPop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
-#clothesPop .posegrid .btn[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
-#clothesShow{margin:0;font-size:14px;line-height:1.4}
+#clothesPop{gap:8px}#clothesShow{margin:0;line-height:1.4;min-height:1.4em}
+.wearhead{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0 -7px -4px 0}#clothesPop .wearhead h4{margin:0}.dots{display:flex}
+.dot{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:50%;cursor:pointer;touch-action:manipulation}.dot::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--dot);box-shadow:inset 0 0 0 1px var(--line-strong)}.dot[aria-pressed=true]::before{box-shadow:inset 0 0 0 1px var(--line-strong),0 0 0 2.5px var(--surface-solid),0 0 0 4.5px var(--text)}
+.weargrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wear.btn{flex-direction:column;justify-content:flex-start;gap:6px;padding:0 0 4px;min-width:0;border:0;background:none;border-radius:var(--r-md);font-size:12.5px;font-weight:550;white-space:normal;text-align:center;line-height:1.2;box-shadow:none}
+.wear img,.wear-none{display:block;width:100%;height:auto;aspect-ratio:1.24;object-fit:contain;border-radius:var(--r-md);background:var(--wear-tile);box-sizing:border-box;padding:4px}
+.wear-none{background:linear-gradient(to top right,transparent calc(50% - .75px),var(--faint) calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px)) center/44px 44px no-repeat,var(--fill)}
+.wear[aria-pressed=true]>:first-child{box-shadow:0 0 0 2.5px var(--text)}.wear[aria-pressed=true] .wear-name{font-weight:700}
+.wear[aria-busy]>:first-child{animation:wearWait 1s ease-in-out infinite alternate}@keyframes wearWait{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.wear[aria-busy]>:first-child{animation:none;opacity:.6}}
+@media (max-width:600px){#clothesPop{top:auto;left:8px;right:8px;width:auto;max-width:none;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:52%;gap:4px;animation-name:ia-rise}
+#clothesPop .weargrid{display:flex;overflow-x:auto;overflow-y:hidden;margin:0 -16px;padding:4px 16px;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scrollbar-width:none}#clothesPop .weargrid::-webkit-scrollbar{display:none}.wear.btn{flex:none;width:84px}} /* on a phone: one row each along the bottom, with the body above */
 #posePop{z-index:5;width:340px}
 #posePop h4{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}#poseList h4{margin:18px 2px 8px}#poseList .btn.pose-first,body.simple #posePop:not([data-all]) #poseList .posegrid:not(.pose-more) [data-pose=neutral]{order:0}body:not(.simple) .pose-first,#posePop[data-all] .pose-first{display:none}
 .posegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.posegrid .btn{padding:0 8px;font-size:14px;line-height:1.15}.posegrid .btn{white-space:normal;text-wrap:balance;overflow-wrap:break-word;min-width:0;text-align:center} /* a long pose or garment name takes two lines inside its button instead of running into its edge */
@@ -777,10 +786,11 @@ body:has(.scrim:not([hidden])) #layersDock{visibility:hidden;pointer-events:none
 </div>
 <div id="clothesPop" class="pop glass" hidden>
   <div class="pophead"><h3>Clothes</h3><button class="btn" type="button" data-close="clothesPop">Done</button></div>
-  <p class="tip">See which tattoos show in everyday clothes. They fit your body and follow any pose. Only for looking, not saved.</p>
-  <h4>Top</h4><div class="posegrid" id="clothesTop"></div>
-  <h4>Bottom</h4><div class="posegrid" id="clothesBottom"></div>
-  <p id="clothesShow" aria-live="polite"></p>
+  <p id="clothesShow" class="tip" aria-live="polite"></p>
+  <div class="wearhead"><h4>Top</h4><div class="dots" id="clothesTopColors" role="group" aria-label="Top color"></div></div>
+  <div class="weargrid" id="clothesTop" role="group" aria-label="Top"></div>
+  <div class="wearhead"><h4>Bottom</h4><div class="dots" id="clothesBottomColors" role="group" aria-label="Bottom color"></div></div>
+  <div class="weargrid" id="clothesBottom" role="group" aria-label="Bottom"></div>
 </div>
 <div id="bodyMatch" class="pop glass" hidden>
   <div class="pophead"><h3>Match photos of me</h3><button class="btn" type="button" id="bmClose">Done</button></div>

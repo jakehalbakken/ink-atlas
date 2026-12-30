@@ -4,7 +4,7 @@ const C = (id, label, hex, o = {}) => Object.freeze({ id, label, hex, ...o });
 const white = C('white', 'White', 0xe9e7e2), black = C('black', 'Black', 0x26262a), gray = C('gray', 'Gray', 0x8f9194, { heather: 1 }), navy = C('navy', 'Navy', 0x2a3450), olive = C('olive', 'Olive', 0x5c6047), clay = C('clay', 'Clay', 0x9c4f3b), sand = C('sand', 'Sand', 0xc4b295), oat = C('oat', 'Oat', 0xd6cdbd, { heather: 0.35 }), sage = C('sage', 'Sage', 0x8b9883);
 export const WARDROBE = Object.freeze({
   top: {
-    bra: { fabric: 'lycra', gap: 0.003, cloth: { bend: 0.2, fall: 1e-5 }, colours: [black, gray, white, sage, clay] },
+    bra: { fabric: 'lycra', gap: 0.0052, cloth: { bend: 0.2, fall: 1e-5 }, colours: [black, gray, white, sage, clay] },
     tank: { fabric: 'jersey', colours: [black, white, gray, navy, olive] },
     tee: { fabric: 'jersey', colours: [white, black, gray, navy, olive, clay] },
     long: { fabric: 'jersey', colours: [navy, white, black, gray, olive, sand] },

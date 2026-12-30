@@ -58,7 +58,8 @@ import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
 import { createPoseView, posedDecalPositions } from './pose-view.js';
 import { createClothes, TOPS, BOTTOMS, coverage as clothesCoverage } from './clothes.js';
-import { loadGarment } from './garment-files.js';
+import { WARDROBE } from './wardrobe.js';
+import { loadGarment, garmentPicture } from './garment-files.js';
 import { OUTFITS, visibilityText, sittingWear } from './visibility.js';
 import { sizeLikeText } from './size-like.js';
 import { planMessage } from './plan-text.js';
@@ -538,14 +539,20 @@ function stepCam(dt) {
   return true;
 }
 // While the Body panel is open the picture slides over, so the body stays centred in the free space.
-let curInset = 0, goalInset = 0;
-function applyInset() { const w = stage.clientWidth || 800, h = stage.clientHeight || 600; if (curInset > 0.5) camera.setViewOffset(w, h, curInset / 2, 0, w, h); else camera.clearViewOffset(); }
+let curInset = 0, goalInset = 0, dropInset = null;
+// on a phone the Clothes sheet sits along the bottom: the whole picture is drawn smaller in what is left above it
+function updateDrop() {
+  const p = $('#clothesPop'), was = !!dropInset; dropInset = null;
+  if (!p.hidden && window.innerWidth <= 600) { const h = stage.clientHeight || 600, top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--below')) || 84, free = h - p.offsetHeight - 16 - top; if (free > 60) dropInset = { k: Math.min(1, free / h * 1.6), y: top + free * 0.53 }; }
+  if (was || dropInset) { applyInset(); needsRender = true; }
+}
+function applyInset() { const w = stage.clientWidth || 800, h = stage.clientHeight || 600; if (dropInset && !exporting) { const k = dropInset.k; camera.setViewOffset(w * k, h * k, (w * k - w) / 2, h * k / 2 - dropInset.y, w, h); } else if (curInset > 0.5) camera.setViewOffset(w, h, curInset / 2, 0, w, h); else camera.clearViewOffset(); }
 function updateInset() { const p = $('#bodyPop'), w = stage.clientWidth || 800; document.body.classList.toggle('panel-open', !p.hidden); goalInset = !p.hidden && w - p.offsetWidth > 300 ? p.offsetWidth + 16 : 0; needsRender = true; }
 function resize() {
   const w = stage.clientWidth || 800, h = stage.clientHeight || 600;
   renderer.setSize(w, h, false);
   canvas.style.width = '100%'; canvas.style.height = '100%';
-  camera.aspect = w / h; camera.updateProjectionMatrix(); updateInset(); applyInset(); needsRender = true;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); updateInset(); updateDrop(); applyInset(); needsRender = true;
 }
 new ResizeObserver(resize).observe(stage); resize();
 cur.r = fullBodyR() * 1.25; fullBody(0);
@@ -3567,6 +3574,8 @@ function hidePlanned() {
 }
 function posedInk() { return poseView.active ? Object.values(decals).flatMap((d) => [d.mesh, d.outline]) : []; }
 let clothesWere = false;
+// Pictures and videos change the pose or the shape and draw at once: the clothes settle first.
+scene.onBeforeRender = () => { if (exporting) clothes.sync(shapeKey, poseView.version, Infinity); };
 function clothesSettled() { clothesWere = false; if (!$('#clothesPop').hidden) renderClothes(); }
 function drawFrame() {
   if (clothes.sync(shapeKey, poseView.version)) { needsRender = true; clothesWere = true; } else if (clothesWere) clothesSettled(); if (selfV.mode === 'seen') selfSeenSync();
@@ -3621,10 +3630,24 @@ $('#motionScrub').addEventListener('input', () => { scrubbing = true; poseView.s
 $('#motionScrub').addEventListener('change', afterPoseChange);
 renderPose();
 /* ---------- clothes ---------- */
-// Everyday clothes drawn over the body, to see which tattoos show. Only for looking: not saved.
-{
-  const fill = (host, list, part) => { for (const [k, label] of Object.entries(list)) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.dataset[part] = k; b.textContent = label; $(host).append(b); } };
-  fill('#clothesTop', TOPS, 'top'); fill('#clothesBottom', BOTTOMS, 'bottom');
+// Everyday clothes on the body, to see which tattoos show. Only for looking: not saved.
+// A tile per garment with its picture in the color it is worn in, and the colors beside the heading.
+const CLOTHES_PARTS = [['top', '#clothesTop', '#clothesTopColors', TOPS], ['bottom', '#clothesBottom', '#clothesBottomColors', BOTTOMS]];
+function buildClothes() {
+  if ($('#clothesTop').children.length) return;
+  for (const [part, host, , list] of CLOTHES_PARTS) for (const [k, label] of Object.entries(list)) {
+    const b = el('button', { class: 'btn wear', type: 'button' }); b.dataset[part] = k;
+    if (k === 'none') b.append(el('span', { class: 'wear-none', 'aria-hidden': 'true' })); else b.append(el('img', { alt: '', width: 96, height: 96, draggable: 'false', decoding: 'async' }));
+    b.append(el('span', { class: 'wear-name', text: label })); $(host).append(b);
+  }
+}
+let clothesSwatches = {};
+function renderSwatches(part, host, worn) {
+  const colours = worn === 'none' ? [] : WARDROBE[part][worn].colours, now = clothes.colour(part), box = $(host);
+  if (clothesSwatches[part] !== worn) {
+    clothesSwatches[part] = worn; box.replaceChildren(...colours.map((c) => { const b = el('button', { class: 'dot', type: 'button', 'aria-label': c.label, title: c.label }); b.dataset.color = c.id; b.style.setProperty('--dot', '#' + c.hex.toString(16).padStart(6, '0')); return b; }));
+  }
+  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.color === now));
 }
 function clothesLabel() { const c = clothes.choice, parts = []; if (c.top !== 'none') parts.push(TOPS[c.top]); if (c.bottom !== 'none') parts.push(BOTTOMS[c.bottom]); return parts.join(' + '); }
 // Which visible tattoos the clothes hide, partly hide or leave showing.
@@ -3641,16 +3664,24 @@ function renderClothes() {
   const c = clothes.choice, label = clothesLabel();
   $('#clothesBtn').textContent = label ? 'Clothes: ' + label : 'Clothes';
   $('#clothesBtn').setAttribute('aria-expanded', String(!$('#clothesPop').hidden));
-  document.querySelectorAll('#clothesTop [data-top]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.top === c.top)));
-  document.querySelectorAll('#clothesBottom [data-bottom]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bottom === c.bottom)));
+  if ($('#clothesPop').hidden) return;
+  buildClothes(); const busy = clothes.fetching;
+  for (const [part, host, dots] of CLOTHES_PARTS) {
+    for (const b of $(host).children) {
+      const k = b.dataset[part], on = k === c[part]; b.setAttribute('aria-pressed', String(on)); b.toggleAttribute('aria-busy', on && busy);
+      const img = b.querySelector('img'), src = img && garmentPicture(k, clothes.colour(part, k)); if (img && img.getAttribute('src') !== src) img.src = src;
+    }
+    renderSwatches(part, dots, c[part]);
+  }
   const r = clothesReport(), list = (a) => a.join(', ');
-  $('#clothesShow').textContent = !r ? '' : !state.tattoos.some((t) => !t.hidden) ? 'Add a tattoo to see whether it shows.' :
+  $('#clothesShow').textContent = clothes.failed ? 'That one could not be loaded. Check your connection and tap it again.' : !r ? 'See which tattoos show in everyday clothes. Only for looking, not saved.' : !state.tattoos.some((t) => !t.hidden) ? 'Add a tattoo to see whether it shows.' :
     [r.covered.length ? 'Covered: ' + list(r.covered) + '.' : 'Nothing fully covered.', r.partly.length ? 'Partly showing: ' + list(r.partly) + '.' : '', r.showing.length ? 'Showing: ' + list(r.showing) + '.' : ''].filter(Boolean).join(' ');
 }
 function setClothes(next) { const p = clothes.set(next); needsRender = true; renderClothes(); return p; }
-$('#clothesBtn').addEventListener('click', () => { cancelGesture(); toggle('#posePop', false); toggle('#lightPop', false); toggle('#bodyPop', false); toggle('#agePop', false); toggle('#clothesPop'); renderClothes(); });
+$('#clothesBtn').addEventListener('click', () => { cancelGesture(); requestAnimationFrame(() => { if (!$('#clothesPop').hidden) for (const b of document.querySelectorAll('#clothesPop .wear[aria-pressed=true]')) { const g = b.parentElement; g.scrollLeft = b.offsetLeft - g.offsetLeft - g.clientWidth / 2 + b.offsetWidth / 2; } }); toggle('#posePop', false); toggle('#lightPop', false); toggle('#bodyPop', false); toggle('#agePop', false); toggle('#clothesPop'); renderClothes(); });
 $('#clothesTop').addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (b) setClothes({ top: b.dataset.top }); });
 $('#clothesBottom').addEventListener('click', (e) => { const b = e.target.closest('[data-bottom]'); if (b) setClothes({ bottom: b.dataset.bottom }); });
+for (const [part, , dots] of CLOTHES_PARTS) $(dots).addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { clothes.setColour(part, b.dataset.color); needsRender = true; renderClothes(); } });
 renderClothes();
 
 /* ---------- aging: how the ink looks after some years (view only, not saved) ---------- */
@@ -6199,7 +6230,7 @@ let outfitCover = null;
 function outfitList() {
   if (!outfitCover || outfitCover.key !== shapeKey) {
     const P = bodyGeo.attributes.position.array, J = poseView.restRig().joints;
-    outfitCover = { key: shapeKey, list: OUTFITS.map((o) => { const c = clothesCoverage(P, J, o.top, o.bottom, 'none'); return (v) => (c.top[v] > 0) || (c.bottom[v] > 0); }) };
+    outfitCover = { key: shapeKey, list: OUTFITS.map((o) => { const c = clothesCoverage(P, J, o.top, o.bottom); return (v) => (c.top[v] > 0) || (c.bottom[v] > 0); }) };
   }
   return outfitCover.list;
 }
@@ -6213,8 +6244,8 @@ function sitWearOf(t) {
   const d = t && !t.hidden && decals[t.id], sup = d && d.mesh.geometry.userData.supports; if (!sup || !sup.length) return '';
   if (!wearCover || wearCover.key !== shapeKey) {
     const P = bodyGeo.attributes.position.array, J = poseView.restRig().joints, top = {}, bottom = {};
-    for (const k of ['tank', 'tee', 'long']) { const c = clothesCoverage(P, J, k, 'none', 'none').top; top[k] = (v) => c[v] > 0; }
-    for (const k of ['swim', 'shorts', 'pants']) { const c = clothesCoverage(P, J, 'none', k, 'none').bottom; bottom[k] = (v) => c[v] > 0; }
+    for (const k of ['tank', 'tee', 'long']) { const c = clothesCoverage(P, J, k, 'none').top; top[k] = (v) => c[v] > 0; }
+    for (const k of ['swim', 'shorts', 'pants']) { const c = clothesCoverage(P, J, 'none', k).bottom; bottom[k] = (v) => c[v] > 0; }
     wearCover = { key: shapeKey, top, bottom };
   }
   const share = (f) => { let n = 0; for (const v of sup) if (f(v)) n++; return n / sup.length; };
@@ -6580,7 +6611,7 @@ $('#pasteArt').addEventListener('click', oneAtATime(async () => {
   const got = await fromClipboard(navigator.clipboard?.read ? () => navigator.clipboard.read() : null);
   await pasteArt(got);
 }));
-function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (simple && (id === '#bodyPop' || id === '#share')) simple.panelClosed(id); if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
+function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (simple && (id === '#bodyPop' || id === '#share')) simple.panelClosed(id); if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') { renderClothes(); updateDrop(); } }
 $('#bodyBtn').addEventListener('click', () => { const kept = measuredFor && measuredFor.key === shapeSig(state) + '|' + (state.heightCm || 175) && measuredFor.so === scanOffsets(state); showLook(false); toggle('#bodyPop'); if (kept && !$('#bodyPop').hidden) markTried('bodyQuick'); });
 // Height sets the real-world size of everything. Tattoos keep their real size (a 3 in piece stays
 // 3 in), so they take up a little less of a taller body. One undo step a drag.
@@ -9634,8 +9665,9 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
     const r = {}; for (const k of Object.keys(spots)) { r[k] = withHair[k]; r[k + 'Plain'] = plain[k]; } return r;
   }, compareLast: () => compareLast, agingLast: () => agingLast, posesLast: () => posesLast,
   aging: () => agingYears, setAging: (y) => setAging(y),
-  clothes: () => ({ ...clothes.choice, report: clothesReport(), busy: clothes.busy(), meshes: clothes.meshes().map((m) => ({ visible: !!m && m.visible, tris: m ? m.geometry.index.count / 3 : 0 })) }), clothesReady: () => !clothes.busy(), clothColour: (slot, id) => { clothes.setColour(slot, id); needsRender = true; }, clothesWorn: () => clothes.worn(), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version, Infinity); const [top, bottom] = clothes.meshes().map((m) => { if (!m) return null; const g = m.geometry; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom }; },
+  clothes: () => ({ ...clothes.choice, report: clothesReport(), busy: clothes.busy(), meshes: clothes.meshes().map((m) => ({ visible: !!m && m.visible, tris: m ? m.geometry.index.count / 3 : 0 })) }), clothesReady: () => !clothes.busy(), clothColour: (slot, id) => { clothes.setColour(slot, id); needsRender = true; }, clothesWorn: () => clothes.worn(), clothesMeshes: () => clothes.meshes(), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version, Infinity); const [top, bottom] = clothes.meshes().map((m) => { if (!m) return null; const g = m.geometry; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom }; },
   pose: () => ({ active: poseView.active, key: poseView.key, settled: poseView.settled(), ...poseView.motion }), setPose: (k) => { poseView.choose(k); renderPose(); }, setPoseRotations: (r) => { poseView.setCustom(r, { animate: false }); renderPose(); }, scrubMotion: (kind, phase) => { poseView.scrub(phase, kind); renderPose(); }, viewSpot: (id) => viewSpot(state.tattoos.find((t) => t.id === id)), hitBody: (x, y) => { const h = hitBody(x, y); return h && { point: h.point.toArray(), normal: h.normal.toArray(), faceIndex: h.faceIndex, bary: h.barycoord ? h.barycoord.toArray() : null }; }, findFace: async (url) => { const { findFace } = await import('./face.js'); const img = new Image(); img.src = url; await img.decode(); const lm = await findFace(img); return lm && lm.map((p) => [p.x, p.y, p.z]); }, posedGeometry: () => poseView.geometry, setBeforeAfterSplit: (v) => beforeAfter.setSplit(v),
+  stage3d: () => ({ scene, renderer, camera, canvas }), // for tools/clothes/thumbs.mjs
   glInfo: () => { const v = renderer.getSize(new THREE.Vector2()); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lines: renderer.info.render.lines, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: renderer.getPixelRatio(), w: v.x, h: v.y, objs: (() => { let n = 0; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isLine || o.isPoints)) n++; }); return n; })() }; },
   freeArea: () => freeArea(), inkReads: () => ({ gap: gapReads, art: artInkReads, pairs: gapPairs, geo: geoBuilds, rays: startTriRays, limbs: limbPrepStats.builds, warmed: inkWarmDone, pts: inkPtBuilds, gaps: gapRuns, measures: measureAllRuns }), decalGeo: (id) => { const d = decals[id], g = d && d.mesh.geometry; return g ? { p: Array.from(g.attributes.position.array), uv: Array.from(g.attributes.uv.array) } : null; }, rebuildFresh: (w = 3) => { if (w & 1) startTriCache.clear(); if (w & 2) limbPrepReset(); shapeKey++; syncDecals(); }, inkPts: (id) => { const t = state.tattoos.find((q) => q.id === id), a = t && inkPoints(t); return a ? [...a] : null; }, pixelAt: (x, y) => { drawFrame(); const gl = renderer.getContext(), r = renderer.getPixelRatio(), out = new Uint8Array(4); gl.readPixels(Math.round(x * r), Math.round(canvas.height - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }, updateReady: onUpdateReady, updatePending: () => updateReady, awayForUpdate: (ms) => { awayForUpdate = ms; }, settled: () => booted && !camMoving && Math.abs(goalInset - curInset) <= 0.5 && ['phi','r','tx','ty','tz'].every((k) => Math.abs(goal[k] - cur[k]) < 1e-3) && Math.abs(wrapAngle(goal.theta - cur.theta)) < 1e-3 && Math.abs(wrapAngle((goal.roll || 0) - (cur.roll || 0))) < 1e-3, inkIdsAt, selected:()=>selectedId, cur, goal, importBackup, importPainted, tapPlace:()=>tapPlaceId, liveGuides:()=>liveGuidePlan?{...structuredClone(liveGuidePlan),snapped:guideSnapApplied}:null, cameraUp:()=>camera.up.toArray(), cameraQuaternion:()=>camera.quaternion.toArray(), projectPoint:p=>screenOf(new V3(...p)),surfaceHit:(o,d)=>surfaceAt(new V3(...o),new V3(...d)),painting:()=>paint?paint.tris.size:0,
   setShape: (patch) => { reshape(() => { Object.assign(state, patch); }); commit(); },

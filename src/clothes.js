@@ -36,20 +36,21 @@ const len = (a) => Math.hypot(...a);
 
 // Garments, in metres on a 1.75 m body (the body is always normalised to that height).
 // neck: radius of the neck opening and how far it dips at the front and back.
-// sleeve / leg: length from the shoulder or hip joint, or `full` for wrist or ankle length.
-const TOP_CUT = {
-  tank: { neck: 0.085, front: 0.11, back: 0.07, strap: 0.122, armpit: 0.11 },
-  tee: { neck: 0.075, front: 0.045, back: 0.015, sleeve: 0.15 },
-  long: { neck: 0.072, front: 0.04, back: 0.012, sleeve: 'full' },
+// sleeve / leg: length from the shoulder or hip joint, or `full` for wrist or ankle length (end: past it).
+// hem: how far above the hip joint a top ends. All measured on the garments (clothes-fit-unit.mjs).
+export const TOP_CUT = {
+  tank: { neck: 0.109, front: 0.125, back: 0.025, strap: 0.146, armpit: 0.155, hem: 0.014 },
+  tee: { neck: .075, front: 0.045, back: 0.015, sleeve: 0.186, hem: 0.02 },
+  long: { neck: .075, front: 0.04, back: 0.012, sleeve: 'full', end: 0, hem: 0.014 },
 };
-const BOTTOM_CUT = {
-  swim: { waist: 0.05, leg: 0.085 },
-  shorts: { waist: 0.09, leg: 0.27 },
-  pants: { waist: 0.09, leg: 'full' },
+export const BOTTOM_CUT = {
+  swim: { waist: 0.044, leg: 0.085 }, // swimwear, cut higher on the leg than the underwear you can put on, so it never promises too much
+  shorts: { waist: 0.075, leg: 0.255 },
+  pants: { waist: 0.075, leg: 'full', end: 0.015 },
 };
 
 // Signed coverage per vertex for one garment, from rest positions and rest joints.
-export function coverage(positions, joints, top = 'none', bottom = 'none', hair = 'none') {
+export function coverage(positions, joints, top = 'none', bottom = 'none') {
   const n = positions.length / 3, G = boneGroups();
   if (G.arm.length !== n) throw new Error('Clothes need the full body');
   const neck = joint(joints, 'neck01'), neckY = neck[1], neckZ = neck[2], hipY = joint(joints, 'upperleg01.L')[1], frontZ = joint(joints, 'spine01')[2];
@@ -57,8 +58,7 @@ export function coverage(positions, joints, top = 'none', bottom = 'none', hair 
   const arms = { L: limb('.L', 'upperarm01', 'wrist'), R: limb('.R', 'upperarm01', 'wrist') }, legs = { L: limb('.L', 'upperleg01', 'foot'), R: limb('.R', 'upperleg01', 'foot') };
   const shoulderY = arms.L.s[1];
   const T = TOP_CUT[top], B = BOTTOM_CUT[bottom];
-  const outTop = new Float32Array(n).fill(-1), outBottom = new Float32Array(n).fill(-1), outHair = new Float32Array(n).fill(-1);
-  const headZ = joint(joints, 'head')[2], eyeY = joint(joints, 'eye.L')[1], napeY = hair === 'neck' ? neckY - 0.01 : joint(joints, 'neck03')[1] + 0.02;
+  const outTop = new Float32Array(n).fill(-1), outBottom = new Float32Array(n).fill(-1);
   for (let v = 0; v < n; v++) {
     const p = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]], side = p[0] >= 0 ? 'L' : 'R';
     const arm = G.arm[v], leg = G.leg[v], head = G.head[v];
@@ -70,25 +70,17 @@ export function coverage(positions, joints, top = 'none', bottom = 'none', hair 
       const front = Math.min(1, Math.max(0, (p[2] - frontZ) / 0.06));
       const dip = T.back + (T.front - T.back) * front;
       const neckOpen = Math.max(neckY - 0.012 - dip - p[1], Math.hypot(p[0], p[2] - neckZ) - T.neck);
-      const a = arms[side], t = dot(sub(p, a.s), a.dir), reach = !T.sleeve ? -1 : T.sleeve === 'full' ? a.l - 0.015 : T.sleeve;
-      let m = Math.min((0.5 - leg - head) * 0.2, limbCut(arm, reach, t), neckOpen, Math.max(p[1] - (hipY + 0.02), (arm - 0.5) * 0.2));
+      const a = arms[side], t = dot(sub(p, a.s), a.dir), reach = !T.sleeve ? -1 : T.sleeve === 'full' ? a.l + T.end : T.sleeve;
+      let m = Math.min((0.5 - leg - head) * 0.2, limbCut(arm, reach, t), neckOpen, Math.max(p[1] - (hipY + T.hem), (arm - 0.5) * 0.2));
       if (T.strap) m = Math.min(m, Math.max(shoulderY - T.armpit - p[1], T.strap - Math.abs(p[0])));
       outTop[v] = m;
     }
     if (B) {
-      const l = legs[side], t = dot(sub(p, l.s), l.dir), reach = B.leg === 'full' ? l.l - 0.03 : B.leg;
+      const l = legs[side], t = dot(sub(p, l.s), l.dir), reach = B.leg === 'full' ? l.l + B.end : B.leg;
       outBottom[v] = Math.min((0.5 - arm - head) * 0.2, limbCut(leg, reach, t), hipY + B.waist - p[1]);
     }
-    if (hair !== 'none') {
-      // hairline: high at the forehead, low at the nape; ears stay clear
-      const f = Math.min(1, Math.max(0, (p[2] - (headZ - 0.02)) / 0.09));
-      const line = napeY + (eyeY + 0.065 - napeY) * f * f * (3 - 2 * f);
-      const ears = Math.max(0.066 - Math.abs(p[0]), p[1] - (eyeY + 0.035), headZ - 0.035 - p[2]);
-      const member = hair === 'neck' ? Math.max((head - 0.5) * 0.2, Math.min(0.02, headZ - 0.02 - p[2], p[1] - napeY)) : (head - 0.5) * 0.2;
-      outHair[v] = Math.min(member, p[1] - line, ears);
-    }
   }
-  return { top: outTop, bottom: outBottom, hair: outHair };
+  return { top: outTop, bottom: outBottom };
 }
 
 
@@ -112,25 +104,25 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
   const d = drawMesh(g), bones = garmentBones(g), n = g.n, S = createCloth({ n, E: g.E, EL: g.EL, B: g.B, BL: g.BL, gap: new Float32Array(n).fill(look.gap ?? 0.004) });
   S.hold = g.hold; Object.assign(S, look.cloth || {});
   const P = new Float32Array(d.m * 3), N = new Float32Array(d.m * 3), Nc = new Float32Array(n * 3), shade = new Float32Array(n), fineShade = new Float32Array(d.m);
-  const count = d.of.length, open = d.open, turns = open.length / 2 * 6; // each open edge: three little quads of two
+  const count = d.of.length, open = d.open;
   // the turned hem: for every open edge, points at the edge, over it, and inside it
   const rimOf = new Map(), rim = []; for (const v of open) if (!rimOf.has(v)) { rimOf.set(v, rim.length); rim.push(v); }
   const total = count + rim.length * 3, index = new Uint32Array(d.index.length + open.length / 2 * 18); index.set(d.index);
   { let k = d.index.length; for (let e = 0; e < open.length; e += 2) { const a = open[e], b = open[e + 1], ra = count + rimOf.get(a) * 3, rb = count + rimOf.get(b) * 3; const quad = (p, q, r, s) => { index[k++] = p; index[k++] = r; index[k++] = q; index[k++] = q; index[k++] = r; index[k++] = s; }; quad(a, b, ra, rb); quad(ra, rb, ra + 1, rb + 1); quad(ra + 1, rb + 1, ra + 2, rb + 2); } }
-  void turns;
   // which way is into the cloth at each open edge, along the drawn mesh
   const inward = new Int32Array(rim.length).fill(-1); { const isRim = new Set(rim.map((v) => d.of[v])); rim.forEach((v, i) => { const w = d.of[v]; let best = -1; for (let k = d.links.off[w]; k < d.links.off[w + 1]; k++) if (!isRim.has(d.links.list[k])) { best = d.links.list[k]; break; } inward[i] = best; }); }
   const geo = new THREE.BufferGeometry(), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cuv = new Float32Array(total * 2), info = new Float32Array(total * 4), cart = new Float32Array(total * 2), sh = new Float32Array(total).fill(1);
   const src = (i) => (i < count ? i : rim[(i - count) / 3 | 0]);
   const meta = seamDistances(g, d);
-  for (let i = 0; i < total; i++) { const v = src(i); cuv[i * 2] = d.uv[v * 2]; cuv[i * 2 + 1] = d.uv[v * 2 + 1]; info[i * 4] = i < count ? meta.hem[v] : 0; info[i * 4 + 1] = meta.seam[v]; info[i * 4 + 2] = g.panels[d.pan[v]].rib ? 1 : 0; info[i * 4 + 3] = d.pan[v]; }
+  for (let i = 0; i < total; i++) { const v = src(i); cuv[i * 2] = d.uv[v * 2]; cuv[i * 2 + 1] = d.uv[v * 2 + 1]; info[i * 4] = i < count ? meta.hem[v] : 0; info[i * 4 + 1] = meta.seam[v]; info[i * 4 + 2] = g.panels[d.pan[v]].rib ? 1 : 0; info[i * 4 + 3] = i < count ? 1 : [1, 0.7, 0][(i - count) % 3]; }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('cuv', new THREE.BufferAttribute(cuv, 2)); geo.setAttribute('cinfo', new THREE.BufferAttribute(info, 4)); geo.setAttribute('cshade', new THREE.BufferAttribute(sh, 1).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(new THREE.BufferAttribute(index, 1));
   const fabric = createFabric({ THREE, look, g, colour, lift: slot === 'top' ? 0.011 : 0.006 });
   { const q = [0, 0]; for (let i = 0; i < total; i++) { const v = src(i); fabric.artAt(q, d.uv[v * 2], d.uv[v * 2 + 1], d.pan[v]); cart[i * 2] = q[0]; cart[i * 2 + 1] = q[1]; } geo.setAttribute('cart', new THREE.BufferAttribute(cart, 2)); }
   const mesh = new THREE.Mesh(geo, fabric.material); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false;
+  const edge = [...new Set(Array.from(open, (v) => d.of[v]).filter((v) => v < n))];
   const W = {
-    g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null,
+    edge, g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null,
     // Cut to this body. from: the standard body, to: this one (both evened out the same way)
     size(from, to) { const r = grade(g, from, to, body); W.x0 = r.X; S.EL = r.EL; S.BL = r.BL; W.graded = r.moved; W.prev = null; },
     // Move with the skeleton. transforms null: standing.
@@ -164,28 +156,59 @@ function seamDistances(g, d) {
   return { hem, seam };
 }
 
+// The soft shadow cloth throws on the skin round a sleeve, a collar, a hem or a waistband.
+const SHADOW = { reach: 0.034, dark: 0.36 };
+function createShadow(THREE, body) {
+  const geo = new THREE.BufferGeometry(), col = new Float32Array(body.n * 4), index = new Uint32Array(body.index.length), at = new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage), idx = new THREE.BufferAttribute(index, 1).setUsage(THREE.DynamicDrawUsage), seen = new Int32Array(body.n).fill(-1);
+  const pos = new THREE.BufferAttribute(new Float32Array(body.n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', pos); geo.setAttribute('color', at); geo.setIndex(idx); geo.setDrawRange(0, 0);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  mesh.renderOrder = 450; mesh.frustumCulled = false; mesh.visible = false; mesh.raycast = () => {}; mesh.name = 'clothes shadow';
+  return {
+    mesh,
+    // skin: the drawn body's own positions; worn: the garments on it
+    draw(skin, worn) {
+      col.fill(0); seen.fill(-1); let tag = 0; const { off, list } = body.links, R = SHADOW.reach;
+      for (const w of worn) {
+        const X = w.S.X, near = w.S.near;
+        for (const i of w.edge) {
+          const x = X[i * 3], y = X[i * 3 + 1], z = X[i * 3 + 2], queue = [near[i]]; seen[near[i]] = ++tag;
+          while (queue.length) {
+            const v = queue.pop(), d = Math.hypot(skin[v * 3] - x, skin[v * 3 + 1] - y, skin[v * 3 + 2] - z); if (d >= R) continue;
+            const a = SHADOW.dark * (1 - d / R); if (a > col[v * 4 + 3]) col[v * 4 + 3] = a;
+            for (let k = off[v]; k < off[v + 1]; k++) { const u = list[k]; if (seen[u] !== tag) { seen[u] = tag; queue.push(u); } }
+          }
+        }
+      }
+      // evened out over the skin, so no hard corners show between its points
+      for (let it = 0; it < 2; it++) { const was = col.slice(); for (let v = 0; v < body.n; v++) { const a = off[v], b = off[v + 1]; if (b === a) continue; let m = 0; for (let k = a; k < b; k++) m += was[list[k] * 4 + 3]; col[v * 4 + 3] = was[v * 4 + 3] * 0.6 + m / (b - a) * 0.4; } }
+      let k = 0; const T = body.index; for (let t = 0; t < T.length; t += 3) if (col[T[t] * 4 + 3] + col[T[t + 1] * 4 + 3] + col[T[t + 2] * 4 + 3] > 0.01) { index[k++] = T[t]; index[k++] = T[t + 1]; index[k++] = T[t + 2]; }
+      pos.array.set(skin.subarray(0, body.n * 3)); pos.needsUpdate = at.needsUpdate = idx.needsUpdate = true; geo.setDrawRange(0, k);
+    },
+  };
+}
+
 // load(name, figure) -> Promise<ArrayBuffer>: only asked for what is worn.
 export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, figure, load, onChange }) {
   const body = createCollider(bodyTriangles(), COUNTS.body), rest = createCollider(body.index, COUNTS.body), files = new Map(), pad = new Float32Array(COUNTS.body);
   const SLOTS = ['bottom', 'top'], LISTS = { top: TOPS, bottom: BOTTOMS };
   let choice = { top: 'none', bottom: 'none' }, colours = {}, worn = { top: null, bottom: null }, wearing = { top: '', bottom: '' }, bareDepth = 0, shapeAt = null, poseAt = null, failed = null, stepMs = 2, asked = 0, coverAt = '';
-  const covered = new Uint8Array(COUNTS.body);
+  const covered = new Uint8Array(COUNTS.body), shadow = createShadow(THREE, body); scene.add(shadow.mesh);
   const figureOf = () => (figure() === 'female' ? 'female' : 'male');
   const fetchGarment = (name, fig) => { const k = name + '-' + fig; if (!files.has(k)) files.set(k, load(name, fig).then(readGarment).catch((e) => { files.delete(k); throw e; })); return files.get(k); };
   // Bring what is worn in line with what is chosen. Resolves when the files are here.
   let dressing = 0;
-  async function dress() { dressing++; try { await redress(); } finally { dressing--; } }
+  async function dress() { dressing++; try { await redress(); } finally { dressing--; if (!dressing && onChange) onChange(); } }
   async function redress() {
     const turn = ++asked; failed = null;
     for (const slot of SLOTS) {
       const want = choice[slot] === 'none' ? '' : choice[slot] + '-' + figureOf(); if (want === wearing[slot]) continue;
-      let g = null; if (want) { try { g = await fetchGarment(choice[slot], figureOf()); } catch (e) { if (turn === asked) { failed = e; onChange && onChange(); } return; } if (turn !== asked) return; }
+      let g = null; if (want) { try { g = await fetchGarment(choice[slot], figureOf()); } catch (e) { if (turn === asked) { failed = e; for (const k of SLOTS) choice[k] = wearing[k] ? wearing[k].split('-')[0] : 'none'; } return; } if (turn !== asked) return; }
       if (worn[slot]) { scene.remove(worn[slot].mesh); worn[slot].dispose(); worn[slot] = null; }
       wearing[slot] = want;
       if (g) { const look = WARDROBE[slot][choice[slot]]; worn[slot] = createWorn({ THREE, g, slot, body, look, colour: colourOf(slot, choice[slot]) }); scene.add(worn[slot].mesh); }
       shapeAt = null;
     }
-    onChange && onChange();
   }
   const colourOf = (slot, name) => { const L = WARDROBE[slot][name]; if (!L) return null; return L.colours.find((c) => c.id === colours[slot + ':' + name]) || L.colours[0]; };
   const list = () => SLOTS.map((k) => worn[k]).filter(Boolean);
@@ -201,7 +224,7 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, f
   // settles it all at once (for pictures). Returns true while there is more settling to do.
   function sync(shapeKey, poseVersion, budget = 9) {
     if (!dressing && !failed && unmatched()) dress(); // the figure changed
-    const L = list(); if (!L.length) return false;
+    const L = list(); if (!L.length) { shadow.mesh.visible = false; return false; }
     const src = posed() || bodyGeo, shapeNow = shapeKey + '|' + wearing.top + '|' + wearing.bottom, poseNow = poseVersion + '|' + !!posed();
     const reshaped = shapeNow !== shapeAt, moved = reshaped || poseNow !== poseAt;
     if (moved) {
@@ -219,46 +242,57 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, f
       stepMs = stepMs * 0.9 + (performance.now() - a) * 0.1; void k;
       if (performance.now() - t0 + stepMs > budget) break;
     }
-    if (did || moved) { for (const w of L) w.draw(); coverAt = ''; }
-    for (const w of L) w.mesh.visible = !bareDepth;
+    if (did || moved) { for (const w of L) w.draw(); shadow.draw(src.attributes.position.array, L); coverAt = ''; }
+    for (const w of L) w.mesh.visible = !bareDepth; shadow.mesh.visible = !bareDepth;
     return L.some((w) => w.left > 0);
   }
   // Which skin the clothes on screen hide: straight out from each body vertex, is there cloth?
   function hides() {
     const key = wearing.top + '|' + wearing.bottom + '|' + shapeAt + '|' + poseAt; if (coverAt === key && !busy()) return covered; coverAt = key; covered.fill(0);
     for (const w of list()) { const h = shadowOn(w, body); for (let v = 0; v < covered.length; v++) if (h[v]) covered[v] = 1; }
-    return covered;
+    enclosed(covered, body.links); return covered;
   }
   const unmatched = () => SLOTS.some((s) => wearing[s] !== (choice[s] === 'none' ? '' : choice[s] + '-' + figureOf()));
   const busy = () => list().some((w) => w.left > 0) || (!failed && unmatched());
   return {
     get choice() { return { ...choice }; }, get failed() { return failed; }, busy,
-    colour: (slot) => (choice[slot] === 'none' ? null : colourOf(slot, choice[slot]).id),
+    get fetching() { return dressing > 0; },
+    colour: (slot, name = choice[slot]) => (name === 'none' ? null : colourOf(slot, name).id),
     setColour(slot, id) { colours[slot + ':' + choice[slot]] = id; if (worn[slot]) worn[slot].fabric.setColour(colourOf(slot, choice[slot])); },
     set(next) { const c = { ...choice, ...next }; for (const k of SLOTS) if (!Object.hasOwn(LISTS[k], c[k])) throw new Error('Unknown clothes'); choice = { top: c.top, bottom: c.bottom }; return dress(); },
     refit: () => dress(), sync,
     meshes: () => ['top', 'bottom'].map((k) => (worn[k] ? worn[k].mesh : null)),
     worn: () => worn,
     // Run fn with the clothes off and the whole body drawn (for exports of the skin).
-    bare(fn) { bareDepth++; for (const w of list()) w.mesh.visible = false; try { return fn(); } finally { bareDepth--; if (!bareDepth) for (const w of list()) w.mesh.visible = true; } },
+    bare(fn) { bareDepth++; const L = list(); for (const w of L) w.mesh.visible = false; shadow.mesh.visible = false; try { return fn(); } finally { bareDepth--; if (!bareDepth) { for (const w of L) w.mesh.visible = true; shadow.mesh.visible = L.length > 0; } } },
     // Share of a tattoo's skin (decal support vertices) that the clothes cover, 0..1.
     coveredShare(supports) { if (!supports || !supports.length || !list().length) return 0; const h = hides(); let c = 0; for (const v of supports) if (h[v]) c++; return c / supports.length; },
     covered(vertex) { return !!list().length && !!hides()[vertex]; },
   };
 }
+// A small patch of skin with cloth all round it is under the cloth too (between the thighs, say).
+export function enclosed(h, { off, list }, small = 160) {
+  const seen = new Uint8Array(h.length);
+  for (let v = 0; v < h.length; v++) {
+    if (h[v] || seen[v]) continue; const patch = [v]; seen[v] = 1;
+    for (let i = 0; i < patch.length; i++) for (let k = off[patch[i]]; k < off[patch[i] + 1]; k++) { const u = list[k]; if (!h[u] && !seen[u]) { seen[u] = 1; patch.push(u); } }
+    if (patch.length <= small) for (const u of patch) h[u] = 1;
+  }
+  return h;
+}
 // Body vertices with this garment straight out from them (or just inside it, where it lies flat).
-export function shadowOn(w, body, reach = 0.16) {
+export function shadowOn(w, body, reach = 0.09, under = 0.006) {
   const out = new Uint8Array(body.n), { P, N } = body, X = w.S.X, T = w.g.tris, cell = 0.03, grid = new Map(), key = (x, y, z) => (x + 200) * 160000 + (y + 200) * 400 + z + 200, f = (v) => Math.floor(v / cell);
   for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3; const x0 = f(Math.min(X[a], X[b], X[c])), x1 = f(Math.max(X[a], X[b], X[c])), y0 = f(Math.min(X[a + 1], X[b + 1], X[c + 1])), y1 = f(Math.max(X[a + 1], X[b + 1], X[c + 1])), z0 = f(Math.min(X[a + 2], X[b + 2], X[c + 2])), z1 = f(Math.max(X[a + 2], X[b + 2], X[c + 2])); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const k = key(x, y, z); let q = grid.get(k); if (!q) grid.set(k, (q = [])); q.push(t); } }
   const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < X.length; i++) { const k = i % 3; box[k] = Math.min(box[k], X[i]); box[k + 3] = Math.max(box[k + 3], X[i]); }
   for (let v = 0; v < body.n; v++) {
-    const o = v * 3, nx = N[o], ny = N[o + 1], nz = N[o + 2], sx = P[o] - nx * 0.006, sy = P[o + 1] - ny * 0.006, sz = P[o + 2] - nz * 0.006;
+    const o = v * 3, nx = N[o], ny = N[o + 1], nz = N[o + 2], sx = P[o] - nx * under, sy = P[o + 1] - ny * under, sz = P[o + 2] - nz * under;
     if (sx < box[0] - 0.01 || sx > box[3] + 0.01 || sy < box[1] - 0.01 || sy > box[4] + 0.01 || sz < box[2] - 0.01 || sz > box[5] + 0.01) continue;
     let hit = false, last = -1; for (let s = 0; s <= reach && !hit; s += cell * 0.5) {
       const k = key(f(sx + nx * s), f(sy + ny * s), f(sz + nz * s)); if (k === last) continue; last = k; const q = grid.get(k); if (!q) continue;
       for (const t of q) { // ray against triangle
         const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3, e1x = X[b] - X[a], e1y = X[b + 1] - X[a + 1], e1z = X[b + 2] - X[a + 2], e2x = X[c] - X[a], e2y = X[c + 1] - X[a + 1], e2z = X[c + 2] - X[a + 2], px = ny * e2z - nz * e2y, py = nz * e2x - nx * e2z, pz = nx * e2y - ny * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-12) continue;
-        const i = 1 / det, tx = sx - X[a], ty = sy - X[a + 1], tz = sz - X[a + 2], u = (tx * px + ty * py + tz * pz) * i; if (u < -1e-3 || u > 1.001) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, w2 = (nx * qx + ny * qy + nz * qz) * i; if (w2 < -1e-3 || u + w2 > 1.001) continue; const h = (e2x * qx + e2y * qy + e2z * qz) * i; if (h >= 0 && h <= reach + 0.006) { hit = true; break; }
+        const i = 1 / det, tx = sx - X[a], ty = sy - X[a + 1], tz = sz - X[a + 2], u = (tx * px + ty * py + tz * pz) * i; if (u < -1e-3 || u > 1.001) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, w2 = (nx * qx + ny * qy + nz * qz) * i; if (w2 < -1e-3 || u + w2 > 1.001) continue; const h = (e2x * qx + e2y * qy + e2z * qz) * i; if (h >= 0 && h <= reach + under) { hit = true; break; }
       }
     }
     if (hit) out[v] = 1;
