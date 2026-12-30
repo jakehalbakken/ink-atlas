@@ -206,7 +206,7 @@ export function startPaywall(api) {
       ? [head(PRO, `You have everything, with nothing to pay${p.until ? ` until ${dayText(p.until)}` : ''}.`), el('button', { class: 'btn primary pw-go', type: 'button', text: 'Done', onclick: close })]
       : [head(PRO, 'You’re on the free plan.'), el('button', { class: 'btn primary pw-go', type: 'button', text: `See ${PRO}`, onclick: () => { reason = 'plain'; show('offer'); } })];
     const late = p.late || p.status === 'unpaid';
-    return [head(PRO, late ? 'Your last payment didn’t go through.' : p.ends_at ? `Cancelled. You keep everything until ${dayText(p.ends_at)}.` : null),
+    return [head(PRO, late ? 'Your last payment didn’t go through.' : p.ends_at ? `Canceled. You keep everything until ${dayText(p.ends_at)}.` : null),
       el('div', { class: 'pw-group' }, line('Plan', p.every === 'year' ? 'Yearly' : 'Monthly'), line('Price', priceText(p)), late ? null : line(p.ends_at ? 'Ends' : 'Next payment', dayText(p.ends_at || p.period_end))),
       late ? el('button', { class: 'btn primary pw-go', type: 'button', id: 'planCard', text: 'Update your card', onclick: () => run(async () => go((await door().call({ do: 'portal', back: here() })).url)) }) : null,
       p.ends_at ? el('button', { class: 'btn primary pw-go', type: 'button', id: 'planKeep', text: `Keep ${PRO}`, onclick: () => run(async () => { take((await door().call({ do: 'resume' })).plan); busy = false; show('manage'); api.toast(`${PRO} carries on.`); }) }) : null,
@@ -218,7 +218,7 @@ export function startPaywall(api) {
     return [head(`Cancel ${PRO}?`, atOnce ? 'It stops now, and you won’t be charged again.' : `You keep everything until ${dayText(p.period_end)}, and you won’t be charged again.`, false),
       el('p', { class: 'pw-fine', text: 'After that you’re on the free plan. Every project you’ve made still opens and saves.' }), say,
       el('div', { class: 'pw-col' },
-        el('button', { class: 'btn danger pw-go', type: 'button', id: 'planCancelYes', text: 'Cancel plan', onclick: () => run(async () => { const q = take((await door().call({ do: 'cancel' })).plan); busy = false; if (q && q.ends_at && q.full) show('manage'); else close(); api.toast(q && q.full && q.ends_at ? `Cancelled. You keep ${PRO} until ${dayText(q.ends_at)}.` : 'Cancelled. You won’t be charged again.'); }) }),
+        el('button', { class: 'btn danger pw-go', type: 'button', id: 'planCancelYes', text: 'Cancel plan', onclick: () => run(async () => { const q = take((await door().call({ do: 'cancel' })).plan); busy = false; if (q && q.ends_at && q.full) show('manage'); else close(); api.toast(q && q.full && q.ends_at ? `Canceled. You keep ${PRO} until ${dayText(q.ends_at)}.` : 'Canceled. You won’t be charged again.'); }) }),
         el('button', { class: 'btn pw-go', type: 'button', id: 'planCancelNo', text: `Keep ${PRO}`, onclick: () => show('manage') }))];
   }
 
