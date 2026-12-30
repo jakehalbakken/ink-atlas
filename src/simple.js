@@ -24,8 +24,6 @@ body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) .editor-quic
 body.simple #sheet:not([data-all]):not(:has(#editorAdvanced[open])) .editor-quick:has(#bLock[aria-pressed=true]){grid-template-columns:repeat(5,minmax(0,1fr))}
 body.simple :is(#bodyPop,#share,#posePop):not([data-all]) .adv{display:none!important}
 body.simple :is(#bodyPop,#share,#posePop)[data-all] .simple-more{display:none!important}
-/* Match photos of me isn't good enough for someone new yet (Jake, 2026-12-29: "It doesn't really work"): only Show every tool, Find a tool and Show me bring it up */
-body.simple #bodyPop:not([data-all=""]) #bodyPhotoBtn{display:none!important}
 /* with a link to send, the file and paste way of asking for a yes waits under More ways to share */
 body.simple #share:not([data-all]):has(#cLink:not([hidden])) .ask{display:none!important}
 /* Layers is as tall as its list, so a body with two tattoos is not half hidden by an empty panel */
