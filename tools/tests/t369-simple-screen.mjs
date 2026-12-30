@@ -56,6 +56,9 @@ export default async function (p) {
   }
   console.log('Show me with the simple screen: ' + (list.length - bad.length) + ' of ' + list.length + (bad.length ? ' no ring: ' + bad.join(' ') : ''));
   if (!all) assert.deepEqual(bad, []);
+  // the rebuilt Match photos of me waits behind More body tools, full size
+  await p.reload({ waitUntil: 'load' }); await ready(); await click('#bodyBtn'); await click('#bodyMore'); assert.ok((await p.evaluate(() => { const n = document.querySelector('#bodyPhotoBtn'); n.scrollIntoView({ block: 'center' }); return n.getBoundingClientRect().height; })) >= 44, 'More body tools shows Match photos of me');
+  await click('[data-close=bodyPop]');
   // one tap shows every tool, kept on this device, and the switch in Plan puts it back
   await click('#moreAll'); assert.ok((await vis('#top .toolbar .btn')).includes('lookBtn')); assert.deepEqual(await vis('#moreBtn, #compareBtn'), []);
   await p.reload({ waitUntil: 'load' }); await ready(); assert.ok((await vis('#lookBtn')).length, 'kept'); await click('#simpleCard'); assert.ok((await vis('#moreBtn')).length); assert.equal(await p.evaluate(() => JSON.stringify(window.__ink.state()).includes('ia-simple')), false);
