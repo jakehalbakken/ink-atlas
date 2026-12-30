@@ -19,7 +19,7 @@ export const EXTRA_WORDS = {
   tape: 'measure ruler length distance', pain: 'hurt sore painful', aging: 'heal healed fade age old',
   procreate: 'draw drawing paint ipad', draw: 'pencil sketch paint', layers: 'list order merge folder folders rename name',
   duplicate: 'copy clone', delete: 'remove bin trash', remove: 'delete bin trash', hide: 'show eye visible',
-  lock: 'freeze pin', light: 'lighting sun daylight', clothes: 'outfit shirt shorts cover',
+  lock: 'freeze pin', light: 'lighting sun daylight', clothes: 'outfit shirt tshirt shorts jeans pants leggings sweatshirt hoodie bra underwear wear cover',
   measure: 'inches tape size', approval: 'artist client yes approve', sittings: 'session appointment calendar schedule',
   wrap: 'around sleeve band', account: 'sign in login cloud sync', saves: 'lost restore recover backup',
   skin: 'tone colour color', face: 'selfie', scan: '3d lidar polycam scaniverse', spots: 'placement where location',

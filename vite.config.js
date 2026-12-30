@@ -130,7 +130,7 @@ export default defineConfig({
       workbox: {
         // Everything the app needs to open and work with no internet is kept on the device at the first
         // visit: the app, three.js, the body, the fonts, the 3D scan reader and its Draco decoder.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,wasm,bin,webp}'],
         // The photo tools' runtime and models (about 50 MB) are fetched in the background after the app
         // opens (offline.js) into this cache, which is also where they are read from when a tool loads them.
         globIgnores: ['vision/**', 'link-preview-*.png'],

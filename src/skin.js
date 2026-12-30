@@ -342,6 +342,8 @@ function faceFor(geo, shape) {
   return FACE.attr;
 }
 
+// Metres the skin under the clothes is set back while it is drawn with them on (clothes.js); 0 otherwise.
+export const skinVeil = { value: 0 };
 export function createSkin(geo, color) {
   const n = geo.attributes.position.count;
   const part = new Float32Array(n), lip = new Float32Array(n);
@@ -362,10 +364,12 @@ export function createSkin(geo, color) {
   const rest = !!geo.attributes.rest;
   if (rest) mat.defines = { USE_REST: '' };
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { uVeil: skinVeil });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float part;\nattribute float lip;\nattribute float cav;\nattribute vec3 face;\nvarying vec3 vFace;\nattribute float hair;\nvarying float vHair;\nattribute float beard;\nvarying float vBeard;\nattribute vec4 bhair;\nvarying vec4 vBHair;\n#ifdef USE_REST\nattribute vec3 rest;\n#endif\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vLip = lip; vCav = cav; vFace = face; vHair = hair; vBeard = beard; vBHair = bhair;\n#ifdef USE_REST\nvObj = rest;\n#else\nvObj = position;\n#endif');
+      // skin well inside the clothes is drawn a little smaller and as if further back, so it never shows through them
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (uVeil * veil > 0.0) { vec4 vq = projectionMatrix * vec4(mvPosition.xyz * (1.0 + uVeil * veil / max(length(mvPosition.xyz), .02)), 1.0); gl_Position.z = vq.z / vq.w * gl_Position.w; }')
+      .replace('#include <common>', '#include <common>\nattribute float veil;\nuniform float uVeil;\nattribute float part;\nattribute float lip;\nattribute float cav;\nattribute vec3 face;\nvarying vec3 vFace;\nattribute float hair;\nvarying float vHair;\nattribute float beard;\nvarying float vBeard;\nattribute vec4 bhair;\nvarying vec4 vBHair;\n#ifdef USE_REST\nattribute vec3 rest;\n#endif\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * uVeil * veil * .2;\nvPart = part; vLip = lip; vCav = cav; vFace = face; vHair = hair; vBeard = beard; vBHair = bhair;\n#ifdef USE_REST\nvObj = rest;\n#else\nvObj = position;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uEyeL;\nuniform vec3 uEyeR;\nuniform vec3 uNipL;\nuniform vec3 uNipR;\nuniform vec3 uNavel;\nuniform float uAreolaR;\nuniform vec3 uIris;\nuniform sampler2D uFace;\nuniform float uFaceOn;\nvarying vec3 vFace;\nvarying float vHair;\nvarying float vBeard;\nvarying vec4 vBHair;\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;\n' + MUSCLE_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>

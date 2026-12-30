@@ -12,7 +12,7 @@ export default async function(p){
  await p.waitForFunction(()=>/^Ready\./.test(document.querySelector('#offlineWord')?.textContent||''),{timeout:180000});
  const caches=await p.evaluate(async()=>{const out={};for(const k of await caches.keys()){const c=await caches.open(k);out[k]=(await c.keys()).map(r=>new URL(r.url).pathname);}return out;});
  const pre=Object.entries(caches).find(([k])=>/precache/.test(k))[1].join('\n');
- for(const re of [/index-[^/]+\.js/,/three-[^/]+\.js/,/body-[^/]+\.js/,/scan-worker-[^/]+\.js/,/draco_decoder-[^/]+\.wasm/,/figtree-latin-wght-normal[^/]*\.woff2/,/bricolage-grotesque-latin-opsz-normal[^/]*\.woff2/,/index\.html/])assert.match(pre,re,'kept for offline: '+re);
+ for(const re of [/index-[^/]+\.js/,/three-[^/]+\.js/,/body-[^/]+\.js/,/scan-worker-[^/]+\.js/,/draco_decoder-[^/]+\.wasm/,/figtree-latin-wght-normal[^/]*\.woff2/,/bricolage-grotesque-latin-opsz-normal[^/]*\.woff2/,/index\.html/,/tee-male-[^/]+\.bin/,/joggers-female-[^/]+\.bin/,/tee-white-[^/]+\.webp/])assert.match(pre,re,'kept for offline: '+re);
  const vis=Object.entries(caches).find(([k])=>/^ink-atlas-vision-[0-9a-f]{10}$/.test(k));
  assert.ok(vis,'photo tools cache named after its contents: '+Object.keys(caches).join(', '));
  for(const f of ['magic_touch.tflite','pose_landmarker_full.task','face_landmarker.task','hair_segmenter.tflite','selfie_multiclass_256x256.tflite'])assert.ok(vis[1].some(u=>u.endsWith('/vision/'+f)),'model kept: '+f);
@@ -27,6 +27,8 @@ export default async function(p){
  assert.match(await p.$eval('#toast',t=>t.textContent),/keeps working and saving on this device/);
  await p.evaluate(()=>{const s=window.__ink.state();s.tattoos[0].name='Named while offline';window.__ink.commitTest();});
  await wait(1500);
+ // clothes go on with no internet too
+ await p.evaluate(()=>window.__ink.setClothes({top:'crew'}));assert.equal(await p.evaluate(()=>{const c=window.__ink.clothes();return c.top+' '+(c.meshes[0].tris>1000);}),'crew true','a garment never worn before opens offline');await p.evaluate(()=>window.__ink.setClothes({top:'none'}));
  // 4. opened again with no internet
  await p.reload({waitUntil:'load',timeout:60000});
  await p.waitForFunction(()=>window.__ink&&window.__ink.ready(),{timeout:60000});
