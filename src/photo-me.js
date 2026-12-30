@@ -14,6 +14,7 @@ import { createRestRig, skinPose } from './pose.js';
 import { INDEX } from './mesh.js';
 import { drawIds, scaleCamera, wholeLimb, PARTS } from './photo-solve.js';
 import { loopMask, onePart, inkInLoop, layFlat, shifted, lineUp, blend, despeckle, inkBox } from './photo-cut.js';
+import { photoKind, sameMirrored } from './photo-kind.js';
 import { inkFromDarkening } from './layer-ops.js';
 import { UV_MARGIN } from './decal.js';
 
@@ -36,7 +37,7 @@ export function createPhotoMe(api) {
     const k = Math.min(1, side / Math.max(W, H)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
     const g = c.getContext('2d', { willReadFrequently: true }); if (flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  async function read(file) {
+  async function read(file, keep = false) {
     const img = await decode(file), small = canvasOf(img, 1280, false), w0 = small.width, h0 = small.height, k = Math.min(1, FIT / Math.max(w0, h0)), w = Math.round(w0 * k), h = Math.round(h0 * k);
     const p = { file, w, h, mirror: false, kind: 'body', part: null, ends: null, loops: [], fit: null, focal35: null, full: [img.naturalWidth, img.naturalHeight] };
     try { p.focal35 = exifFocal35(await file.slice(0, 262144).arrayBuffer()); } catch { /* a usual phone lens is assumed */ }
@@ -44,21 +45,24 @@ export function createPhotoMe(api) {
     try {
       const seg = (await loadSkinFinder()).segment(small), m = seg.confidenceMasks || [];
       if (m.length >= 4) { const bg = maskAt(m[0], w, h), a = maskAt(m[2], w, h), b = maskAt(m[3], w, h); p.mask = new Float32Array(w * h); p.cloth = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) { p.mask[i] = 1 - bg[i]; p.cloth[i] = p.mask[i] > 0.5 && a[i] + b[i] < 0.5 ? 1 : 0; } }
+      if (m.length >= 4) { p.seen = p.mask; p.face = maskAt(m[3], w, h); }
       for (const x of m) x.close();
       const r = (await loadPoseFinder()).detect(small), pm = r.segmentationMasks && r.segmentationMasks[0], plain = (l) => l && l[0] && l[0].map(({ x, y, z, visibility }) => ({ x, y, z, visibility }));
       p.lm2 = plain(r.landmarks); p.lmW = plain(r.worldLandmarks);
       if (pm) { if (p.lm2) p.mask = maskAt(pm, w, h); pm.close(); }
     } finally { small.width = small.height = 0; }
     if (!p.mask) throw new Error('I could not see a person in that photo.');
-    // a whole person needs both shoulders and a hip in the picture; anything less is a part
-    const inPic = (i) => { const q = p.lm2 && p.lm2[i]; return q && (q.visibility ?? 1) > 0.5 && q.x > 0.01 && q.x < 0.99 && q.y > 0.01 && q.y < 0.99; };
-    if (!(p.lm2 && p.lmW && inPic(11) && inPic(12) && (inPic(23) || inPic(24)))) p.kind = 'part';
-    p.canBody = !!(p.lm2 && p.lmW);
+    // a whole person, or a close-up of an arm or a leg (photo-kind.js); a doubt gets a second look, mirrored
+    p.canBody = !!(p.lm2 && p.lmW); let guess = p.canBody ? photoKind(p) : 'part';
+    if (guess === 'look') { const again = canvasOf(img, 1280, true); try { const r = (await loadPoseFinder()).detect(again); for (const m of r.segmentationMasks || []) m.close(); guess = sameMirrored(p.lm2, r.landmarks && r.landmarks[0], w, h) ? 'body' : 'part'; } finally { again.width = again.height = 0; } }
+    p.kind = guess; if (!keep) p.face = null;
     return p;
   }
+  // the person's outline: for a close-up the skin finder's, since the pose finder may have found somebody else
+  const personIn = (p) => (p.kind === 'part' && p.seen) || p.mask;
   function flipPhoto(p) {
     const f = (a) => { if (!a) return a; const o = new a.constructor(a.length); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) o[y * p.w + x] = a[y * p.w + p.w - 1 - x]; return o; };
-    p.mirror = !p.mirror; p.mask = f(p.mask); p.cloth = f(p.cloth); if (p.lm2 && p.lmW) ({ lm2: p.lm2, lmW: p.lmW } = mirrorPoints(p.lm2, p.lmW));
+    p.mirror = !p.mirror; p.mask = f(p.mask); p.seen = f(p.seen); p.cloth = f(p.cloth); if (p.lm2 && p.lmW) ({ lm2: p.lm2, lmW: p.lmW } = mirrorPoints(p.lm2, p.lmW));
     if (p.ends) p.ends = p.ends.map(([x, y]) => [1 - x, y]);
     p.fit = null; p.view = null;
   }
@@ -73,7 +77,7 @@ export function createPhotoMe(api) {
       const end = (fn, v) => { w.terminate(); if (worker === w) worker = null; fn(v); };
       w.onmessage = (e) => { if (id !== jobs) return; const d = e.data; if (d.progress != null) onProgress(d.progress); else if (d.done) end(res, d.done); else end(rej, new Error(d.error)); };
       w.onerror = (e) => end(rej, new Error(e.message || 'The fit stopped.'));
-      const st = api.shape(), send = photos.map((p) => ({ w: p.w, h: p.h, mask: p.mask, cloth: p.cloth, focal35: p.focal35, lm2: p.lm2, lmW: p.lmW, part: p.kind === 'part' ? p.part : null, ends: p.ends }));
+      const st = api.shape(), send = photos.map((p) => ({ w: p.w, h: p.h, mask: personIn(p), cloth: p.cloth, focal35: p.focal35, lm2: p.lm2, lmW: p.lmW, part: p.kind === 'part' ? p.part : null, ends: p.ends }));
       w.postMessage({ photos: send, state: shape ? { figure: st.figure, muscle: 0.5, weight: 0.5, fit: {} } : st, head: api.head(), shape });
     });
   }
@@ -162,10 +166,10 @@ export function createPhotoMe(api) {
     try {
       const c = await fullCanvas(p), k = c.width / p.w, pts = loop.map(([x, y]) => [x * c.width, y * c.height]), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
       const x = Math.max(0, Math.floor(Math.min(...xs)) - 2), y = Math.max(0, Math.floor(Math.min(...ys)) - 2), box = { x, y, w: Math.min(c.width, Math.ceil(Math.max(...xs)) + 3) - x, h: Math.min(c.height, Math.ceil(Math.max(...ys)) + 3) - y };
-      if (box.w < 12 || box.h < 12) { s.note = 'Draw a loop right round the tattoo.'; return; }
+      if (box.w < 12 || box.h < 12) { s.note = 'Draw a loop right around the tattoo.'; return; }
       const inside = loopMask(pts, box), at = (i, j) => Math.min(p.h - 1, Math.floor((j + box.y) / k)) * p.w + Math.min(p.w - 1, Math.floor((i + box.x) / k));
       // only the part of you the loop is on: not the wall, and not the hip behind an arm
-      const part = onePart(v.ids, p.mask, (() => { const o = new Set(), e = Math.max(1, Math.floor(k)); for (let j = 0; j < box.h; j += e) for (let i = 0; i < box.w; i += e) if (inside[j * box.w + i]) o.add(at(i, j)); return o; })());
+      const part = onePart(v.ids, personIn(p), (() => { const o = new Set(), e = Math.max(1, Math.floor(k)); for (let j = 0; j < box.h; j += e) for (let i = 0; i < box.w; i += e) if (inside[j * box.w + i]) o.add(at(i, j)); return o; })());
       for (let j = 0; j < box.h; j++) for (let i = 0; i < box.w; i++) if (inside[j * box.w + i] && !part.has(at(i, j))) inside[j * box.w + i] = 0;
       const cut = { ...inkInLoop(c.getContext('2d').getImageData(box.x, box.y, box.w, box.h).data, inside, box.w, box.h), inside, box };
       if (cut.share < 0.006) { s.note = 'I could not see any ink in that loop. Draw it a little outside the tattoo, with some bare skin all round.'; return; }
@@ -271,7 +275,7 @@ export function createPhotoMe(api) {
     if (p && p.kind === 'part' && p.part && need(p)) { p.ends = [...(p.ends || []), spotAt(e)]; if (p.ends.length === 2) fit([p], false); else render(); return; }
     const pts = stroke; stroke = null; if (!pts || !p) return;
     const r = pic.getBoundingClientRect(), xs = pts.map((q) => q[0] * r.width * zoom.k), ys = pts.map((q) => q[1] * r.height * zoom.k);
-    if (Math.max(...xs) - Math.min(...xs) < 14 && Math.max(...ys) - Math.min(...ys) < 14) { S.note = 'Draw a loop round the tattoo with your finger or the Pencil.'; render(); return; }
+    if (Math.max(...xs) - Math.min(...xs) < 14 && Math.max(...ys) - Math.min(...ys) < 14) { S.note = 'Draw a loop around the tattoo with your finger or the Pencil.'; render(); return; }
     lift(p, pts);
   };
   pic.addEventListener('pointerup', up); pic.addEventListener('pointercancel', up);
@@ -287,7 +291,7 @@ export function createPhotoMe(api) {
     if (S.note) return S.note;
     if (!p) return '';
     if (p.kind === 'part') {
-      if (!p.part) return 'Which part is in this photo?';
+      if (!p.part) return p.canBody ? 'Which part is in this photo? If it shows your whole body, tap My body.' : 'Which part is in this photo?';
       const [a, b] = PARTS[p.part.limb].names; if (need(p)) return p.ends && p.ends.length ? `Now tap the ${b}.` : `Tap the ${a} in the photo.`;
     }
     if (p.problem) return p.problem;
@@ -331,7 +335,7 @@ export function createPhotoMe(api) {
   }
   function close(keep) {
     if (!S) return; const s = S; if (s.busy && keep) return; S = null; jobs++; if (worker) { worker.terminate(); worker = null; }
-    const ids = s.ids; for (const p of s.photos) p.view = p.mask = p.cloth = null; if (s.full) s.full.c.width = s.full.c.height = 0;
+    const ids = s.ids; for (const p of s.photos) p.view = p.mask = p.seen = p.cloth = null; if (s.full) s.full.c.width = s.full.c.height = 0;
     $('#bmStrip').replaceChildren(); $('#bmList').replaceChildren(); pic.width = pic.height = 1; $('#bodyPhotoFile').value = ''; stroke = null; touches.clear(); pinch = null;
     api.panel(false); api.end(keep, ids, !!(keep && s.fromPhotos && s.use === 'photos')); releasePoseFinder(); releaseSkinFinder();
   }
@@ -348,6 +352,6 @@ export function createPhotoMe(api) {
   $('#bmOnPhoto').addEventListener('click', () => { if (!S || S.busy) return; const files = S.photos.map((p) => p.file); close(true); api.onPhotos(files); });
   $('#bmFace').addEventListener('click', () => { if (!S || S.busy) return; const p = [...S.photos].filter((q) => q.kind === 'body' && q.lm2).sort((a, b) => Math.abs(b.lm2[7].x - b.lm2[8].x) - Math.abs(a.lm2[7].x - a.lm2[8].x))[0]; if (p) api.face(p.file); });
   addEventListener('resize', () => { if (S) requestAnimationFrame(draw); });
-  return { open, add, close, get isOpen() { return !!S; }, get hasWork() { return !!(S && (S.busy || S.photos.length)); }, sync: () => { if (S && !S.busy) render(); }, lift: (loop) => lift(cur(), loop),
+  return { open, add, close, read, get isOpen() { return !!S; }, get hasWork() { return !!(S && (S.busy || S.photos.length)); }, sync: () => { if (S && !S.busy) render(); }, lift: (loop) => lift(cur(), loop),
     state: () => (S ? { open: true, busy: !!S.busy, at: S.at, use: S.use, covered: !!S.covered, note: S.note, text: $('#bmText').textContent, photos: S.photos.map((p) => ({ w: p.w, h: p.h, kind: p.kind, part: p.part, ends: p.ends, mirror: p.mirror, fitted: !!p.fit, edge: p.fit && p.fit.edge, problem: p.problem || null, loops: p.loops.length, fit: p.fit })), recs: S.recs.map((r) => ({ id: r.id, name: r.name, sources: r.sources.length })), last: S.last && { joined: S.last.joined, other: S.last.other && S.last.other.name } } : { open: false }) };
 }

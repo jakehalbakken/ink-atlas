@@ -148,14 +148,14 @@ const icon = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="no
 
 const TOOLS = [
   ['select', 'Select', 'Tap a piece of the design to select it, or drag a box or a loop round what you want.'],
-  ['wand', 'Magic wand', 'Tap a colour to select it. Tolerance sets how close a colour has to be. Shift adds, Alt takes away.'],
+  ['wand', 'Magic wand', 'Tap a color to select it. Tolerance sets how close a color has to be. Shift adds, Alt takes away.'],
   ['move', 'Move', 'Drag the selection to move it. The corners size it, the dot above turns it, and two fingers on it do both. With nothing selected, the whole picture moves.'],
   ['crop', 'Crop', 'Drag a box round what to keep, starting anywhere. Drag inside it to move it, or a corner or edge to resize it, then Crop. With a keyboard, Return crops and Escape clears the box.'],
-  ['cutout', 'Cut out', 'Tap the design to keep it and lose everything round it. Tap more parts to add them.'],
-  ['color', 'Background', 'Remove background takes away the colour round the edge in one tap, and the slider shows the result as you slide. Or tap a colour on the picture to remove just that.'],
+  ['cutout', 'Cut out', 'Tap the design to keep it and lose everything around it. Tap more parts to add them.'],
+  ['color', 'Background', 'Remove background takes away the color around the edge in one tap, and the slider shows the result as you slide. Or tap a color on the picture to remove just that.'],
   ['erase', 'Erase', 'Drag over anything you don’t want. Pinch to get closer.'],
   ['restore', 'Restore', 'Drag to paint the original picture back.'],
-  ['clone', 'Clone', 'Tap where to copy from, then paint over the mark. Heal blends the copy into the light and colour round it.'],
+  ['clone', 'Clone', 'Tap where to copy from, then paint over the mark. Heal blends the copy into the light and color around it.'],
   ['liquify', 'Liquify', 'Paint over the design to push its lines around, twirl, pinch or swell them. Put back paints them home again.'],
   ['adjust', 'Adjust', 'Pick an adjustment. It shows as you slide and the whole change is one undo step. With a selection, only the selected part changes.'],
 ];
@@ -168,7 +168,7 @@ const MOVE_KINDS = ['move', 'scale', 'turn', 'xform2', 'wdot'];
 const CROP_KINDS = ['crop', 'cropmove', 'cropedge'];
 
 const STYLE = `
-#ink-cleanup{--ic-bg:var(--bg,#121318);--ic-text:var(--text,#f1f2f6);--ic-muted:var(--muted,#a0a5b3);--ic-card:var(--surface-raised,#23252e);--ic-fill:var(--fill,rgba(255,255,255,.07));--ic-fill2:var(--fill-strong,rgba(255,255,255,.12));--ic-line:var(--line,rgba(255,255,255,.12));--ic-accent:var(--stencil,#8474ff);--ic-on:var(--seg-on,#4b4e5a);--ic-danger:var(--danger,#ff8f86);
+#ink-cleanup{--ic-bg:var(--bg,#141312);--ic-text:var(--text,#f5f2ee);--ic-muted:var(--muted,#aaa39a);--ic-card:var(--surface-raised,#292623);--ic-fill:var(--fill,rgba(255,255,255,.07));--ic-fill2:var(--fill-strong,rgba(255,255,255,.12));--ic-line:var(--line,rgba(255,255,255,.12));--ic-accent:var(--stencil,#f5f2ee);--ic-on:var(--seg-on,#4a4641);--ic-danger:var(--danger,#ff8f86);
  position:fixed;inset:0;z-index:10000;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:10px;background:var(--ic-bg);color:var(--ic-text);box-sizing:border-box;
  padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font:400 15px/1.35 var(--body,-apple-system,BlinkMacSystemFont,system-ui,sans-serif);overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;animation:ic-in .22s ease-out}
 @keyframes ic-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -181,14 +181,16 @@ const STYLE = `
 #ink-cleanup button.ic-icon{padding:0;width:44px}
 #ink-cleanup button.ic-primary{background:var(--accent-fill,var(--ic-accent));color:var(--on-accent,#fff);min-width:84px}
 #ink-cleanup button.ic-danger{color:var(--ic-danger)}
-#ink-cleanup button[aria-pressed=true].ic-icon{background:var(--stencil-soft,rgba(132,116,255,.22));color:var(--ic-text)}
+#ink-cleanup button[aria-pressed=true].ic-icon{background:var(--stencil-soft,color-mix(in srgb,var(--stencil) 22%,transparent));color:var(--ic-text)}
 #ink-cleanup .ic-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:56px;position:relative;grid-column:1/-1}
 #ink-cleanup .ic-side{display:flex;align-items:center;gap:4px;position:relative;z-index:1}
 #ink-cleanup .ic-title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;white-space:nowrap}
 #ink-cleanup h2{font-size:17px;font-weight:650;margin:0}
 #ink-cleanup .ic-note{display:block;font-size:12px;color:var(--ic-muted)}
 @media (max-width:700px){#ink-cleanup .ic-title{display:none}}
-#ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
+/* a phone: Start over is its glyph alone, so Done always has its place in the row (it ran off the edge, 2026-12-29) */
+@media (max-width:520px){#ink-cleanup .ic-bar{gap:0}#ink-cleanup .ic-bar .ic-side{gap:0}#ink-cleanup .ic-bar .ic-plain{padding-left:8px;padding-right:8px}#ink-cleanup .ic-bar [data-action=reset]{font-size:0;width:44px;min-width:44px;padding:0;line-height:0;display:flex;align-items:center;justify-content:center}#ink-cleanup .ic-bar [data-action=reset] svg{display:block!important}}
+#ink-cleanup .ic-confirm{position:absolute;left:0;top:52px;z-index:5;width:260px;background:var(--surface-solid,#1f1d1b);border-radius:16px;padding:14px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));display:grid;gap:8px;animation:ic-pop .18s ease-out;transform-origin:top left}
 #ink-cleanup [hidden]{display:none!important}
 #ink-cleanup .ic-confirm p{margin:0 0 4px;font-size:15px;font-weight:600}
 #ink-cleanup .ic-confirm button{width:100%}
@@ -219,11 +221,11 @@ const STYLE = `
 #ink-cleanup canvas.ic-graph{position:static;width:100%;height:auto;aspect-ratio:1/1;max-height:240px;border-radius:12px;background:var(--ic-fill);filter:none;touch-action:none}
 #ink-cleanup canvas.ic-hist{aspect-ratio:3/1;max-height:110px}
 #ink-cleanup .ic-swatch{display:inline-block;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);vertical-align:middle}
-#ink-cleanup .ic-history{position:absolute;right:0;top:52px;z-index:6;width:min(300px,calc(100vw - 32px));max-height:min(60vh,460px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--surface-solid,#1b1d24);border-radius:16px;padding:8px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));animation:ic-pop .18s ease-out;transform-origin:top right}
+#ink-cleanup .ic-history{position:absolute;right:0;top:52px;z-index:6;width:min(300px,calc(100vw - 32px));max-height:min(60vh,460px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--surface-solid,#1f1d1b);border-radius:16px;padding:8px;box-shadow:var(--shadow,0 12px 34px rgba(0,0,0,.4));animation:ic-pop .18s ease-out;transform-origin:top right}
 #ink-cleanup .ic-history[hidden]{display:none}
 #ink-cleanup .ic-history h3{margin:4px 8px 6px;font-size:13px;font-weight:650;color:var(--ic-muted);text-transform:uppercase;letter-spacing:.04em}
 #ink-cleanup .ic-history button{width:100%;justify-content:flex-start;background:transparent;font-weight:500;gap:10px;text-align:left}
-#ink-cleanup .ic-history button[aria-current=step]{background:var(--stencil-soft,rgba(132,116,255,.22));font-weight:650}
+#ink-cleanup .ic-history button[aria-current=step]{background:var(--stencil-soft,color-mix(in srgb,var(--stencil) 22%,transparent));font-weight:650}
 #ink-cleanup .ic-history button.ic-later{color:var(--ic-muted);font-style:italic}
 #ink-cleanup .ic-history .n{min-width:22px;color:var(--ic-muted);font-variant-numeric:tabular-nums;font-size:12px}
 #ink-cleanup .ic-src{position:absolute;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none;display:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
@@ -263,7 +265,7 @@ const STYLE = `
 #ink-cleanup .ic-layer select.ic-pick{margin-top:0}
 #ink-cleanup ink-slider{display:block;position:relative;height:44px;touch-action:pan-y;cursor:pointer;outline:none}
 #ink-cleanup ink-slider .sl-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--ic-fill2);pointer-events:none}
-#ink-cleanup ink-slider .sl-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--ic-accent)}
+#ink-cleanup ink-slider .sl-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--live,#ff453a)}
 #ink-cleanup ink-slider .sl-thumb{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45);pointer-events:none}
 #ink-cleanup canvas.ic-sel{position:absolute;left:50%;top:50%;pointer-events:none;filter:none;display:none}
 #ink-cleanup canvas.ic-float{position:absolute;left:0;top:0;pointer-events:none;display:none;transform-origin:center}
@@ -318,7 +320,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     const hint = (m) => `<p class="ic-hint">${TOOLS.find(t => t[0] === m)[2]}</p>`;
     host.innerHTML = `<style>${STYLE}</style>
 <header class="ic-bar">
- <div class="ic-side"><button type="button" class="ic-plain" data-action="cancel">Cancel</button><button type="button" class="ic-plain" data-action="reset">Start over</button>
+ <div class="ic-side"><button type="button" class="ic-plain" data-action="cancel">Cancel</button><button type="button" class="ic-plain" data-action="reset" aria-label="Start over"><svg class="ic-restart" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M4 11a8 8 0 1 1 2.3 6.4"/><path d="M4 5v6h6"/></svg>Start over</button>
   <div class="ic-confirm" role="alertdialog" aria-label="Discard changes" hidden><p>Throw away these changes?</p><button type="button" class="ic-danger" data-action="discard">Discard changes</button><button type="button" data-action="keep">Keep editing</button></div></div>
  <div class="ic-title"><h2 id="ic-title">Clean up</h2><span class="ic-note">Your original picture is kept</span></div>
  <div class="ic-side"><button type="button" class="ic-icon ic-plain" data-action="undo" aria-label="Undo" title="Undo" disabled>${icon('undo')}</button><button type="button" class="ic-icon ic-plain" data-action="redo" aria-label="Redo" title="Redo" disabled>${icon('redo')}</button><button type="button" class="ic-icon ic-plain" data-action="history" aria-pressed="false" aria-label="History" title="History (Y)">${icon('history')}</button><button type="button" class="ic-icon ic-plain" data-action="compare" aria-pressed="false" aria-label="Show original" title="Show original: tap, or press and hold">${icon('compare')}</button><button type="button" class="ic-primary" data-action="apply">Done</button>
@@ -334,9 +336,9 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
   <div class="ic-sec" data-for="color">${hint('color')}<div class="ic-row"><button type="button" class="ic-primary" data-action="bgremove">Remove background</button><button type="button" data-action="paper">Remove white paper</button></div>
    <p class="ic-hint" data-bg-color hidden></p>
    <div class="ic-seg" data-select="ic-paper-scope"></div><select id="ic-paper-scope" aria-label="Where to remove the background"><option value="all">Everywhere</option><option value="edges">Just the edges</option></select>
-   ${slider('ic-bg-range', 'Background range', 0, 160, 40, ' aria-description="How close a colour has to be to the background to go"')}
+   ${slider('ic-bg-range', 'Background range', 0, 160, 40, ' aria-description="How close a color has to be to the background to go"')}
    <label class="ic-field">Light shades kept<ink-slider id="ic-threshold" min="100" max="255" step="1" value="235" default="235" aria-label="How light counts as paper"></ink-slider></label>
-   <label class="ic-field">Colour range for a tap<ink-slider id="ic-color-tolerance" min="0" max="100" step="1" value="24" default="24" aria-label="How close a colour counts"></ink-slider></label></div>
+   <label class="ic-field">Color range for a tap<ink-slider id="ic-color-tolerance" min="0" max="100" step="1" value="24" default="24" aria-label="How close a color counts"></ink-slider></label></div>
   <div class="ic-sec" data-for="erase restore clone liquify"><p class="ic-hint" data-hint-erase>${TOOLS.find(t => t[0] === 'erase')[2]}</p><p class="ic-hint" data-hint-restore>${TOOLS.find(t => t[0] === 'restore')[2]}</p>
    <div class="ic-clone-only"><p class="ic-hint">${TOOLS.find(t => t[0] === 'clone')[2]}</p><div class="ic-seg" data-select="ic-clone-kind"></div><select id="ic-clone-kind" aria-label="Clone or heal"><option value="clone">Clone</option><option value="heal">Heal</option></select>
     <div class="ic-row" style="margin-top:10px"><button type="button" data-action="setsource" aria-pressed="false">Pick where to copy from</button></div><p class="ic-hint" data-src-info>No spot picked yet. Tap the picture where it looks right.</p></div>
@@ -356,7 +358,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
   <div class="ic-sec" data-for="select wand"><p class="ic-readout" data-sel-info>Nothing selected</p>
    <div class="ic-seg-label">A new selection</div><div class="ic-seg" data-select="ic-sel-op"></div><select id="ic-sel-op" aria-label="What a new selection does"><option value="new">Replaces</option><option value="add">Adds</option><option value="subtract">Takes away</option></select>
    <div class="ic-row"><button type="button" class="ic-primary" data-action="tomove">Move it</button><button type="button" data-action="selall">Select all</button><button type="button" data-action="selinvert">Invert</button></div>
-   <div class="ic-row"><button type="button" data-action="selgrow" title="Spread into touching pixels of the same colour">Grow</button><button type="button" data-action="selsimilar" title="Add every pixel of the same colour">Similar</button><button type="button" data-action="selnone">Clear</button><button type="button" class="ic-danger" data-action="seldelete">Delete it</button></div>
+   <div class="ic-row"><button type="button" data-action="selgrow" title="Spread into touching pixels of the same color">Grow</button><button type="button" data-action="selsimilar" title="Add every pixel of the same color">Similar</button><button type="button" data-action="selnone">Clear</button><button type="button" class="ic-danger" data-action="seldelete">Delete it</button></div>
    <details data-refine><summary>Refine edge</summary><div class="ic-refine">
     <label class="ic-field">Shift edge<ink-slider id="ic-rf-shift" min="-20" max="20" step="1" value="0" default="0" origin="0" unit=" px" aria-label="Shift edge"></ink-slider></label>
     <label class="ic-field">Smooth<ink-slider id="ic-rf-smooth" min="0" max="20" step="1" value="0" default="0" unit=" px" aria-label="Smooth"></ink-slider></label>
@@ -364,7 +366,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     <p class="ic-hint">Shift moves the edge out or in, Smooth rounds off jagged edges, Feather softens it. It shows as you slide.</p></div></details></div>
   <div class="ic-sec" data-for="move">${hint('move')}<p class="ic-readout" data-readout>Nothing to move</p>
    <div class="ic-seg" data-select="ic-move-shape"></div><select id="ic-move-shape" aria-label="What dragging does"><option value="free">Move and size</option><option value="distort">Distort</option><option value="warp">Warp</option></select><p class="ic-hint" data-shape-hint hidden></p>
-   <div class="ic-layer" data-layer hidden><label class="ic-field">Opacity<ink-slider id="ic-layer-opacity" min="0" max="100" step="1" value="100" default="100" unit="%" aria-label="Opacity"></ink-slider></label><label class="ic-field">Blend<select id="ic-layer-blend" class="ic-pick" aria-label="Blend"><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="darken">Darken</option><option value="color-burn">Colour burn</option><option value="screen">Screen</option><option value="lighten">Lighten</option><option value="color-dodge">Colour dodge</option><option value="overlay">Overlay</option><option value="soft-light">Soft light</option><option value="hard-light">Hard light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="hue">Hue</option><option value="saturation">Saturation</option><option value="color">Colour</option><option value="luminosity">Luminosity</option></select></label></div>
+   <div class="ic-layer" data-layer hidden><label class="ic-field">Opacity<ink-slider id="ic-layer-opacity" min="0" max="100" step="1" value="100" default="100" unit="%" aria-label="Opacity"></ink-slider></label><label class="ic-field">Blend<select id="ic-layer-blend" class="ic-pick" aria-label="Blend"><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="darken">Darken</option><option value="color-burn">Color burn</option><option value="screen">Screen</option><option value="lighten">Lighten</option><option value="color-dodge">Color dodge</option><option value="overlay">Overlay</option><option value="soft-light">Soft light</option><option value="hard-light">Hard light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="hue">Hue</option><option value="saturation">Saturation</option><option value="color">Color</option><option value="luminosity">Luminosity</option></select></label></div>
    <div class="ic-row"><button type="button" data-action="flipx">Flip across</button><button type="button" data-action="flipy">Flip up and down</button><button type="button" data-action="turn90">Turn 90°</button></div>
    <div class="ic-row" data-shape-only hidden><button type="button" data-action="unwarp">Reset shape</button></div>
    <div class="ic-row"><button type="button" data-action="duplicate">Duplicate</button><button type="button" data-action="putback">Put it back</button><button type="button" class="ic-danger" data-action="seldelete" data-float-only hidden>Delete it</button><button type="button" data-action="addimage">Add an image</button><button type="button" data-action="pasteimage">Paste a picture</button><button type="button" class="ic-primary" data-action="place">Place it</button></div>
@@ -837,8 +839,8 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     let bgColor = null;
     const startBackground = () => {
       const c = borderColor(live?.kind === 'bg' ? live.base.data : wctx.getImageData(0, 0, work.width, work.height).data, work.width, work.height);
-      if (!c) { say('The edge of the picture is already clear, so there is no background to remove. Tap a colour to remove it instead.'); return false; }
-      bgColor = c; const info = $('[data-bg-color]'); info.hidden = false; info.innerHTML = `<span class="ic-swatch" style="background:rgb(${c.r},${c.g},${c.b})"></span> Background colour found round the edge. Slide Background range for more or less.`;
+      if (!c) { say('The edge of the picture is already clear, so there is no background to remove. Tap a color to remove it instead.'); return false; }
+      bgColor = c; const info = $('[data-bg-color]'); info.hidden = false; info.innerHTML = `<span class="ic-swatch" style="background:rgb(${c.r},${c.g},${c.b})"></span> Background color found around the edge. Slide Background range for more or less.`;
       return true;
     };
 
@@ -866,8 +868,8 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     });
     const removeColourAt = p => {
       const x = Math.min(work.width - 1, Math.floor(p.x)), y = Math.min(work.height - 1, Math.floor(p.y)), d = wctx.getImageData(0, 0, work.width, work.height);
-      if (!d.data[(y * work.width + x) * 4 + 3]) { say('That spot is already clear. Tap the colour you want gone.'); return; }
-      endLive(); cut = null; snapshot('Remove a colour'); d.data.set(removeConnectedColor(d.data, work.width, work.height, x, y, boundedValue('#ic-color-tolerance', 0, 100))); wctx.putImageData(d, 0, 0); say('That colour is gone where it touches. Undo brings it back.'); draw();
+      if (!d.data[(y * work.width + x) * 4 + 3]) { say('That spot is already clear. Tap the color you want gone.'); return; }
+      endLive(); cut = null; snapshot('Remove a color'); d.data.set(removeConnectedColor(d.data, work.width, work.height, x, y, boundedValue('#ic-color-tolerance', 0, 100))); wctx.putImageData(d, 0, 0); say('That color is gone where it touches. Undo brings it back.'); draw();
     };
 
     // Segmented switches drive the hidden selects, so the selects stay the one source of truth.
@@ -895,7 +897,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       const x = Math.min(work.width - 1, Math.floor(p.x)), y = Math.min(work.height - 1, Math.floor(p.y));
       const m = wandMask(pixels(), work.width, work.height, x, y, boundedValue('#ic-wand-tol', 0, 255), $('#ic-wand-contig').checked), op = selOpNow(e);
       used.add('wand'); changeSel(m, op);
-      say(op === 'subtract' ? 'Taken out of the selection.' : op === 'add' ? 'Added to the selection.' : 'Selected by colour. Erase, Move or adjust it now, or Grow it.');
+      say(op === 'subtract' ? 'Taken out of the selection.' : op === 'add' ? 'Added to the selection.' : 'Selected by color. Erase, Move or adjust it now, or Grow it.');
     };
     let refine = null;
     const endRefine = () => { if (!refine) return; refine = null; for (const id of ['#ic-rf-shift', '#ic-rf-smooth', '#ic-rf-feather']) $(id).value = 0; };
@@ -1297,13 +1299,13 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
       if (action === 'history') { if (historyBox.hidden) { historyBox.hidden = false; button('history').setAttribute('aria-pressed', 'true'); renderHistory(); } else closeHistory(); return; }
       if (action === 'bgremove') {
         if (live?.kind === 'bg') say('Background is off. Slide Background range to take away more or less.');
-        else if (startBackground()) { runLive('bg'); say('Background removed. Slide Background range for more or less, or tap a colour to take it away.'); }
+        else if (startBackground()) { runLive('bg'); say('Background removed. Slide Background range for more or less, or tap a color to take it away.'); }
       }
       if (action === 'setsource') { pickingSource = !pickingSource || !cloneSrc; button('setsource').setAttribute('aria-pressed', String(pickingSource)); stage.style.cursor = pickingSource ? 'crosshair' : 'none'; say(pickingSource ? 'Tap the spot to copy from. Alt-click works too.' : sourceWords()); return; }
       if (action === 'selgrow' || action === 'selsimilar') {
         if (!sel) { say('Select something first, with the magic wand or Select.'); return; }
         const f = action === 'selgrow' ? growSimilar : selectSimilar, m = f(pixels(), work.width, work.height, sel, boundedValue('#ic-wand-tol', 0, 255));
-        if (!changeSel(m, 'new')) say('Nothing more to add at this Tolerance. Raise Tolerance in Magic wand.'); else say(action === 'selgrow' ? 'Grown into touching pixels of the same colour.' : 'Every pixel of the same colour is selected.');
+        if (!changeSel(m, 'new')) say('Nothing more to add at this Tolerance. Raise Tolerance in Magic wand.'); else say(action === 'selgrow' ? 'Grown into touching pixels of the same color.' : 'Every pixel of the same color is selected.');
         return;
       }
       if (action === 'autolevels') {
@@ -1345,7 +1347,7 @@ export async function editArtwork(sourceDataUrl, currentDataUrl = sourceDataUrl,
     if (paper) { const level = paperLevel(wctx.getImageData(0, 0, work.width, work.height).data, work.width, work.height); if (level != null) $('#ic-threshold').value = Math.max(150, Math.min(235, level - 8)); }
     const wantTool = draft && draft.tool ? draft.tool : options.tool;
     setTool(wantTool && TOOLS.some(t => t[0] === wantTool) ? wantTool : paper ? 'color' : edge === 'opaque' ? 'cutout' : 'erase');
-    say(draft ? 'Your edits from before are back, just as you left them.' : session ? 'Picked up where you left off.' : paper ? 'This picture is on paper. Remove white paper, or tap the background to take that colour away.' : edge === 'opaque' ? 'Tap the design to cut it out of the photo. The other tools are at the left.' : 'Drag to erase. The other tools are at the left.'); openingHint = true;
+    say(draft ? 'Your edits from before are back, just as you left them.' : session ? 'Picked up where you left off.' : paper ? 'This picture is on paper. Remove white paper, or tap the background to take that color away.' : edge === 'opaque' ? 'Tap the design to cut it out of the photo. The other tools are at the left.' : 'Drag to erase. The other tools are at the left.'); openingHint = true;
     button('cancel').focus({ preventScroll: true });
   });
 }

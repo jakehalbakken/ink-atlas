@@ -17,7 +17,7 @@ export default async function(p){
   },sel);
   const check=(name,l)=>{
     assert.equal(l.bg,l.want.bg,name+' uses the app background');
-    assert.equal(l.text,l.want.text,name+' uses the app text colour');
+    assert.equal(l.text,l.want.text,name+' uses the app text color');
     assert.equal(l.btn,l.want.btn,name+' buttons use the app button fill');
   };
   const light=await p.evaluate(()=>matchMedia('(prefers-color-scheme: light)').matches);
@@ -55,5 +55,5 @@ export default async function(p){
   assert(!/orbit|read-only/i.test(text),'the 3D file look says it in everyday words: '+text);
   await p.click('.model-preview [data-close]');await wait();
   assert.deepEqual(errors,[],'no page errors');
-  console.log('PASS Try exact numbers and the 3D file look use the app colours ('+(light?'light':'dark')+')');
+  console.log('PASS Try exact numbers and the 3D file look use the app colors ('+(light?'light':'dark')+')');
 }

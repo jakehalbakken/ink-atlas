@@ -54,7 +54,7 @@ for (const figure of ['male', 'female']) {
   assert.equal(onFace, 0, figure + ': no hair over the face');
   assert.ok(inside === 0, figure + ': strands stay outside the head (' + inside + ')');
   assert.ok(mean(topLen) > mean(sideLen) * 1.4, figure + ': longer on top than at the sides');
-  assert.ok(mean(topLen) > 0.035 && mean(topLen) < 0.08, figure + ': top a few centimetres long ' + mean(topLen).toFixed(3));
+  assert.ok(mean(topLen) > 0.035 && mean(topLen) < 0.08, figure + ': top a few centimeters long ' + mean(topLen).toFixed(3));
   assert.ok(ms < 1500, figure + ': built quickly (' + ms + ' ms)');
   // through a pose: the skull turns and moves; the hair's matrix does exactly the same
   const ang = 0.6, cs = Math.cos(ang), sn = Math.sin(ang), T = [0.05, -0.1, 0.2];

@@ -26,7 +26,7 @@ const len = (cm) => { const i = Math.abs(cm) / 2.54; return i < 0.95 ? `${(Math.
 // the line under Where it sits
 export function evennessText(e) {
   if (!e) return '';
-  if (e.kind === 'centre') return e.even ? 'On the centre line.' : `${len(e.offCm)} ${e.side} of the centre line.`;
+  if (e.kind === 'centre') return e.even ? 'On the center line.' : `${len(e.offCm)} ${e.side} of the center line.`;
   if (e.even) return `Matches ${e.twinName} on the other side.`;
   const bits = [];
   if (Math.abs(e.upCm) >= 0.3) bits.push(`${len(e.upCm)} ${e.upCm > 0 ? 'higher' : 'lower'}`);

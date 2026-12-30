@@ -87,7 +87,7 @@ export default async function (p) {
   assert.ok(skinPng.dark < 0.002, 'skin picture has no ink in it ' + skinPng.dark);
   for (const e of pngs.filter((x) => x !== skinPng)) {
     assert.ok(e.dark > 0.002, e.name + ' has ink ' + e.dark);
-    const sk = skinPng.edge; assert.ok(e.edge.every((v, i) => Math.abs(v - sk[i]) < 40), `${e.name} edge is skin coloured ${e.edge} vs ${sk}`);
+    const sk = skinPng.edge; assert.ok(e.edge.every((v, i) => Math.abs(v - sk[i]) < 40), `${e.name} edge is skin colored ${e.edge} vs ${sk}`);
   }
   console.log('layered model', parts.map((x) => `${x.name}:${x.triangles}`).join(' '), file.map((e) => e.name).join(' '));
 }

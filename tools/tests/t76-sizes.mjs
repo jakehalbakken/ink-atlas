@@ -35,5 +35,5 @@ export default async function(p){
  assert.ok(r.d02>0.002&&r.d02<0.4,`smallest and biggest differ, and only in the ink (${r.d02.toFixed(4)})`);
  assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.goal)),goal0,'view unchanged');
  assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.state())),before,'project unchanged');
- console.log('PASS t76 sizes: three sizes from the same view, the current one kept, labelled widths, nothing changed');
+ console.log('PASS t76 sizes: three sizes from the same view, the current one kept, labeled widths, nothing changed');
 }

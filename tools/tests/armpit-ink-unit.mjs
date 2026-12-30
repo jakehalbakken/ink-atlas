@@ -95,8 +95,8 @@ const B = body({ figure: 'male' });
       n++; sum += cv; if (cv > 0.995) whole++; worst = Math.min(worst, cv); bare += hb; if (hb) withBare++;
     }
   }
-  assert.ok(n > 200, `placements round the armpit (${n})`);
-  assert.ok(whole >= 0.9 * n, `nearly every piece round the armpit is drawn whole (${whole} of ${n})`);
+  assert.ok(n > 200, `placements around the armpit (${n})`);
+  assert.ok(whole >= 0.9 * n, `nearly every piece around the armpit is drawn whole (${whole} of ${n})`);
   assert.ok(sum / n > 0.995, `on average all of the picture is drawn (${(sum / n).toFixed(4)})`);
   assert.ok(worst > 0.9, `no piece loses a big part of its picture, the 20 cm ones included (worst ${worst.toFixed(3)})`);
   assert.ok(bare <= 160 && withBare <= 0.2 * n, `hardly any bare triangle inside the picture (${bare}, 1487 before the fix, in ${withBare} of ${n})`);
@@ -136,7 +136,7 @@ const B = body({ figure: 'male' });
   const n = [B.N[v * 3], B.N[v * 3 + 1], B.N[v * 3 + 2]];
   let rot = 0, bs = 1e9; for (let k = 0; k < 12; k++) { const s = Math.abs(frameOf(n, k * Math.PI / 12).right.dot(ax)); if (s < bs) { bs = s; rot = k * Math.PI / 12; } }
   const { d } = place(B, v, 0.25, 4, rot);
-  assert.ok(d.sleeve, 'a band right round the middle of the upper arm is a sleeve');
+  assert.ok(d.sleeve, 'a band right around the middle of the upper arm is a sleeve');
   assert.ok(coverage(d) > 0.97, `and drawn whole (${coverage(d).toFixed(3)})`);
 }
 

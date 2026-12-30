@@ -69,7 +69,7 @@ for (const shape of shapes) {
   console.log(name, 'beard', B.filter((x) => x > 0).length, 'vertices;', S.strands, 'strands in', ms, 'ms; longest', longest.toFixed(3), 'into the skin', under, 'roots outside', rootsOut);
   assert.ok(rootsOut === 0, name + ': strands grow only from the beard');
   assert.ok(under < 30, name + ': strands stay on the skin, not in it (' + under + ')');
-  assert.ok(longest < 0.045, name + ': a few centimetres at most (' + longest.toFixed(3) + ')');
+  assert.ok(longest < 0.045, name + ': a few centimeters at most (' + longest.toFixed(3) + ')');
   assert.ok(ms < 800, name + ': built quickly (' + ms + ' ms)');
   // through a pose: the skull turns and moves; the beard's matrix does exactly the same
   const ang = -0.5, cs = Math.cos(ang), sn = Math.sin(ang), T = [0.02, -0.05, 0.1];
@@ -82,4 +82,4 @@ for (const shape of shapes) {
   assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]) < 1e-5, name + ': the beard follows the skull');
   for (const v of S.anchors) assert.ok(P[v * 3 + 1] > lm[234][1], name + ': carried by points high on the head');
 }
-console.log('PASS beard-unit: chin, jaw, moustache and under the chin covered; lips, nose, cheeks and neck bare; same both sides; full beard strands grow from it, stay on the skin, a few centimetres long, follow the skull');
+console.log('PASS beard-unit: chin, jaw, mustache and under the chin covered; lips, nose, cheeks and neck bare; same both sides; full beard strands grow from it, stay on the skin, a few centimeters long, follow the skull');

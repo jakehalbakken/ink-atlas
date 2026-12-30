@@ -56,18 +56,18 @@ export default async function (p) {
   const inverted = await ink(); assert.ok(inverted > plain + 15, `inverted dark ink is light: ${inverted.toFixed(0)}`);
   await p.screenshot({ path: 'shots/t128-invert.png' });
   await p.click('#undo'); await wait(400);
-  assert.match(await p.$eval('#toast', (n) => n.textContent), /colours of/, 'undo names the colours');
+  assert.match(await p.$eval('#toast', (n) => n.textContent), /colors of/, 'undo names the colors');
   await p.click('#lkModes [data-blend=colorBurn]'); await wait(400);
-  assert.equal(await p.$eval('#bLookMode', (n) => n.textContent), await p.evaluate((id) => { const t = window.__ink.state().tattoos.find((x) => x.id === id); return t ? 'Colour burn, hue +120°' : ''; }, sun.id), 'the edit sheet says what is set');
+  assert.equal(await p.$eval('#bLookMode', (n) => n.textContent), await p.evaluate((id) => { const t = window.__ink.state().tattoos.find((x) => x.id === id); return t ? 'Color burn, hue +120°' : ''; }, sun.id), 'the edit sheet says what is set');
   const tried = await p.evaluate(() => JSON.parse(localStorage.getItem('ia-tried') || '[]'));
   assert.ok(tried.includes('blendModes') && tried.includes('inkColours'), 'both tick themselves in New to try: ' + tried);
   // the Layers panel shows the letter and opens the panel
   await p.click('#lkDone'); await wait(300); assert.equal(await p.$eval('#inkLook', (n) => n.hidden), true, 'Done closes it');
   await p.evaluate(() => window.__ink.layersDock().setOpen(true)); await wait(400);
   const mode = await p.$eval(`#layersDock .ld-row[data-id="${sun.id}"] .ld-mode`, (b) => ({ text: b.textContent, label: b.getAttribute('aria-label'), w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height }));
-  assert.equal(mode.text, 'CB'); assert.match(mode.label, /Colour burn/); assert.ok(mode.w >= 44 && mode.h >= 44, '44pt mode button');
+  assert.equal(mode.text, 'CB'); assert.match(mode.label, /Color burn/); assert.ok(mode.w >= 44 && mode.h >= 44, '44pt mode button');
   await p.click(`#layersDock .ld-row[data-id="${sun.id}"] .ld-mode`); await wait(400);
-  assert.equal(await p.$eval('#inkLook', (n) => n.hidden), false, 'the letter opens Blend and colour');
+  assert.equal(await p.$eval('#inkLook', (n) => n.hidden), false, 'the letter opens Blend and color');
   assert.equal(await p.$eval('#lkModes [data-blend=colorBurn]', (b) => b.getAttribute('aria-pressed')), 'true');
   await p.screenshot({ path: 'shots/t128-dock.png' });
   await p.click('#lkDone'); await wait(200);
@@ -79,18 +79,18 @@ export default async function (p) {
   const b64 = await p.evaluate(async () => { const u = new Uint8Array(await window.saved['ink-atlas-layers.psd']); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); });
   const psd = readPsd(Buffer.from(b64, 'base64'));
   const L = psd.layers.find((l) => l.name === sun.name); assert.ok(L, 'a layer for the tattoo: ' + psd.layers.map((l) => l.name));
-  assert.equal(L.blend, 'idiv', 'the layer is Colour burn'); assert.ok(L.pixels[-1].some((v) => v > 0), 'with ink on it');
+  assert.equal(L.blend, 'idiv', 'the layer is Color burn'); assert.ok(L.pixels[-1].some((v) => v > 0), 'with ink on it');
   await p.evaluate(() => document.querySelector('#share [data-close]')?.click()); await wait(200);
   // saved and back after a reload
   await p.evaluate(() => window.__ink.flush()); await wait(600);
   await p.reload(); await settled(); await wait(800);
   t = await p.evaluate((id) => window.__ink.state().tattoos.find((x) => x.id === id), sun.id);
-  assert.equal(t.blend, 'colorBurn', 'blend kept after a reload'); assert.equal(t.adjust.hue, 120, 'colours kept after a reload');
+  assert.equal(t.blend, 'colorBurn', 'blend kept after a reload'); assert.equal(t.adjust.hue, 120, 'colors kept after a reload');
   // New to try lists both with a working Show me
   await p.evaluate(() => document.querySelector('#newBtn').click()); await wait(300);
   for (const id of ['blendModes', 'inkColours']) assert.ok(await p.$(`#newList [data-feature=${id}] .btn`), id + ' listed');
   await p.click('#newList [data-feature=inkColours] .btn'); await wait(700);
-  assert.equal(await p.$eval('#inkLook', (n) => n.hidden), false, 'Show me opens Blend and colour');
+  assert.equal(await p.$eval('#inkLook', (n) => n.hidden), false, 'Show me opens Blend and color');
   assert.equal(await p.$eval('#pointRing', (n) => n.hidden), false, 'and rings the control');
-  console.log('t128 blend and colour ok', { plain: Math.round(plain), screened: Math.round(screened), burnt: Math.round(burnt), inverted: Math.round(inverted) });
+  console.log('t128 blend and color ok', { plain: Math.round(plain), screened: Math.round(screened), burnt: Math.round(burnt), inverted: Math.round(inverted) });
 }

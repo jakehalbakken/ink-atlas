@@ -9,7 +9,7 @@ function check(t,editable=false){if(!t||!t.pos||t.pos.length!==3||!t.pos.every(N
 function projected(candidate,expectedNormal,t,project,operation){if(typeof project!=='function')throw new Error('Surface projection is required');const hit=project([...candidate],[...expectedNormal],structuredClone(t),{operation});if(!hit||typeof hit.then==='function'||!hit.pos||hit.pos.length!==3||!hit.pos.every(Number.isFinite))throw new Error('Could not lay it on the skin there. Nothing changed.');const normal=unit(hit.normal);if(len(sub(hit.pos,candidate))>.025||dot(normal,expectedNormal)<.8)throw new Error('Could not lay it on the skin there. Nothing changed.');return {pos:[...hit.pos],normal};}
 export function planTattooAlignment(tattoos,movingId,referenceId,{mode='centerX',gap=.01}={},projectToSurface){
  const moving=tattoos.find(t=>t.id===movingId),reference=tattoos.find(t=>t.id===referenceId);check(moving,true);check(reference);if(movingId===referenceId)throw new Error('Pick a different tattoo to line up with.');if(!Number.isFinite(gap)||gap<0||gap>.2)throw new Error('Gap must be between 0 and 20 cm');
- const f=frame(reference);if(dot(f.n,frame(moving).n)<.5)throw new Error('These tattoos are too far apart round the body. Pick a nearer one to line up with.');
+ const f=frame(reference);if(dot(f.n,frame(moving).n)<.5)throw new Error('These tattoos are too far apart around the body. Pick a nearer one to line up with.');
  const rw=reference.width/2,rh=reference.width/reference.aspect/2;
  // laid on the skin, a piece on a curve lands a little off the line, so it is lined up again from where it landed
  // until it moves under 0.2 mm: one Apply lands on the line, and a second one finds nothing to do (QA batch 93).

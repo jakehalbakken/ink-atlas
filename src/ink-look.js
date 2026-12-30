@@ -16,11 +16,11 @@
 export const DEFAULT_BLEND = 'multiply';
 export const BLEND_GROUPS = [
   { name: 'In the skin', modes: [['multiply', 'Multiply', 'mul '], ['normal', 'Normal', 'norm']] },
-  { name: 'Darker', modes: [['darken', 'Darken', 'dark'], ['colorBurn', 'Colour burn', 'idiv'], ['linearBurn', 'Linear burn', 'lbrn']] },
-  { name: 'Lighter', modes: [['screen', 'Screen', 'scrn'], ['lighten', 'Lighten', 'lite'], ['colorDodge', 'Colour dodge', 'div '], ['add', 'Add', 'lddg']] },
+  { name: 'Darker', modes: [['darken', 'Darken', 'dark'], ['colorBurn', 'Color burn', 'idiv'], ['linearBurn', 'Linear burn', 'lbrn']] },
+  { name: 'Lighter', modes: [['screen', 'Screen', 'scrn'], ['lighten', 'Lighten', 'lite'], ['colorDodge', 'Color dodge', 'div '], ['add', 'Add', 'lddg']] },
   { name: 'Contrast', modes: [['overlay', 'Overlay', 'over'], ['softLight', 'Soft light', 'sLit'], ['hardLight', 'Hard light', 'hLit']] },
   { name: 'Difference', modes: [['difference', 'Difference', 'diff'], ['exclusion', 'Exclusion', 'smud'], ['subtract', 'Subtract', 'fsub']] },
-  { name: 'Colour', modes: [['hue', 'Hue', 'hue '], ['saturation', 'Saturation', 'sat '], ['color', 'Colour', 'colr'], ['luminosity', 'Luminosity', 'lum ']] },
+  { name: 'Color', modes: [['hue', 'Hue', 'hue '], ['saturation', 'Saturation', 'sat '], ['color', 'Color', 'colr'], ['luminosity', 'Luminosity', 'lum ']] },
 ];
 export const BLEND_MODES = BLEND_GROUPS.flatMap((g) => g.modes.map(([id, name, psd]) => ({ id, name, psd, group: g.name })));
 const BY_ID = new Map(BLEND_MODES.map((m) => [m.id, m]));
@@ -62,10 +62,10 @@ export function describeLook(t) {
   const a = cleanAdjust(t && t.adjust) || {}, bits = [];
   const sign = (v) => (v > 0 ? '+' : '') + v;
   if (a.hue) bits.push(`hue ${sign(a.hue)}°`);
-  if (a.sat) bits.push(a.sat <= -100 ? 'no colour' : `saturation ${sign(a.sat)}`);
+  if (a.sat) bits.push(a.sat <= -100 ? 'no color' : `saturation ${sign(a.sat)}`);
   if (a.light) bits.push(`brightness ${sign(a.light)}`);
   if (a.contrast) bits.push(`contrast ${sign(a.contrast)}`);
-  if (a.tintAmt) bits.push(`recoloured ${a.tintAmt}%`);
+  if (a.tintAmt) bits.push(`recolored ${a.tintAmt}%`);
   if (a.invert) bits.push('inverted');
   return [blendName(blendOf(t)), ...bits].join(', ');
 }

@@ -6,7 +6,7 @@ import { identityWarp, movePoint } from '../../src/ink-warp.js';
 
 const sq = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 assert.ok(Math.abs(loopArea(sq(0, 0, 0.5, 0.5)) - 0.25) < 1e-9, 'area of a square');
-assert.ok(Math.abs(loopArea(sq(0, 0, 0.5, 0.5).reverse()) - 0.25) < 1e-9, 'area either way round');
+assert.ok(Math.abs(loopArea(sq(0, 0, 0.5, 0.5).reverse()) - 0.25) < 1e-9, 'area either way around');
 const R = rasterLoop(sq(0.2, 0.2, 0.6, 0.6), 200);
 assert.equal(R.at(0.4, 0.4), 1); assert.equal(R.at(0.1, 0.4), 0); assert.equal(R.at(0.7, 0.7), 0);
 

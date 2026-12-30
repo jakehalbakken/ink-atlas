@@ -10,6 +10,8 @@ export function createBeforeAfter({ after, onChange }) {
     '<div class="ba-line" role="slider" tabindex="0" aria-label="Move the before and after line" aria-valuemin="0" aria-valuemax="100"><span class="ba-grip" aria-hidden="true"></span></div>';
   // Right after the 3D canvas, so the top bar, the tray and the edit sheet stay above the line.
   after.after(root);
+  // the way out is on the screen itself, not back in the menu that opened it
+  const done = document.createElement('button'); done.type = 'button'; done.id = 'baDone'; done.className = 'btn primary'; done.textContent = 'Done'; done.addEventListener('click', () => api.set(false)); root.append(done);
   const line = root.querySelector('.ba-line'), left = root.querySelector('.ba-left'), right = root.querySelector('.ba-right');
   const place = () => {
     const pct = (split * 100).toFixed(2) + '%';
@@ -30,10 +32,10 @@ export function createBeforeAfter({ after, onChange }) {
     e.preventDefault();
   });
   place();
-  return {
+  const api = {
     get on() { return on; },
     get split() { return split; },
-    set(value) { on = !!value; root.hidden = !on; if (on) { split = 0.5; place(); } drag = null; onChange(); },
+    set(value, at = 0.5) { on = !!value; root.hidden = !on; if (on) { split = Math.min(0.9, Math.max(0.1, at)); place(); } document.body.classList.toggle('comparing', on); drag = null; onChange(); },
     setSplit,
     // Draws one frame: the right part as is, then the left part with `hideFuture`
     // applied (it hides the planned ink and returns a function that puts it back).
@@ -45,4 +47,5 @@ export function createBeforeAfter({ after, onChange }) {
       renderer.setScissorTest(false);
     },
   };
+  return api;
 }

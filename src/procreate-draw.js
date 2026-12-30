@@ -35,7 +35,7 @@ export function drawGuide({ size = GUIDE_SIZE, mask, highlight = [], skin = '#e0
     // the painted triangles have a stepped edge; soften it, then cut it clean again, so the
     // area reads as one smooth shape
     const raw = document.createElement('canvas'); raw.width = raw.height = size; const rg = raw.getContext('2d');
-    rg.fillStyle = '#8474ff'; tri(rg, highlight); rg.fill(); rg.strokeStyle = '#8474ff'; rg.lineWidth = 2; rg.stroke();
+    rg.fillStyle = '#e5352b'; tri(rg, highlight); rg.fill(); rg.strokeStyle = '#e5352b'; rg.lineWidth = 2; rg.stroke();
     const h = document.createElement('canvas'); h.width = h.height = size; const hg = h.getContext('2d', { willReadFrequently: true });
     hg.filter = `blur(${Math.round(size / 90)}px)`; hg.drawImage(raw, 0, 0); hg.filter = 'none';
     const im = hg.getImageData(0, 0, size, size), d = im.data;

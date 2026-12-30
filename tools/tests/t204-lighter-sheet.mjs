@@ -14,7 +14,7 @@ export default async function (p) {
     await (async (s) => { if (!(await p.$(s + '[aria-current]'))) await p.click(s); })('#ldList .ld-tat'); await wait(900);
     const r = await p.evaluate(() => { const s = document.querySelector('#sheet'), rr = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: b.top, height: b.height }; }; return { h: s.scrollHeight, look: rr('#bLook'), refs: rr('#bRefs') }; });
     if (w === 820) assert.ok(r.h < 600, 'sheet under 600 px at iPad portrait: ' + r.h);
-    assert.ok(Math.abs(r.look.top - r.refs.top) < 2 && r.look.height >= 44 && r.refs.height >= 44, 'Blend and colour beside References, 44 pt: ' + JSON.stringify(r));
+    assert.ok(Math.abs(r.look.top - r.refs.top) < 2 && r.look.height >= 44 && r.refs.height >= 44, 'Blend and color beside References, 44 pt: ' + JSON.stringify(r));
     if (!(await p.$eval('#editorAdvanced', (d) => d.open))) await p.click('#editorAdvanced > summary'); await wait(500);
     const f = await p.evaluate(() => [...document.querySelectorAll('#editorAdvanced details.fold')].filter((d) => d.getClientRects().length).map((d) => ({ k: d.dataset.fold, open: d.open, h: d.querySelector('summary').getBoundingClientRect().height, sub: d.querySelector('summary span').textContent })));
     assert.deepEqual(f.map((x) => x.k + (x.open ? '+' : '')), w === 820 ? ['size+', 'spot', 'check', 'plan', 'copy'] : f.map((x) => x.k + (x.open ? '+' : '')));

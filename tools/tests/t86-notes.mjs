@@ -20,13 +20,13 @@ export default async function (p) {
   assert.equal(await p.$eval('#madeBox', (e) => e.hidden), true, 'planned: no who-did-it fields');
   assert.ok(await p.$eval('#tNote', (e) => e.getBoundingClientRect().height >= 44), 'note box big enough');
   // a note: one undo step
-  await p.click('#tNote'); await p.type('#tNote', 'Fine lines only, black and grey'); await p.$eval('#tNote', (e) => e.blur()); await wait(300);
-  assert.equal((await get(tA.id)).note, 'Fine lines only, black and grey', 'note saved on the tattoo');
+  await p.click('#tNote'); await p.type('#tNote', 'Fine lines only, black and gray'); await p.$eval('#tNote', (e) => e.blur()); await wait(300);
+  assert.equal((await get(tA.id)).note, 'Fine lines only, black and gray', 'note saved on the tattoo');
   await p.click('#undo'); await wait(300);
   assert.equal((await get(tA.id)).note, undefined, 'undo takes the note off');
   assert.equal(await p.$eval('#tNote', (e) => e.value), '', 'the box follows undo');
   await p.click('#redo'); await wait(300);
-  assert.equal((await get(tA.id)).note, 'Fine lines only, black and grey', 'redo puts it back');
+  assert.equal((await get(tA.id)).note, 'Fine lines only, black and gray', 'redo puts it back');
   // ink already on: who did it and when
   await p.click('#statusSeg .btn[aria-pressed=false]'); await wait(300);
   assert.equal((await get(tA.id)).status, 'existing');
@@ -51,7 +51,7 @@ export default async function (p) {
   // kept after reopening
   await wait(800); await p.reload(); await ready();
   const back = await get(tA.id);
-  assert.equal(back.note, 'Fine lines only, black and grey', 'note kept after reopening');
+  assert.equal(back.note, 'Fine lines only, black and gray', 'note kept after reopening');
   assert.deepEqual(back.made, { artist: 'Mia Lopez', studio: 'Black Rose', when: '2023-03' }, 'who did it kept after reopening');
   // a damaged save: bad values are cleaned, good ones kept
   const cleaned = await p.evaluate(() => window.__ink.cleanCheck({ note: 7, made: { artist: '  ', studio: 'X'.repeat(90), when: '2023-13' } }));

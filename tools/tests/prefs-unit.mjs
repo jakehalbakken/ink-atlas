@@ -7,7 +7,7 @@ const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { g
 assert.deepEqual(PREF_NAMES, ['light', 'hair', 'beard', 'bodyHair', 'eyes', 'rate']);
 assert.deepEqual(cleanPrefs({ light: 'warm', beard: 'beardy', eyes: 'blue', rate: 150, extra: 1 }), { light: 'warm', eyes: 'blue', rate: 150 }, 'unknown values and keys dropped');
 assert.deepEqual(cleanPrefs({ hair: { style: 'long', colour: 'photo', hex: '#AABBCC', x: 1 } }), { hair: { style: 'long', colour: 'photo', hex: '#aabbcc' } });
-assert.deepEqual(cleanPrefs({ hair: { style: 'long', colour: 'photo' } }), {}, 'photo colour needs its colour');
+assert.deepEqual(cleanPrefs({ hair: { style: 'long', colour: 'photo' } }), {}, 'photo color needs its color');
 assert.deepEqual(cleanPrefs({ rate: 9000 }), {}, 'rate out of range');
 assert.deepEqual(cleanPrefs(null), {});
 

@@ -75,7 +75,7 @@ export default async function (p) {
       for (let i = 1; i <= 8; i++) { await p.mouse.move(b.x + b.width / 2 + i * b.width * 0.03, b.y + b.height / 2); await wait(i % 3 ? 40 : 300); }
       const r5 = await reads();
       await p.mouse.up(); await wait(900);
-      assert.equal(r5.gap - r4.gap, 0, 'no gap work while a Blend and colour slider moves');
+      assert.equal(r5.gap - r4.gap, 0, 'no gap work while a Blend and color slider moves');
       await p.evaluate(() => { const u = document.querySelector('#undo'); u.click(); }); await wait(600);
     }
     await p.evaluate(() => { const d = document.querySelector('#inkLook .done, #inkLookDone, #lookDone'); if (d) d.click(); }); await wait(400);

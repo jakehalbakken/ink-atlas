@@ -18,12 +18,12 @@ export default async function (p) {
   const spot = await p.evaluate((id) => { const h = window.__ink.surfaceAt([0.012, 1.3, 0.6], [0, 0, -1]); const q = window.__ink.state().tattoos.find((x) => x.id === id); q.pos = h.pos; q.normal = h.normal; q.width = 0.07; q.locked = false; window.__ink.commitTest(); return h.pos; }, t.id);
   await openMore();
   let l = await line();
-  assert.match(l, /^0\.\d in left of the centre line\. \| Centre it$/, l);
+  assert.match(l, /^0\.\d in left of the center line\. \| Center it$/, l);
   assert.ok(await p.$eval('#evenFix', (e) => e.getBoundingClientRect().height >= 44), 'button big enough');
   await p.click('#evenFix'); await wait(500);
   const c = await get();
-  assert.ok(Math.abs(c.pos[0]) < 1e-9, 'on the centre line'); assert.ok(Math.abs(c.pos[1] - spot[1]) < 0.005, 'same height');
-  assert.equal(await line(), 'On the centre line.');
+  assert.ok(Math.abs(c.pos[0]) < 1e-9, 'on the center line'); assert.ok(Math.abs(c.pos[1] - spot[1]) < 0.005, 'same height');
+  assert.equal(await line(), 'On the center line.');
   await p.click('#undo'); await wait(400);
   assert.ok(Math.abs((await get()).pos[0] - spot[0]) < 1e-6, 'undo puts it back');
   // straighten: turned off upright on the chest
@@ -54,5 +54,5 @@ export default async function (p) {
   await p.click('#undo'); await wait(400);
   assert.match(await line(), /higher/, 'undo brings the nudge back');
   await p.screenshot({ path: 'shots/t87-even.png' });
-  console.log('PASS t87 even placement: off centre and Centre it, twin matches, nudged twin says how and Match the other side, undo | ' + l);
+  console.log('PASS t87 even placement: off center and Center it, twin matches, nudged twin says how and Match the other side, undo | ' + l);
 }

@@ -14,7 +14,7 @@ export default async function(p){
   },sel);
   const check=(name,l)=>{
     assert.equal(l.bg,l.want.bg,name+' uses the app background');
-    assert.equal(l.text,l.want.text,name+' uses the app text colour');
+    assert.equal(l.text,l.want.text,name+' uses the app text color');
     assert.equal(l.btn,l.want.btn,name+' buttons use the app button fill');
   };
   await p.click('#shareBtn');await p.click('#cSketch');await p.waitForSelector('.patch-chooser');await wait();
@@ -28,5 +28,5 @@ export default async function(p){
   if(light)assert(lum(fl.bg)>180,'light theme gives a light drawing screen');else assert(lum(fl.bg)<80,'dark theme gives a dark drawing screen');
   await p.click('.flat-patch-draw [data-cancel]');await wait();
   assert.deepEqual(errors,[],'no page errors');
-  console.log('PASS sketch on a body patch uses the app colours ('+(light?'light':'dark')+')');
+  console.log('PASS sketch on a body patch uses the app colors ('+(light?'light':'dark')+')');
 }

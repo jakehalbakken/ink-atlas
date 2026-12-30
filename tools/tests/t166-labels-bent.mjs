@@ -37,7 +37,7 @@ export default async function (p) {
     const bent = await shot();
     assert(wid(bent.ink) < wid(flat.ink) * 0.7, `the bend shows: ${bent.ink} vs ${flat.ink}`);
     assert(Math.abs(wid(bent.box) / wid(bent.ink) - 1) < 0.25, `bent${flip ? ' and mirrored' : ''}: the box is as wide as the ink ${bent.box} ${bent.ink}`);
-    assert(Math.abs(mid(bent.box) - mid(bent.ink)) < wid(bent.ink) * 0.2, `bent${flip ? ' and mirrored' : ''}: and round it, not off to one side ${bent.box} ${bent.ink}`);
+    assert(Math.abs(mid(bent.box) - mid(bent.ink)) < wid(bent.ink) * 0.2, `bent${flip ? ' and mirrored' : ''}: and around it, not off to one side ${bent.box} ${bent.ink}`);
   }
-  console.log('PASS t166 Picture with sizes draws its box round a bent tattoo, plain and mirrored');
+  console.log('PASS t166 Picture with sizes draws its box around a bent tattoo, plain and mirrored');
 }

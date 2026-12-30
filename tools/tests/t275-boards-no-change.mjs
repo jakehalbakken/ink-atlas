@@ -37,9 +37,9 @@ export default async function (p) {
   assert.equal(await u(), u0, 'adding artwork already on the board takes no undo step');
   assert.equal(await st(), s0);
   // a real rename still works
-  await p.$eval('[data-board-name]', (e) => { e.value = 'Favourites'; }); await p.click('[data-board-rename]'); await wait();
+  await p.$eval('[data-board-name]', (e) => { e.value = 'Favorites'; }); await p.click('[data-board-rename]'); await wait();
   assert.equal(await u(), u0 + 1, 'a real rename is one undo step');
-  assert.equal(await p.evaluate(() => window.__ink.state().artworkBoards.at(-1).name), 'Favourites');
+  assert.equal(await p.evaluate(() => window.__ink.state().artworkBoards.at(-1).name), 'Favorites');
   assert.match(await status(), /Board saved/);
   console.log('PASS t275 artwork boards: taps that change nothing take no undo step');
 }

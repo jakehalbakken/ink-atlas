@@ -12,10 +12,10 @@ export default async function (p) {
   await events([['pointerdown', 91, start.x, start.y]]);
   let plan, target;
   for (const x of [0.004, 0.003, 0.002, 0.005]) { target = await at(x); await events([['pointermove', 91, target.screen.x, target.screen.y]]); await wait(60); plan = await p.evaluate(() => window.__ink.liveGuides()); if (plan) break; }
-  assert.ok(plan, 'centre guide shows');
-  assert.equal(plan.lines[0].kind, 'Centre of the body'); assert.equal(plan.snapped, false);
+  assert.ok(plan, 'center guide shows');
+  assert.equal(plan.lines[0].kind, 'Center of the body'); assert.equal(plan.snapped, false);
   await p.waitForFunction(() => document.querySelector('#alignmentGuides').textContent.length > 0, { timeout: 5000 }).catch(() => {});
-  assert.match(await p.$eval('#alignmentGuides', (e) => e.textContent), /^Centre of the body$/);
+  assert.match(await p.$eval('#alignmentGuides', (e) => e.textContent), /^Center of the body$/);
   const moved = await p.evaluate(() => window.__ink.state().tattoos[0].pos);
   assert.ok(Math.abs(moved[0]) > 0.0015, 'no snap while snapping is off: ' + moved[0]);
   // a little further out: no guide
@@ -34,9 +34,9 @@ export default async function (p) {
   for (const x of [0.004, 0.003, 0.002, 0.005]) { target = await at(x); await events([['pointermove', 92, target.screen.x, target.screen.y]]); await wait(60); plan = await p.evaluate(() => window.__ink.liveGuides()); if (plan) break; }
   assert.ok(plan && plan.snapped, 'snapped');
   const snapped = await p.evaluate(() => window.__ink.state().tattoos[0].pos);
-  assert.ok(Math.abs(snapped[0]) < 0.001, 'on the centre line: ' + snapped[0]);
+  assert.ok(Math.abs(snapped[0]) < 0.001, 'on the center line: ' + snapped[0]);
   await p.waitForFunction(() => /Snap/.test(document.querySelector('#alignmentGuides').textContent), { timeout: 5000 }).catch(() => {});
-  assert.match(await p.$eval('#alignmentGuides', (e) => e.textContent), /^Snap: Centre of the body$/);
+  assert.match(await p.$eval('#alignmentGuides', (e) => e.textContent), /^Snap: Center of the body$/);
   await events([['pointerup', 92, target.screen.x, target.screen.y]]); await wait(300);
   assert.equal(await p.evaluate(() => window.__ink.liveGuides()), null, 'cleared on lift');
   await p.click('#undo'); await wait(300);

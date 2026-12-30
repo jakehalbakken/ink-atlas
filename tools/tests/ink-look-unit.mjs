@@ -11,8 +11,8 @@ near(blendColor('darken', s, i), [0.2, 0.4, 0.5], 1e-9, 'darken');
 near(blendColor('linearBurn', s, i), [0, 0, 0.4], 1e-9, 'linear burn');
 near(blendColor('colorBurn', s, i), [0, 0, 1 - 0.5 / 0.9], 1e-9, 'color burn');
 near(blendColor('difference', s, i), [0.6, 0.2, 0.4], 1e-9, 'difference');
-near(blendColor('overlay', [0.25, 0.75, 0.5], [0.5, 0.5, 0.5]), [0.25, 0.75, 0.5], 1e-9, 'overlay grey is neutral');
-near(blendColor('softLight', s, [0.5, 0.5, 0.5]), s, 1e-9, 'soft light grey is neutral');
+near(blendColor('overlay', [0.25, 0.75, 0.5], [0.5, 0.5, 0.5]), [0.25, 0.75, 0.5], 1e-9, 'overlay gray is neutral');
+near(blendColor('softLight', s, [0.5, 0.5, 0.5]), s, 1e-9, 'soft light gray is neutral');
 // colour modes keep the skin's luminance (hue/colour) or take the ink's (luminosity)
 const L = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 for (const m of ['hue', 'saturation', 'color']) assert.ok(Math.abs(L(blendColor(m, s, i)) - L(s)) < 1e-6, m + ' keeps skin luminance');
@@ -25,16 +25,16 @@ const u = { blend: 'colorBurn', adjust: { hue: 400, sat: -30.4, light: 'x', inve
 assert.equal(u.blend, 'colorBurn'); assert.equal(u.adjust.hue, 180); assert.equal(u.adjust.sat, -30); assert.equal(u.adjust.invert, true); assert.ok(!('tint' in u.adjust) && !('evil' in u.adjust) && !('light' in u.adjust), JSON.stringify(u.adjust));
 const v = { blend: 'bogus', adjust: 'nope' }; cleanLook(v); assert.deepEqual(v, {}, 'junk dropped');
 assert.equal(blendOf({}), 'multiply'); assert.equal(hasLook({}), false); assert.equal(lookKey({}), '');
-assert.equal(cleanAdjust({ tintAmt: 50, tint: 'red' }).tint, ADJUST_DEFAULT.tint, 'a bad tint colour falls back');
-assert.ok(describeLook(u).includes('Colour burn'), describeLook(u));
+assert.equal(cleanAdjust({ tintAmt: 50, tint: 'red' }).tint, ADJUST_DEFAULT.tint, 'a bad tint color falls back');
+assert.ok(describeLook(u).includes('Color burn'), describeLook(u));
 // adjustments
 const A = (x) => ({ ...ADJUST_DEFAULT, ...x });
 near(adjustColor([0.2, 0.4, 0.9], A({ invert: true })), [0.8, 0.6, 0.1], 1e-9, 'invert');
-const grey = adjustColor([0.9, 0.2, 0.2], A({ sat: -100 })); assert.ok(Math.abs(grey[0] - grey[1]) < 1e-9 && Math.abs(grey[1] - grey[2]) < 1e-9, 'no saturation is grey');
+const grey = adjustColor([0.9, 0.2, 0.2], A({ sat: -100 })); assert.ok(Math.abs(grey[0] - grey[1]) < 1e-9 && Math.abs(grey[1] - grey[2]) < 1e-9, 'no saturation is gray');
 const hue = adjustColor([1, 0, 0], A({ hue: 120 })); near(hue, [0, 1, 0], 1e-9, 'hue 120 turns red green');
 assert.ok(adjustColor([0.5, 0.5, 0.5], A({ light: 50 }))[0] > 0.7, 'brighter'); assert.ok(adjustColor([0.5, 0.5, 0.5], A({ light: -50 }))[0] < 0.3, 'darker');
 const hi = adjustColor([0.4, 0.6, 0.5], A({ contrast: 60 })); assert.ok(hi[0] < 0.4 && hi[1] > 0.6, 'contrast spreads');
-const red = adjustColor([0.2, 0.2, 0.2], A({ tint: '#ff0000', tintAmt: 100 })); assert.ok(red[0] > red[1] && red[0] > red[2], 'recolour to red');
+const red = adjustColor([0.2, 0.2, 0.2], A({ tint: '#ff0000', tintAmt: 100 })); assert.ok(red[0] > red[1] && red[0] > red[2], 'recolor to red');
 const px = new Uint8ClampedArray([10, 20, 30, 255, 99, 99, 99, 0]); adjustPixels(px, { invert: true }); assert.deepEqual([...px], [245, 235, 225, 255, 99, 99, 99, 0], 'alpha left, clear pixels untouched');
 // ratios: multiply over skin = ink; screen lifts above 1 and needs the doubled draw
 const skin = [204, 153, 128], ink = new Uint8ClampedArray([51, 102, 230, 255, 0, 0, 0, 0]);

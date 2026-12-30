@@ -50,7 +50,7 @@ export default async function(p){
  const blocked=await p.evaluate(()=>{const out={};for(const [k,sel] of [['button','#full'],['body','#stage canvas']]){const el=document.querySelector(sel),r=el.getBoundingClientRect();
   const t=new Touch({identifier:3,target:el,clientX:r.x+r.width/2,clientY:r.y+r.height/2,touchType:'stylus'});
   const ev=new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[t],targetTouches:[t],changedTouches:[t]});el.dispatchEvent(ev);out[k]=ev.defaultPrevented;}return out;});
- assert.equal(blocked.button,false,'a touch moving on a button is not cancelled');assert.equal(blocked.body,true,'the page still does not scroll');
+ assert.equal(blocked.button,false,'a touch moving on a button is not canceled');assert.equal(blocked.body,true,'the page still does not scroll');
  // a pen press on the 3D body is the body's own business: no synthetic click
  assert.equal(await press('#stage canvas',{drift:2}),0,'no click made on the 3D view');
  const s=JSON.parse(await p.evaluate(()=>JSON.stringify(window.__ink.state())));const b=JSON.parse(before);

@@ -63,7 +63,7 @@ export default async function (p) {
   assert.ok(s1.fit.upperArmSize > 0, 'by moving the Upper arm size slider');
   const shown = `${Math.abs(typed * 10 - Math.round(typed * 10)) > 0.01 ? +typed.toFixed(2) : typed.toFixed(1)} in`;
   assert.equal(await read('upperArmSize'), shown, 'the number reads as typed');
-  assert.ok(await p.$eval('.mval[data-m=upperArmSize]', (e) => e.classList.contains('set')), 'shown in colour');
+  assert.ok(await p.$eval('.mval[data-m=upperArmSize]', (e) => e.classList.contains('set')), 'shown in color');
   const toast1 = await p.$eval('#toast', (e) => e.textContent).catch(() => '');
   assert.match(toast1, /Upper arm now measures \d+\.\d+ in/);
   // the tattoo is still on the same skin, at the same real size

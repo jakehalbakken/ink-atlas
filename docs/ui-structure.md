@@ -21,7 +21,10 @@ Nothing else floats on the left any more. Panels open from the button that owns 
 
 Jake: "fix those 3 things". The screen a person sees is one path: add art, place it, Compare, Share.
 
-- Top row: Undo, Redo, Body, Compare, More, Share, the account. Compare holds Before and after, Try other spots, Three sizes, How it ages, On a photo of me and Other layouts. More holds Preview, Plan, Procreate, Draw on the skin, Paste a picture, Find a tool, New to try, Show me how it works, Privacy and your data, and Show every tool.
+- Top row: Undo, Redo, Body, Compare, More, Share, the account; on a phone each has its word under its glyph. Compare is the five ways to judge a tattoo: Before and after, Try other spots, Three sizes, How it ages, On your own skin. More (2026-12-29) is four tiles (Pose, Clothes, Pain map, More looks), then making art (Draw on the skin, Procreate), their work (Projects, Plan), help (Send feedback, Show me how it works, Privacy and your data), then New to try (only when there is something new), Find a tool and Show every tool. A menu row opens the thing itself, never a second menu, apart from More looks.
+- The edit sheet on the simple screen leads with Size and Turn (`#quickSize`, the same sliders moved out of More controls; a phone shows Size), then Tap to place, Other spots and Clean up. Pose shows seven poses first, then Every pose. Match photos of me is left off until its rebuild is ready; Find a tool and Show every tool still reach it.
+- One accent button in view at a time: a pressed two-way switch uses the neutral `--seg-on`, and Done on the edit sheet is plain.
+- A link someone sent opens straight on the body on a device with nothing of its own (`openSent`, `sentBar` in `account.js`): one tattoo is framed, several show the full body, and a bar at the bottom says who it is from with Keep a copy, Report and Close. With real work on the screen it asks first. A dead link says so with no form.
 - Layers shows Add tattoo and, on each line, its eye and its options. The edit sheet shows Tap to place, Clean up and Lock in place; opening More controls brings the rest back. Body and Share start with a short list and a button for the rest (`.adv`). The + asks Photo or file, or Paste a picture (2026-12-24).
 - Nothing was removed. `src/simple.js` only hides by region, and `reveal()` shows a hidden control when Show me or Find a tool points at it. Show every tool (or Plan > Simple screen) puts the full screen back, kept per device in `ia-simple`. Someone who can only comment never gets it.
 - A new tool goes on the full screen as before. Decide whether it belongs to the one path; if not, add it to the lists in `simple.js` so it stays tucked away.
@@ -48,8 +51,12 @@ More controls opens sections, each with a small heading:
 2. **About this spot:** size as an everyday thing, where it sits, what it shows in, how it holds up, how it stretches, straighten, who it reads for, even placement.
 3. **Check it:** Ink check, Try other spots, Find room for it, Real size on screen, Try on with camera.
 4. **Plan it:** time to tattoo and rate, every sitting in the plan, sittings, versions, note for your artist, who did it. Each is its own inset box (2026-11-17).
-5. **Copy and arrange:** Copy to other side, Split into designs, Clean up linked copies, Stencil for your artist.
+5. **Copy and arrange:** Copy to other side, Split into designs, Clean up linked copies, Stencil for your artist (which leads to the Stencil sheet).
 6. **This tattoo:** Remove (Hide is in the second row above).
+
+## The stencil sheet (2026-12-29)
+
+Share > For your artist > Stencil sheet, also on the simple screen, and from Stencil for your artist. It takes the place Measured wrap uses: the right side of an iPad on its side, the bottom upright, with the live body in the rest and Layers and the edit sheet stepped aside. The paper is the biggest thing on it. Beside it, in this order: one box that says whether it fits (red with one button when it doesn't), Size, four tiles (Turn, Center, Add, Take off), Stencil or Tattoo on the body, Detail, Line weight, then three folds that start closed (Paper, Check the printed size, Printing on a Phomemo). Print is the one primary button. Any button in the top bar, Done or Escape puts it away.
 
 ## The cleanup workspace
 

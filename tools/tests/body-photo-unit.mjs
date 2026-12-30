@@ -9,7 +9,7 @@ import { bodyMeasure, fitToPhoto } from '../../src/body-match.js';
 const w = 20, h = 3, m = new Float32Array(w * h); for (let x = 5; x < 15; x++) m[w + x] = 1;
 assert.deepEqual(rowRun(m, w, h, 1, 9), { a: 5, b: 14, width: 10 });
 assert.equal(rowRun(m, w, h, 0, 9), null, 'empty row');
-m[w + 9] = 0; assert.equal(rowRun(m, w, h, 1, 9).width >= 4, true, 'a one-pixel gap at the centre is stepped over');
+m[w + 9] = 0; assert.equal(rowRun(m, w, h, 1, 9).width >= 4, true, 'a one-pixel gap at the center is stepped over');
 // a stick person drawn as a mask: front-on, whole body in frame
 const W = 400, H = 800, mask = new Float32Array(W * H), fill = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) mask[y * W + x] = 1; };
 fill(185, 215, 60, 110); fill(150, 250, 110, 400); fill(155, 195, 400, 740); fill(205, 245, 400, 740);

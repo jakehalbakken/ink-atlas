@@ -69,7 +69,7 @@ export default async function(p){
  await (await p.$$('#ldList .ld-tat'))[all.findIndex(t=>t.id===sun.id)].click();await wait(600);
  await p.evaluate(()=>{document.querySelector('#editorAdvanced').open=true;});await wait(500);
  const where=await p.$eval('#whereLine',e=>e.hidden?'':e.textContent),est=await p.$eval('#estLine',e=>e.textContent);
- assert.match(where,/^Chest, left side: centre \d+(\.\d)? in \(\d+ cm\) left of centre, \d+(\.\d)? in \(\d+ cm\) below the base of the neck\.$/,where);
+ assert.match(where,/^Chest, left side: center \d+(\.\d)? in \(\d+ cm\) left of center, \d+(\.\d)? in \(\d+ cm\) below the base of the neck\.$/,where);
  assert.match(est,/^About (an hour or less|[\d.]+ to [\d.]+ hours), one sitting\.$/,est);
  assert.ok(await p.$eval('#estRate',e=>e.getBoundingClientRect().height>=44),'rate box big enough');
  await p.type('#estRate','150');await wait(300);

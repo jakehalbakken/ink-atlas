@@ -48,7 +48,7 @@ export function approvalHtml({ title, ref, items, date, refs, comments }) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}: what do you think?</title>
 <style>
-:root{color-scheme:light;--ink:#1b1b1f;--muted:#5d6070;--line:#d9d9e0;--accent:#6c5ce7}
+:root{color-scheme:light;--ink:#1b1b1f;--muted:#5d6070;--line:#d9d9e0;--accent:#171514}
 *{box-sizing:border-box}body{margin:0;font:16px/1.45 -apple-system,system-ui,sans-serif;color:var(--ink);background:#f4f3ef}
 main{max-width:720px;margin:0 auto;padding:20px 16px 48px}h1{font-size:24px;margin:8px 0 4px}.sub{color:var(--muted);margin:0 0 18px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px}
