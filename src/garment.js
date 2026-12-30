@@ -140,3 +140,30 @@ export function foldShade(g, X, N, out, { near = 3, far = 9 } = {}) {
   return out;
 }
 export { createCloth, normals };
+
+/* ---------- tight clothes: they lie on the skin and stretch with it ---------- */
+// Which spot of the skin each cloth point lies on, and how far off it (body: the standing collider).
+export function cling(X, near, body) {
+  const n = near.length, at = new Int32Array(n * 3), w = new Float32Array(n * 3), h = new Float32Array(n), { P, N, index, links: { off, list, tOff, tris } } = body;
+  const dist = (v, x, y, z) => (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - z) ** 2;
+  for (let i = 0; i < n; i++) {
+    const x = X[i * 3], y = X[i * 3 + 1], z = X[i * 3 + 2]; let v = near[i], bd = dist(v, x, y, z);
+    for (;;) { let u = v; for (let k = off[v]; k < off[v + 1]; k++) { const d = dist(list[k], x, y, z); if (d < bd) { bd = d; u = list[k]; } } if (u === v) break; v = u; }
+    let best = Infinity;
+    for (let k = tOff[v]; k < tOff[v + 1]; k++) {
+      const a = index[tris[k]], b = index[tris[k] + 1], c = index[tris[k] + 2], A = a * 3, B = b * 3, C = c * 3, e = [0, 1, 2].map((j) => P[B + j] - P[A + j]), f = [0, 1, 2].map((j) => P[C + j] - P[A + j]), q = [x - P[A], y - P[A + 1], z - P[A + 2]], dot = (p, r) => p[0] * r[0] + p[1] * r[1] + p[2] * r[2];
+      const d00 = dot(e, e), d01 = dot(e, f), d11 = dot(f, f), d20 = dot(q, e), d21 = dot(q, f), den = d00 * d11 - d01 * d01 || 1e-12; let s = Math.max(0, (d11 * d20 - d01 * d21) / den), r = Math.max(0, (d00 * d21 - d01 * d20) / den); const m = s + r; if (m > 1) { s /= m; r /= m; }
+      const u = 1 - s - r, o = [0, 1, 2].map((j) => X[i * 3 + j] - (P[A + j] * u + P[B + j] * s + P[C + j] * r)), d = dot(o, o); if (d >= best) continue; best = d;
+      at.set([a, b, c], i * 3); w.set([u, s, r], i * 3); const nn = [0, 1, 2].map((j) => N[A + j] * u + N[B + j] * s + N[C + j] * r); h[i] = dot(o, nn) / (Math.hypot(...nn) || 1);
+    }
+  }
+  return { at, w, h };
+}
+// The same spots on the body as it is now.
+export function clung({ at, w, h }, { P, N }, out) {
+  for (let i = 0; i < h.length; i++) {
+    const o = i * 3, a = at[o] * 3, b = at[o + 1] * 3, c = at[o + 2] * 3, u = w[o], s = w[o + 1], r = w[o + 2]; let x = N[a] * u + N[b] * s + N[c] * r, y = N[a + 1] * u + N[b + 1] * s + N[c + 1] * r, z = N[a + 2] * u + N[b + 2] * s + N[c + 2] * r; const l = h[i] / (Math.hypot(x, y, z) || 1);
+    out[o] = P[a] * u + P[b] * s + P[c] * r + x * l; out[o + 1] = P[a + 1] * u + P[b + 1] * s + P[c + 1] * r + y * l; out[o + 2] = P[a + 2] * u + P[b + 2] * s + P[c + 2] * r + z * l;
+  }
+  return out;
+}

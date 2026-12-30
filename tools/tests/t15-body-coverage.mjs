@@ -13,8 +13,8 @@ export default async function(p){
  await p.screenshot({path:'shots/body-ruler.png'});await p.click('#ink-body-tools [data-close]');
  const before=await p.evaluate(()=>JSON.stringify(window.__ink.state()));await p.click('#lookBtn');await p.click('#clothesBtn');await wait(900);
  assert(await p.$eval('#clothesPop',e=>!e.hidden),'Plan > Clothes opens the clothes panel');
- await p.click('#clothesTop [data-top=long]');await p.click('#clothesBottom [data-bottom=shorts]');await p.click('#clothesHair [data-hair=neck]');await wait(300);
- const c=await p.evaluate(()=>window.__ink.clothes());assert.deepEqual([c.top,c.bottom,c.hair],['long','shorts','neck']);assert(c.meshes.every(m=>m.visible&&m.tris>0));
- await p.screenshot({path:'shots/coverage-all.png'});await p.click('#clothesPop [data-close]');await p.evaluate(()=>window.__ink.setClothes({top:'none',bottom:'none',hair:'none'}));assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.state())),before);
+ await p.click('#clothesTop [data-top=long]');await p.click('#clothesBottom [data-bottom=shorts]');await p.waitForFunction(()=>!window.__ink.clothesFetching(),{timeout:20000});await p.evaluate(()=>window.__ink.clothesBounds());
+ const c=await p.evaluate(()=>window.__ink.clothes());assert.deepEqual([c.top,c.bottom],['long','shorts']);assert(c.meshes.every(m=>m.visible&&m.tris>0));
+ await p.screenshot({path:'shots/coverage-all.png'});await p.click('#clothesPop [data-close]');await p.evaluate(()=>window.__ink.setClothes({top:'none',bottom:'none'}));assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.state())),before);
  console.log('PASS t15 body pin save/reload, approximate ruler, clothes panel from Plan');
 }

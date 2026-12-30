@@ -11,9 +11,9 @@ export const WARDROBE = Object.freeze({
     crew: { fabric: 'fleece', gap: 0.007, cloth: { bend: 0.3 }, colours: [gray, black, oat, navy, sage, clay] },
   },
   bottom: {
-    swim: { fabric: 'lycra', gap: 0.0022, cloth: { bend: 0.2, fall: 1e-5 }, colours: [black, gray, navy, white] },
+    swim: { fabric: 'lycra', gap: 0.003, cling: 0.5, cloth: { bend: 0.2, fall: 1e-5, stiff: 0.5 }, colours: [black, gray, navy, white] },
     shorts: { fabric: 'twill', art: true, cloth: { bend: 0.25 }, colours: [sand, black, navy, olive, gray] },
-    leggings: { fabric: 'lycra', gap: 0.0022, cloth: { bend: 0.2, fall: 1e-5 }, colours: [black, gray, navy, sage] },
+    leggings: { fabric: 'lycra', gap: 0.003, cling: 0.5, cloth: { bend: 0.2, fall: 1e-5, stiff: 0.5 }, colours: [black, gray, navy, sage] },
     pants: { fabric: 'denim', art: true, cloth: { bend: 0.3 }, colours: [C('indigo', 'Indigo', 0x2c3850), C('light', 'Light wash', 0x7d98b4, { fade: 0.6 }), C('black', 'Black', 0x2b2c30, { thread: 0x3c3d42, fade: 0.7 }), C('ecru', 'Ecru', 0xd3c9b5, { thread: 0xb9a888, fade: 0.1 })] },
     joggers: { fabric: 'fleece', art: true, cloth: { bend: 0.25 }, colours: [gray, black, navy, oat, olive] },
   },

@@ -85,7 +85,7 @@ export function coverage(positions, joints, top = 'none', bottom = 'none') {
 
 
 /* ---------- the garments on the body ---------- */
-import { readGarment, garmentBones, carry, grade, drawMesh, refine, foldShade, createCloth, normals } from './garment.js';
+import { readGarment, garmentBones, carry, cling, clung, grade, drawMesh, refine, foldShade, createCloth, normals } from './garment.js';
 import { createCollider } from './cloth-sim.js';
 import { createFabric } from './fabric.js';
 import { createRestRig, poseTransforms } from './pose.js';
@@ -121,13 +121,15 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
   { const q = [0, 0]; for (let i = 0; i < total; i++) { const v = src(i); fabric.artAt(q, d.uv[v * 2], d.uv[v * 2 + 1], d.pan[v]); cart[i * 2] = q[0]; cart[i * 2 + 1] = q[1]; } geo.setAttribute('cart', new THREE.BufferAttribute(cart, 2)); }
   const mesh = new THREE.Mesh(geo, fabric.material); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false;
   const edge = [...new Set(Array.from(open, (v) => d.of[v]).filter((v) => v < n))];
+  if (look.cling) S.hold = Float32Array.from(g.hold, (h) => Math.max(h, look.cling)); // tight clothes stay on the skin they lie on
+  let bound = null;
   const W = {
     edge, g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null,
     // Cut to this body. from: the standard body, to: this one (both evened out the same way)
-    size(from, to) { const r = grade(g, from, to, body); W.x0 = r.X; S.EL = r.EL; S.BL = r.BL; W.graded = r.moved; W.prev = null; },
+    size(from, rest) { const r = grade(g, from, rest.P, body); if (look.cling) bound = cling(r.X, g.near, rest); W.x0 = r.X; S.EL = r.EL; S.BL = r.BL; W.graded = r.moved; W.prev = null; },
     // Move with the skeleton. transforms null: standing.
     move(transforms, drop, fresh) {
-      const was = W.prev; if (transforms) carry(W.x0, bones, transforms, drop, W.skin); else W.skin.set(W.x0);
+      const was = W.prev; if (bound) clung(bound, body, W.skin); else if (transforms) carry(W.x0, bones, transforms, drop, W.skin); else W.skin.set(W.x0);
       if (!was || fresh) S.start(W.skin, g.near); else { const X = S.X, k = 0.96; for (let i = 0; i < X.length; i++) X[i] = W.skin[i] + (X[i] - was[i]) * k; S.V.fill(0); }
       W.prev = W.skin.slice(); S.anchor = W.skin;
     },
@@ -228,7 +230,7 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, f
     const src = posed() || bodyGeo, shapeNow = shapeKey + '|' + wearing.top + '|' + wearing.bottom, poseNow = poseVersion + '|' + !!posed();
     const reshaped = shapeNow !== shapeAt, moved = reshaped || poseNow !== poseAt;
     if (moved) {
-      if (reshaped) { const std = standardBody(figureOf(), rest).slice(); rest.set(bodyGeo.attributes.position.array, 2); for (const w of L) w.size(std, rest.P); }
+      if (reshaped) { const std = standardBody(figureOf(), rest).slice(); rest.set(bodyGeo.attributes.position.array, 2); for (const w of L) w.size(std, rest); }
       body.set(src.attributes.position.array, 2); const tr = transforms(), still = !tr.list;
       for (const w of L) { const first = reshaped && !w.prev; w.move(tr.list, tr.drop, first || (still && !w.left && !w.graded)); w.left = still && !w.graded && !(w.slot === 'top' && worn.bottom) ? 0 : Math.max(w.left, tr.list ? SETTLE.pose : w.graded ? SETTLE.shape : SETTLE.layer); }
       shapeAt = shapeNow; poseAt = poseNow; coverAt = '';
