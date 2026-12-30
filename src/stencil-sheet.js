@@ -73,6 +73,9 @@ export function createStencilSheet(C) {
   const nameOf = (id) => (C.tattoo(id) || {}).name || 'This tattoo';
   // a piece with its real size now and where its lines are in its picture
   const full = (it) => { const z = C.sizeOf(it.id), s = src.get(it.id); return { ...it, w: z.w, h: z.h, ink: (s && s.ink) || [0, 0, 1, 1] }; };
+  // The size said here is the size of the lines, edge to edge as they stand on the body: what a ruler reads
+  // on the print. The tattoo's own panel goes by the whole picture, empty edges and all, so it can say more.
+  const inkSize = (f) => ({ w: f.w * (f.ink[2] - f.ink[0]), h: f.h * (f.ink[3] - f.ink[1]) });
   const area = () => L.usable(setup);
   const wrap360 = (d) => ((d % 360) + 360) % 360;
 
@@ -326,7 +329,7 @@ export function createStencilSheet(C) {
   // The most useful line about this sheet, with the button that sorts it out.
   function verdict() {
     const it = active(); if (!it) return { text: 'Nothing is on the sheet. Tap Add to put a planned tattoo on it.' };
-    const s = src.get(it.id), f = full(it), size = by(f.w, f.h);
+    const s = src.get(it.id), f = full(it), z = inkSize(f), size = by(z.w, z.h);
     if (!s) return { text: 'Tracing the lines.' };
     if (s.lost) return { off: true, text: `The artwork for ${nameOf(it.id)} could not be read.` };
     if (!s.canvas) return { off: true, text: 'There is nothing to trace at this detail. Slide Detail up.' };
@@ -339,11 +342,13 @@ export function createStencilSheet(C) {
       const pick = (fn) => () => { ui.sel = q.key; fn(); };
       if (fit === 'here') return { off: true, text: `Part of ${nm} is past where the printer reaches: ${out} would be cut off.`, acts: [['Move it in', pick(() => { Object.assign(q, L.moveIn(full(q), area(), setup.mirror)); moved(); })]] };
       if (fit === 'turned') return { off: true, text: `${nm} is too long this way around: ${out} would be cut off.`, acts: [['Turn it', pick(() => { turnBy(90); centre(); })]] };
-      const n = L.splitOver(qf, a, setup.mirror); return { off: true, text: `${nm} is too big for one sheet at its real size. Printed like this, its edges would be cut off.`, sub: `It needs ${by(b.w, b.h)} and this sheet prints up to ${by(a.w, a.h)}. It is never shrunk to fit.`, acts: n && ui.items.length === 1 ? [[`Print on ${n.pages.length} sheets`, pick(split)]] : [] };
+      const flat = [0, 90].find((d) => L.fitsAt(qf, a, setup.mirror, d)), need = inkSize(qf);
+      if (flat !== undefined) return { off: true, text: `${nm} is too big for this sheet at this angle: ${out} would be cut off.`, acts: [['Straighten it', pick(() => { q.deg = flat; centre(); })]] };
+      const n = L.splitOver(qf, a, setup.mirror); return { off: true, text: `${nm} is too big for one sheet at its real size. Printed like this, its edges would be cut off.`, sub: `It is ${by(need.w, need.h)} and this sheet prints up to ${by(a.w, a.h)}. It is never shrunk to fit.`, acts: n && ui.items.length === 1 ? [[`Print on ${n.pages.length} sheets`, pick(split)]] : [] };
     }
     const bs = ui.items.map((i) => ({ i, b: L.boxOf(full(i), setup.mirror) })); for (let i = 0; i < bs.length; i++) for (let j = 0; j < i; j++) if (L.overlaps(bs[i].b, bs[j].b, -0.5)) return { off: true, text: `${nameOf(bs[j].i.id)} and ${bs[i].i.id === bs[j].i.id ? 'its copy' : nameOf(bs[i].i.id)} are on top of each other.`, acts: L.arrange(ui.items.map(full), a, setup.mirror) ? [['Set them apart', () => { const r = L.arrange(ui.items.map(full), area(), setup.mirror); ui.items.forEach((x, n) => Object.assign(x, r[n])); moved(); }]] : [] };
-    const sub = [setup.mirror ? 'It prints flipped, so it reads right on your skin.' : '', s.soft ? `The artwork file is small for this size (about ${s.soft.dpi} dots per inch), so the lines may print soft.` : ''].filter(Boolean).join(' ');
-    return { text: ui.items.length > 1 ? `All ${ui.items.length} fit at real size. ${nameOf(it.id)} is ${size}, on paper and on you.` : `It fits${it.turned && it.deg % 180 ? ', turned sideways,' : ''} at real size: ${size}, on paper and on you.`, sub };
+    const sub = [setup.mirror ? 'It prints flipped, so it reads right on your skin.' : '', s.soft ? `The artwork file is small for this size (about ${s.soft.dpi} dots per inch), so the lines may print soft.` : '', by(f.w, f.h) !== size && (z.w < f.w * 0.96 || z.h < f.h * 0.96) ? `That is the lines, edge to edge. The tattoo's own panel says ${by(f.w, f.h)} because it counts the empty space around them.` : ''].filter(Boolean).join(' ');
+    return { text: ui.items.length > 1 ? `All ${ui.items.length} fit at real size. ${nameOf(it.id)} is ${size}, measured across the lines.` : `It fits${it.turned && it.deg % 180 ? ', turned sideways,' : ''} at real size: ${size}, on paper and on you.`, sub };
   }
   let said = '';
   function show() {
@@ -352,7 +357,7 @@ export function createStencilSheet(C) {
     // the buttons go by the newest state, but the box is only rebuilt when its words change, so it is read out once
     box._acts = (v.acts || []).map((a) => a[1]);
     if (k !== said) { said = k; box.classList.toggle('off', !!v.off); box.replaceChildren(el('p', { text: v.text }), ...(v.sub ? [el('p', { class: 'sub', text: v.sub })] : []), ...((v.acts || []).length ? [el('div', { class: 'row' }, ...v.acts.map((a, i) => el('button', { class: 'btn', type: 'button', text: a[0], onclick: () => box._acts[i] && box._acts[i]() })))] : [])); }
-    if (t) { const z = C.sizeOf(it.id), S = $('#ssSize'); $('#ssSizeVal').textContent = by(z.w, z.h); if (!C.sliding()) S.value = C.sizeToSlider(t); const still = !!t.locked || C.commentOnly(); S.toggleAttribute('disabled', still); S.style.opacity = still ? 0.4 : ''; S.style.pointerEvents = still ? 'none' : ''; }
+    if (t) { const at = src.get(it.id), z = inkSize(full(it)), S = $('#ssSize'); $('#ssSizeVal').textContent = at && at.canvas ? by(z.w, z.h) : ''; if (!C.sliding()) S.value = C.sizeToSlider(t); const still = !!t.locked || C.commentOnly(); S.toggleAttribute('disabled', still); S.style.opacity = still ? 0.4 : ''; S.style.pointerEvents = still ? 'none' : ''; }
     $('#ssOff').disabled = ui.items.length < 2; for (const s of ['#ssTurn', '#ssCenter']) $(s).disabled = !it || ui.split; $('#ssMore').setAttribute('aria-expanded', String(ui.add));
     const add_ = $('#ssAdd'); add_.hidden = !ui.add;
     if (ui.add) { const on = new Set(ui.items.map((i) => i.id)), rows = it ? [[it.id, `Another copy of ${nameOf(it.id)}`]] : []; for (const q of C.planned()) if (!on.has(q.id)) rows.push([q.id, q.name || 'Tattoo']); add_.replaceChildren(...rows.map(([id, words]) => { return el('button', { class: 'btn', type: 'button', onclick: () => add(id) }, C.thumb(id), el('span', { text: words })); })); }
