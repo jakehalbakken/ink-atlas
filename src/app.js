@@ -3608,7 +3608,7 @@ function posedInk() { return poseView.active ? Object.values(decals).flatMap((d)
 function drawFrame() {
   clothes.sync(shapeKey, poseView.version); if (selfV.mode === 'seen') selfSeenSync();
   const eyes = selfV.mode === 'eyes', put = eyes ? selfHideHead() : null;
-  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk()); } finally { if (put) put(); }
+  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk(), { coarse: eyes }); } finally { if (put) put(); }
 }
 /* ---------- poses ---------- */
 const POSE_FIRST = ['relaxedSides', 'raisedBoth', 'doubleBiceps', 'reachForward', 'twist', 'seated', 'squat'];
@@ -5632,7 +5632,7 @@ function makeWash(name, skip = isEye, alpha = false) {
   const m = new THREE.Mesh(g, mat); m.name = name; m.visible = false; m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.notBody = true;
   // before each draw: the body's current skin (standing, reshaped or posed) and triangles
   const copy = () => {
-    const geo = body.geometry, I = geo.index.array;
+    const geo = body.geometry.userData.plain || body.geometry, I = geo.index.array;
     if (idxOf !== I || keyOf !== shapeKey) { const keep = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (a < PAIN_N && b < PAIN_N && c < PAIN_N && !skip(a) && !skip(b) && !skip(c) && !isEye(a) && !isEye(b) && !isEye(c)) keep.push(a, b, c); } g.setIndex(keep); idxOf = I; keyOf = shapeKey; }
     g.attributes.position.array.set(geo.attributes.position.array.subarray(0, PAIN_N * 3)); g.attributes.position.needsUpdate = true;
   };
