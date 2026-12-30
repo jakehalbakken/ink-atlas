@@ -111,7 +111,7 @@ Jake, 2026-11-15 22:42Z: "Imagine you're designing an apple native app. It shoul
 
 **Navigation model.** Four kinds of surface exist but they are not used by rule: popovers (`.pop`), centred modals (`.modal` in `.scrim`), mode bars under the top bar, and full-screen tools (Ink check, Try on, Real size). Rule from now on:
 - A *menu* (Preview) is a short single-column list anchored to its button, each row an icon and a word, with a check mark beside whatever is on. Today it is a two-column grid of words with no icons and no state.
-- An *inspector* (Body, Pose, Light, Clothes, Aging, the edit sheet) is a popover or the right-hand column, live, with no Cancel: changes apply as you go and Done closes it.
+- An *inspector* (Body, Pose, Light, Clothes, Aging, the edit sheet) is a popover or the right-hand column, live, with no Cancel: changes apply as you go and Done closes it. Clothes (2026-12-30) picks by picture: a tile per piece in the color it is worn in, a ring round the one that is on, its colors as 44 pt dots on the heading's own line, and what it means for the tattoos at the top. On a phone it is a sheet along the bottom with one row each, and the body moves up above it.
 - A *sheet* (Share, Plan, Procreate, Projects, accounts) is a centred form sheet with a title, a Done at the top right, and grouped rows.
 - A *mode* (tape measure, pain map, open skin, comments, paint) is a slim bar under the top bar with what to do and a Done.
 - *Full screen* only for camera, ink check and real size.

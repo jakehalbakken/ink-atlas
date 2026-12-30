@@ -124,7 +124,7 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
   if (look.cling) S.hold = Float32Array.from(g.hold, (h) => Math.max(h, look.cling)); // tight clothes stay on the skin they lie on
   let bound = null;
   const W = {
-    edge, g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null,
+    edge, g, S, d, mesh, fabric, look, slot, left: 0, x0: g.X, skin: new Float32Array(n * 3), prev: null, bones, graded: null, turn: 0,
     // Cut to this body. from: the standard body, to: this one (both evened out the same way)
     size(from, rest) { const r = grade(g, from, rest.P, body); if (look.cling) bound = cling(r.X, g.near, rest); W.x0 = r.X; S.EL = r.EL; S.BL = r.BL; W.graded = r.moved; W.prev = null; },
     // Move with the skeleton. transforms null: standing.
@@ -133,16 +133,18 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
       if (!was || fresh) S.start(W.skin, g.near); else { const X = S.X, k = 0.96; for (let i = 0; i < X.length; i++) X[i] = W.skin[i] + (X[i] - was[i]) * k; S.V.fill(0); }
       W.prev = W.skin.slice(); S.anchor = W.skin;
     },
-    draw() {
-      refine(d, S.X, P); normals(P, d.fine, N); normals(S.X, g.tris, Nc); foldShade(g, S.X, Nc, shade);
-      { const { sOff, sI, sW } = d; for (let v = 0; v < d.m; v++) { let s = 0; for (let k = sOff[v]; k < sOff[v + 1]; k++) s += shade[sI[k]] * sW[k]; fineShade[v] = s; } }
+    // rough: while it still moves, the folds are shaded again only now and then
+    draw(rough) {
+      refine(d, S.X, P); normals(S.X, g.tris, Nc); if (rough) refine(d, Nc, N); else normals(P, d.fine, N);
+      if (!rough || W.turn++ % 5 === 0) {
+        foldShade(g, S.X, Nc, shade); const { sOff, sI, sW } = d; for (let v = 0; v < d.m; v++) { let s = 0; for (let k = sOff[v]; k < sOff[v + 1]; k++) s += shade[sI[k]] * sW[k]; fineShade[v] = s; } }
       for (let i = 0; i < count; i++) { const v = d.of[i] * 3, o = i * 3; pos[o] = P[v]; pos[o + 1] = P[v + 1]; pos[o + 2] = P[v + 2]; nor[o] = N[v]; nor[o + 1] = N[v + 1]; nor[o + 2] = N[v + 2]; sh[i] = fineShade[d.of[i]]; }
       for (let r = 0; r < rim.length; r++) {
         const v = d.of[rim[r]] * 3, u = inward[r] < 0 ? v : inward[r] * 3, o = (count + r * 3) * 3; let tx = P[u] - P[v], ty = P[u + 1] - P[v + 1], tz = P[u + 2] - P[v + 2]; const nx = N[v], ny = N[v + 1], nz = N[v + 2], along = tx * nx + ty * ny + tz * nz; tx -= nx * along; ty -= ny * along; tz -= nz * along; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
         const put = (k, a, b, na, nb, s) => { const q = o + k * 3; pos[q] = P[v] + tx * a - nx * b; pos[q + 1] = P[v + 1] + ty * a - ny * b; pos[q + 2] = P[v + 2] + tz * a - nz * b; nor[q] = tx * na + nx * nb; nor[q + 1] = ty * na + ny * nb; nor[q + 2] = tz * na + nz * nb; sh[count + r * 3 + k] = s; };
         put(0, -0.0007, HEM.depth * 0.5, -1, 0.1, 0.9); put(1, 0, HEM.depth, -0.4, -1, 0.6); put(2, HEM.turn, HEM.depth, 0, -1, 0.45);
       }
-      for (const k of ['position', 'normal', 'cshade']) geo.attributes[k].needsUpdate = true; geo.computeBoundingSphere();
+      for (const k of ['position', 'normal', 'cshade']) geo.attributes[k].needsUpdate = true;
     },
     dispose() { geo.dispose(); fabric.dispose(); },
   };
@@ -154,7 +156,12 @@ function seamDistances(g, d) {
   const hem = new Float32Array(d.of.length).fill(9), seam = new Float32Array(d.of.length).fill(9), uv = g.uv, segs = g.panels.map(() => []), openPair = new Set();
   for (let e = 0; e < d.open.length; e += 4) openPair.add(Math.min(d.open[e], d.open[e + 3]) + '_' + Math.max(d.open[e], d.open[e + 3]));
   for (const [name, vs] of Object.entries(g.edgeVerts)) { const p = g.panels.findIndex((x) => name.startsWith(x.name + '.')); if (p < 0) continue; for (let k = 1; k < vs.length; k++) { const a = vs[k - 1], b = vs[k]; segs[p].push([uv[a * 2], uv[a * 2 + 1], uv[b * 2], uv[b * 2 + 1], openPair.has(Math.min(a, b) + '_' + Math.max(a, b)) ? 1 : 0]); } }
-  for (let i = 0; i < d.of.length; i++) { const x = d.uv[i * 2], y = d.uv[i * 2 + 1]; for (const [ax, ay, bx, by, op] of segs[d.pan[i]]) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (op) { if (q < hem[i]) hem[i] = q; } else if (q < seam[i]) seam[i] = q; } }
+  // only the edges within a few centimetres matter, so they are looked up on a grid (cell C)
+  const C = 0.045, grids = segs.map((L) => { const m = new Map(); for (const q of L) for (let i = Math.floor(Math.min(q[0], q[2]) / C) - 1; i <= Math.floor(Math.max(q[0], q[2]) / C) + 1; i++) for (let j = Math.floor(Math.min(q[1], q[3]) / C) - 1; j <= Math.floor(Math.max(q[1], q[3]) / C) + 1; j++) { const k = i * 4096 + j; let c = m.get(k); if (!c) m.set(k, (c = [])); c.push(q); } return m; });
+  for (let i = 0; i < d.of.length; i++) {
+    const x = d.uv[i * 2], y = d.uv[i * 2 + 1], L = grids[d.pan[i]].get(Math.floor(x / C) * 4096 + Math.floor(y / C)); hem[i] = seam[i] = C; if (!L) continue;
+    for (const [ax, ay, bx, by, op] of L) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (op) { if (q < hem[i]) hem[i] = q; } else if (q < seam[i]) seam[i] = q; }
+  }
   return { hem, seam };
 }
 
@@ -194,7 +201,7 @@ function createShadow(THREE, body) {
 export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, figure, load, onChange }) {
   const body = createCollider(bodyTriangles(), COUNTS.body), rest = createCollider(body.index, COUNTS.body), files = new Map(), pad = new Float32Array(COUNTS.body);
   const SLOTS = ['bottom', 'top'], LISTS = { top: TOPS, bottom: BOTTOMS };
-  let choice = { top: 'none', bottom: 'none' }, colours = {}, worn = { top: null, bottom: null }, wearing = { top: '', bottom: '' }, bareDepth = 0, shapeAt = null, poseAt = null, failed = null, stepMs = 2, asked = 0, coverAt = '';
+  let choice = { top: 'none', bottom: 'none' }, colours = {}, worn = { top: null, bottom: null }, wearing = { top: '', bottom: '' }, bareDepth = 0, shapeAt = null, poseAt = null, failed = null, stepMs = 2, asked = 0, coverAt = '', shadowTurn = 0;
   const covered = new Uint8Array(COUNTS.body), shadow = createShadow(THREE, body); scene.add(shadow.mesh);
   const figureOf = () => (figure() === 'female' ? 'female' : 'male');
   const fetchGarment = (name, fig) => { const k = name + '-' + fig; if (!files.has(k)) files.set(k, load(name, fig).then(readGarment).catch((e) => { files.delete(k); throw e; })); return files.get(k); };
@@ -244,9 +251,9 @@ export function createClothes({ THREE, bodyGeo, scene, rig, posed, transforms, f
       stepMs = stepMs * 0.9 + (performance.now() - a) * 0.1; void k;
       if (performance.now() - t0 + stepMs > budget) break;
     }
-    if (did || moved) { for (const w of L) w.draw(); shadow.draw(src.attributes.position.array, L); coverAt = ''; }
+    const more = L.some((w) => w.left > 0); if (did || moved) { for (const w of L) w.draw(more); if (!more || shadowTurn++ % 3 === 0) shadow.draw(src.attributes.position.array, L); coverAt = ''; }
     for (const w of L) w.mesh.visible = !bareDepth; shadow.mesh.visible = !bareDepth;
-    return L.some((w) => w.left > 0);
+    return more;
   }
   // Which skin the clothes on screen hide: straight out from each body vertex, is there cloth?
   function hides() {
