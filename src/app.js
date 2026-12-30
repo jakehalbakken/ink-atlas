@@ -3624,7 +3624,7 @@ function clothesSettled() { clothesWere = false; if (!$('#clothesPop').hidden) r
 function drawFrame() {
   if (clothes.sync(shapeKey, poseView.version)) { needsRender = true; clothesWere = true; } else if (clothesWere) clothesSettled(); if (selfV.mode === 'seen') selfSeenSync();
   const eyes = selfV.mode === 'eyes', put = eyes ? selfHideHead() : null;
-  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk()); } finally { if (put) put(); }
+  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk(), { coarse: eyes }); } finally { if (put) put(); }
 }
 /* ---------- poses ---------- */
 const POSE_FIRST = ['relaxedSides', 'raisedBoth', 'doubleBiceps', 'reachForward', 'twist', 'seated', 'squat'];
@@ -3660,7 +3660,8 @@ function afterPoseChange() { spotCache.clear(); const t = sel(); if (t && !gest)
 $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); toggle('#lightPop', false); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#posePop'); renderPose(); });
 // poses that bend an elbow or a knee well past straight, for New to try
 const BENT_JOINT = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'squat', 'seated', 'kneeLeft', 'kneeRight']);
-$('#poseList').addEventListener('click', (e) => { const q = e.target.closest('[data-pose-first]'); if (q) { $(`#poseList [data-pose="${q.dataset.poseFirst}"]`).click(); return; } const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
+const ARM_BENDS = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'sideReach', 'raisedBoth', 'overheadLeft', 'overheadRight']);
+$('#poseList').addEventListener('click', (e) => { const q = e.target.closest('[data-pose-first]'); if (q) { $(`#poseList [data-pose="${q.dataset.poseFirst}"]`).click(); return; } const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); if (ARM_BENDS.has(b.dataset.pose)) markTried('armBends'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
 $('#motionKind').addEventListener('change', () => {
   const kind = $('#motionKind').value;
   if (['jacks', 'press', 'stretch'].includes(kind)) markTried('armLift');
@@ -4203,6 +4204,7 @@ const SHOW = {
   painWord: () => { showLook(true); return ['#painBtn', 'Tap Pain map, then a spot that reads about 8 out of 10. It now says very high, like every other 8.']; },
   saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  armBends: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=doubleBiceps]', 'Tap Double biceps, Boxing guard or Side reach. The biceps rounds out, a bent elbow folds smoothly and a raised shoulder keeps its size, with your tattoos on the same skin. Standing puts you back.']; },
   stencilSheet: () => { toggle('#share', true); return ['#cStencilSheet', 'Stencil sheet lays a tattoo on your printer\'s paper at real size, beside your body. It is on the Stencil for your artist screen too.']; },
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
@@ -5483,7 +5485,7 @@ function makeWash(name, skip = isEye, alpha = false) {
   const m = new THREE.Mesh(g, mat); m.name = name; m.visible = false; m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.notBody = true;
   // before each draw: the body's current skin (standing, reshaped or posed) and triangles
   const copy = () => {
-    const geo = body.geometry, I = geo.index.array;
+    const geo = body.geometry.userData.plain || body.geometry, I = geo.index.array;
     if (idxOf !== I || keyOf !== shapeKey) { const keep = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (a < PAIN_N && b < PAIN_N && c < PAIN_N && !skip(a) && !skip(b) && !skip(c) && !isEye(a) && !isEye(b) && !isEye(c)) keep.push(a, b, c); } g.setIndex(keep); idxOf = I; keyOf = shapeKey; }
     g.attributes.position.array.set(geo.attributes.position.array.subarray(0, PAIN_N * 3)); g.attributes.position.needsUpdate = true;
   };
