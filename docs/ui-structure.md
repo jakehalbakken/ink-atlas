@@ -51,8 +51,12 @@ More controls opens sections, each with a small heading:
 2. **About this spot:** size as an everyday thing, where it sits, what it shows in, how it holds up, how it stretches, straighten, who it reads for, even placement.
 3. **Check it:** Ink check, Try other spots, Find room for it, Real size on screen, Try on with camera.
 4. **Plan it:** time to tattoo and rate, every sitting in the plan, sittings, versions, note for your artist, who did it. Each is its own inset box (2026-11-17).
-5. **Copy and arrange:** Copy to other side, Split into designs, Clean up linked copies, Stencil for your artist.
+5. **Copy and arrange:** Copy to other side, Split into designs, Clean up linked copies, Stencil for your artist (which leads to the Stencil sheet).
 6. **This tattoo:** Remove (Hide is in the second row above).
+
+## The stencil sheet (2026-12-29)
+
+Share > For your artist > Stencil sheet, also on the simple screen, and from Stencil for your artist. It takes the place Measured wrap uses: the right side of an iPad on its side, the bottom upright, with the live body in the rest and Layers and the edit sheet stepped aside. The paper is the biggest thing on it. Beside it, in this order: one box that says whether it fits (red with one button when it doesn't), Size, four tiles (Turn, Center, Add, Take off), Stencil or Tattoo on the body, Detail, Line weight, then three folds that start closed (Paper, Check the printed size, Printing on a Phomemo). Print is the one primary button. Any button in the top bar, Done or Escape puts it away.
 
 ## The cleanup workspace
 

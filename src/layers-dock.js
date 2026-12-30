@@ -113,7 +113,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-foot{padding:8px 12px 12px;border-top:1px solid var(--line);display:flex;gap:6px}#layersDock .ld-foot .btn{flex:1;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.comment-only #layersDock .ld-eye,body.comment-only #layersDock .ld-mode,body.comment-only #layersDock .ld-more,body.comment-only #layersDock .ld-gmore,body.comment-only #layersDock .ld-foot{display:none!important}
 body.hands-on #layersDock{opacity:.08;transition:opacity .12s ease}
-body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{display:none!important}
+body.painting #layersDock,body:has(:is(#wrapStudio,#stencilSheet):not([hidden])) #layersDock{display:none!important}
 @media (max-width:699px){#layersDock.open{left:12px;width:auto;z-index:7}}
 @media (prefers-reduced-motion:no-preference){#layersDock.open{animation:ld-in .22s cubic-bezier(.2,.9,.3,1)}@keyframes ld-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}}
 .ld-st{display:inline-flex;align-items:center;gap:4px;vertical-align:-2px}.ld-st svg{flex:none}.ld-st.skin{color:var(--text)}

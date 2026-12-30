@@ -85,6 +85,33 @@ export function stencilLines(rgba, w, h, { detail = 0.5, line = 4, solid = line 
   return { lines, inkPixels, linePixels };
 }
 
+// The same lines drawn heavier, r pixels wider on each side, so fine line work holds on a printer
+// that prints in coarse dots. r under half a pixel gives the lines back as they are.
+export function thickenLines(lines, w, h, r) {
+  if (!(r >= 0.5)) return lines;
+  const paper = new Uint8Array(w * h); for (let p = 0; p < paper.length; p++) paper[p] = lines[p] ? 0 : 1;
+  // a clear border one line-width deep, so paper at the edge of the picture is not taken for a line
+  const m = Math.ceil(r) + 2, W = w + 2 * m, H = h + 2 * m, wide = new Uint8Array(W * H).fill(1);
+  for (let y = 0; y < h; y++) wide.set(paper.subarray(y * w, y * w + w), (y + m) * W + m);
+  const d = distanceOut(wide, W, H), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y + m) * W + x + m] <= r + 0.01) out[y * w + x] = 1;
+  return out;
+}
+
+// The part of the picture that has lines in it, as shares of its width and height, or null.
+export function lineBounds(lines, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0, p = y * w; x < w; x++, p++) if (lines[p]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h];
+}
+
+// The lines as RGBA in one ink colour on nothing, to lay on paper or skin.
+export function stencilInk(lines, w, h, rgb = [0, 0, 0]) {
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0, o = 0; p < lines.length; p++, o += 4) if (lines[p]) { out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]; out[o + 3] = 255; }
+  return out;
+}
+
 // The lines as RGBA, black on white.
 export function stencilPixels(lines, w, h) {
   const out = new Uint8ClampedArray(w * h * 4);
