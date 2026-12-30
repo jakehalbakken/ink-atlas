@@ -1193,5 +1193,6 @@ Jake: "I need way more tools to edit and manipulate a design on the skin and als
 ## Match photos of me, rebuilt (2026-12-29, Jake: "Rebuild it")
 
 - Built: one screen beside the body. Several photos fitted together to one body shape, each with its own pose and camera; circle a tattoo with a finger to put it on the body in place and at size; the same tattoo in another photo joined on; photos of only an arm or a leg from two taps; mirror photos flipped; one undo step, Cancel leaves no trace. All on the device.
+- First guess fixed (2026-12-30): an arm photo with a figure tattooed on it was fitted as a whole body and the tattoo went on a foot. Now it asks. t384, `photo-kind-unit.mjs`, 153 fresh made-up photos. Not on the preview or live yet.
 - Gone with the old one: automatic tattoo boxes, Front, Side and Back under the picture, the skin tone offer from a back photo (Match a photo of your skin is still in Skin tone).
 - Tested: `photo-cut-unit.mjs`, t380 and t381 at both iPad orientations and a phone, `tools/lab/photo-match` for the numbers. Made-up people only. Not checked: real skin, faded or coloured ink, body hair, busy rooms, the iPad's speed and memory.

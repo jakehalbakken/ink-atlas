@@ -4340,7 +4340,7 @@ const SHOW = {
   gap: () => { const t = needTattoo(); if (!t) return null; renderGap(); return ['#gap', state.tattoos.filter((x) => !x.hidden).length > 1 ? 'This line says how far the tattoo is from the nearest other one.' : 'Add a second tattoo and this line says how far apart they are.']; },
   skinDetail: () => { toggle('#bodyPop', true); viewFace(); return ['#faceBtn', 'Eyebrows and fine skin texture now show on every body. Zoom in close to see them. Add my face puts your own face on.']; },
   face: () => { toggle('#bodyPop', true); return ['#faceBtn', 'Pick a clear photo of your face, looking straight at the camera.']; },
-  photoInk: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Choose a photo that shows one of your tattoos, then draw round it with a finger. It goes on the body where you have it.']; },
+  photoInk: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Choose a photo that shows one of your tattoos, then draw around it with a finger. It goes on the body where you have it.']; },
   photoLimb: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Choose a close photo of an arm or a leg, say which part it is, and tap its two ends.']; },
   definition: () => { toggle('#bodyPop', true); return ['#rMuscle', 'Slide Muscle up, or Weight down, to see more muscle definition.']; },
   skinTone: () => { toggle('#bodyPop', true); return ['#skinOwnBtn', 'Tap + to make your own skin tone, or match a photo of your skin.']; },
