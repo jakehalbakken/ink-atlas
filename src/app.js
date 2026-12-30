@@ -6548,7 +6548,7 @@ function showLook(open) {
 function renderLook() {
   const on = [];
   if ($('#baBtn').getAttribute('aria-pressed') === 'true') on.push('Before / after');
-  for (const id of ['#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn']) { const t = $(id).textContent, i = t.indexOf(': '); $(id).classList.toggle('on', i > 0); if (i > 0) on.push(t.slice(i + 2)); }
+  for (const id of ['#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn']) { const t = $(id).textContent, i = t.indexOf(': '); $(id).classList.toggle('on', i > 0); if (i > 0) on.push(id === '#clothesBtn' && t.includes(' + ') ? 'Clothes' : t.slice(i + 2)); } // a whole outfit is one word up here, so the button never cuts its name off
   lookLabel = on.length ? 'Preview: ' + on.join(', ') : 'Preview';
   $('#lookBtn').classList.toggle('active', on.length > 0);
   if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId);
