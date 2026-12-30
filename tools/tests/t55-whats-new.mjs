@@ -35,7 +35,9 @@ export default async function(p){
   seatedHands: ['#poseList [data-pose=seated]', '#posePop'],
   armLift: ['#motionKind', '#posePop']
  });
- for(const f of NEW_FEATURES){
+ // PART=1/6 does a sixth of them, for a slow computer
+ const [part,of]=(process.env.PART||'1/1').split('/').map(Number);
+ for(const f of NEW_FEATURES.filter((_,i)=>i%of===part-1)){
   await open();
   await p.$eval(`#newList .newrow[data-feature="${f.id}"] .btn:not(.tick)`,e=>e.click());await wait(900);
   assert.equal(await p.$eval('#newPop',e=>e.hidden),true,`${f.id}: list gets out of the way`);
