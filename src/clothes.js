@@ -136,7 +136,7 @@ function createWorn({ THREE, g, slot, body, look, colour }) {
     move(transforms, drop, fresh) {
       const was = W.prev; if (transforms) carry(W.x0, bones, transforms, drop, W.skin); else W.skin.set(W.x0);
       if (!was || fresh) S.start(W.skin, g.near); else { const X = S.X, k = 0.96; for (let i = 0; i < X.length; i++) X[i] = W.skin[i] + (X[i] - was[i]) * k; S.V.fill(0); }
-      W.prev = W.skin.slice();
+      W.prev = W.skin.slice(); S.anchor = W.skin;
     },
     draw() {
       refine(d, S.X, P); normals(P, d.fine, N); normals(S.X, g.tris, Nc); foldShade(g, S.X, Nc, shade);

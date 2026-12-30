@@ -148,9 +148,41 @@ export const CUTS = {
     male: { neckW: 0.098, neckTop: 1.472, neckF: 1.392, neckB: 1.452, shX: 0.212, shY: 1.432, pitX: 0.276, pitY: 1.232, hemX: 0.272, hemY: 0.86, sleeve: { len: 0.235, hem: 0.186, cap: 0.115 }, collar: { h: 0.021, pull: 0.93, top: 0.95 } },
     female: { neckW: 0.095, neckTop: 1.455, neckF: 1.365, neckB: 1.438, shX: 0.19, shY: 1.424, pitX: 0.25, pitY: 1.24, waistX: 0.238, hemX: 0.25, hemY: 0.88, midZ: 0.04, sleeve: { len: 0.2, hem: 0.17, cap: 0.11 }, collar: { h: 0.017, pull: 0.93, top: 0.95 } },
   },
+  tank: {
+    male: { neckW: 0.106, neckTop: 1.466, neckF: 1.318, neckB: 1.408, shX: 0.158, shY: 1.452, pitX: 0.256, pitY: 1.222, hook: 0.6, hemX: 0.262, hemY: 0.87, collar: { h: 0.0125, pull: 0.94, top: 0.97 } },
+    female: { neckW: 0.1, neckTop: 1.446, neckF: 1.29, neckB: 1.38, shX: 0.14, shY: 1.436, pitX: 0.232, pitY: 1.24, hook: 0.6, waistX: 0.215, hemX: 0.24, hemY: 0.89, midZ: 0.04, collar: { h: 0.0115, pull: 0.94, top: 0.97 } },
+  },
+  long: {
+    male: { neckW: 0.096, neckTop: 1.472, neckF: 1.4, neckB: 1.454, shX: 0.21, shY: 1.432, pitX: 0.272, pitY: 1.236, hemX: 0.268, hemY: 0.86, sleeve: { len: 0.565, hem: 0.105, cap: 0.115, cuff: { h: 0.035, pull: 0.86 } }, collar: { h: 0.021, pull: 0.93, top: 0.95 } },
+    female: { neckW: 0.094, neckTop: 1.455, neckF: 1.372, neckB: 1.438, shX: 0.188, shY: 1.424, pitX: 0.246, pitY: 1.242, waistX: 0.232, hemX: 0.248, hemY: 0.88, midZ: 0.04, sleeve: { len: 0.545, hem: 0.095, cap: 0.11, cuff: { h: 0.03, pull: 0.86 } }, collar: { h: 0.017, pull: 0.93, top: 0.95 } },
+  },
+  crew: {
+    male: { neckW: 0.1, neckTop: 1.476, neckF: 1.392, neckB: 1.454, shX: 0.226, shY: 1.428, pitX: 0.302, pitY: 1.212, hemX: 0.292, hemY: 0.9, depth: 0.22, sleeve: { len: 0.55, hem: 0.128, cap: 0.105, cuff: { h: 0.06, pull: 0.68 } }, collar: { h: 0.027, pull: 0.9, top: 0.93 }, band: { h: 0.055, pull: 0.86 } },
+    female: { neckW: 0.098, neckTop: 1.46, neckF: 1.37, neckB: 1.442, shX: 0.206, shY: 1.42, pitX: 0.282, pitY: 1.214, hemX: 0.275, hemY: 0.915, depth: 0.22, midZ: 0.04, sleeve: { len: 0.525, hem: 0.12, cap: 0.1, cuff: { h: 0.055, pull: 0.68 } }, collar: { h: 0.024, pull: 0.9, top: 0.93 }, band: { h: 0.05, pull: 0.86 } },
+  },
+  bra: {
+    male: { neckW: 0.1, neckTop: 1.46, neckF: 1.33, neckB: 1.37, shX: 0.142, shY: 1.45, pitX: 0.215, pitY: 1.235, hook: 0.7, hemX: 0.205, hemY: 1.175, collar: { h: 0.0105, pull: 0.93, top: 0.98 }, band: { h: 0.03, pull: 0.9 } },
+    female: { neckW: 0.095, neckTop: 1.442, neckF: 1.3, neckB: 1.35, shX: 0.132, shY: 1.432, pitX: 0.21, pitY: 1.235, hook: 0.7, hemX: 0.188, hemY: 1.16, midZ: 0.05, collar: { h: 0.0105, pull: 0.93, top: 0.98 }, band: { h: 0.03, pull: 0.9 } },
+  },
   pants: {
-    male: { waistY: 0.955, waistF: 0.215, waistB: 0.225, hipY: 0.85, hipF: 0.243, hipB: 0.262, crotchY: 0.775, extF: 0.045, extB: 0.1, more: 0.012, thigh: 0.142, knee: 0.112, kneeY: 0.47, hem: 0.098, hemY: 0.045, waistband: { h: 0.038, pull: 1 } },
-    female: { waistY: 1.0, waistF: 0.205, waistB: 0.215, hipY: 0.85, hipF: 0.25, hipB: 0.268, crotchY: 0.745, extF: 0.042, extB: 0.1, more: 0.012, thigh: 0.14, knee: 0.105, kneeY: 0.46, hem: 0.092, hemY: 0.05, midZ: 0.025, waistband: { h: 0.036, pull: 0.985 } },
+    male: { waistY: 0.95, waistF: 0.213, waistB: 0.223, hipY: 0.85, hipF: 0.243, hipB: 0.262, crotchY: 0.79, extF: 0.045, extB: 0.1, more: 0.012, thigh: 0.142, knee: 0.1, kneeY: 0.47, hem: 0.089, hemY: 0.05, waistband: { h: 0.038, pull: 1 } },
+    female: { waistY: 0.995, waistF: 0.206, waistB: 0.216, hipY: 0.85, hipF: 0.25, hipB: 0.268, crotchY: 0.762, extF: 0.042, extB: 0.1, more: 0.012, thigh: 0.14, knee: 0.095, kneeY: 0.46, hem: 0.084, hemY: 0.055, midZ: 0.025, waistband: { h: 0.036, pull: 0.985 } },
+  },
+  shorts: {
+    male: { waistY: 0.95, waistF: 0.222, waistB: 0.232, hipY: 0.85, hipF: 0.255, hipB: 0.275, crotchY: 0.785, extF: 0.048, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.47, hem: 0.16, hemY: 0.61, waistband: { h: 0.036, pull: 0.94, rib: 1 } },
+    female: { waistY: 0.99, waistF: 0.21, waistB: 0.22, hipY: 0.85, hipF: 0.262, hipB: 0.282, crotchY: 0.757, extF: 0.045, extB: 0.1, more: 0.014, thigh: 0.158, knee: 0.15, kneeY: 0.46, hem: 0.164, hemY: 0.655, midZ: 0.025, waistband: { h: 0.036, pull: 0.93, rib: 1 } },
+  },
+  joggers: {
+    male: { waistY: 0.95, waistF: 0.225, waistB: 0.235, hipY: 0.85, hipF: 0.258, hipB: 0.278, crotchY: 0.778, extF: 0.048, extB: 0.105, more: 0.014, thigh: 0.158, knee: 0.122, kneeY: 0.47, hem: 0.105, hemY: 0.115, waistband: { h: 0.042, pull: 0.9, rib: 1 }, cuff: { h: 0.058, pull: 0.62 } },
+    female: { waistY: 0.99, waistF: 0.215, waistB: 0.225, hipY: 0.85, hipF: 0.264, hipB: 0.284, crotchY: 0.75, extF: 0.045, extB: 0.105, more: 0.014, thigh: 0.156, knee: 0.118, kneeY: 0.46, hem: 0.1, hemY: 0.115, midZ: 0.025, waistband: { h: 0.042, pull: 0.88, rib: 1 }, cuff: { h: 0.055, pull: 0.6 } },
+  },
+  leggings: {
+    male: { waistY: 0.965, waistF: 0.19, waistB: 0.2, hipY: 0.85, hipF: 0.215, hipB: 0.235, crotchY: 0.835, extF: 0.035, extB: 0.075, more: 0.008, thigh: 0.122, knee: 0.076, kneeY: 0.49, hem: 0.05, hemY: 0.085, waistband: { h: 0.045, pull: 0.97 } },
+    female: { waistY: 1.0, waistF: 0.182, waistB: 0.192, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.803, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.077, kneeY: 0.48, hem: 0.046, hemY: 0.085, midZ: 0.025, waistband: { h: 0.055, pull: 0.97 } },
+  },
+  swim: {
+    male: { waistY: 0.925, waistF: 0.194, waistB: 0.204, hipY: 0.85, hipF: 0.217, hipB: 0.237, crotchY: 0.832, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.1, kneeY: 0.49, hem: 0.127, hemY: 0.785, lift: 0.016, waistband: { h: 0.03, pull: 0.97 } },
+    female: { waistY: 0.93, waistF: 0.192, waistB: 0.202, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.8, extF: 0.032, extB: 0.075, more: 0.008, thigh: 0.126, knee: 0.1, kneeY: 0.48, hem: 0.13, hemY: 0.765, lift: 0.016, midZ: 0.025, waistband: { h: 0.024, pull: 0.97 } },
   },
 };
-export const MAKE = { tee: top, pants: bottom };
+export const MAKE = { tee: top, tank: top, long: top, crew: top, bra: top, pants: bottom, shorts: bottom, joggers: bottom, leggings: bottom, swim: bottom };

@@ -22,7 +22,7 @@ export function bake(name, figure, h = 0.013, log = () => {}, watch = () => {}) 
   const stretch = () => { let m = 0, mx = 0; for (let i = 0; i < L.EL.length; i++) { const a = L.E[i * 2] * 3, b = L.E[i * 2 + 1] * 3, d = Math.hypot(S.X[a] - S.X[b], S.X[a + 1] - S.X[b + 1], S.X[a + 2] - S.X[b + 2]) / L.EL[i]; m += d; mx = Math.max(mx, d); } return [m / L.EL.length, mx].map((x) => +x.toFixed(3)); };
   log(name, figure, 'points', n, 'tris', G.tris.length / 3, 'start', stretch());
   watch('start', S, G, rig); S.drag = 0.8; for (let i = 0; i < 400; i++) { S.step(collider, { grip: 0, gravity: pat.hold ? 0 : 1 }); if (i === 60) watch('60', S, G, rig); } watch('sewn', S, G, rig);
-  if (pat.hold) { S.hold = new Float32Array(n); G.weld.forEach((w, i) => { if (pat.hold(pat.panels[G.pan[i]].name)) S.hold[w] = 1; }); } log('sewn', stretch());
+  if (pat.hold) { S.hold = new Float32Array(n); G.weld.forEach((w, i) => { if (pat.hold(pat.panels[G.pan[i]].name)) S.hold[w] = 1; }); S.anchor = S.X.slice(); } log('sewn', stretch());
   S.drag = 0.98; for (let i = 0; i < 1500; i++) S.step(collider, { grip: 0.08 }); S.drag = 0.93; const t = Date.now(); for (let i = 0; i < 300; i++) S.step(collider); log('settled', stretch(), 'ms per step', (Date.now() - t) / 300);
   return { G, S, L, collider, rig, pat, X: S.X };
 }

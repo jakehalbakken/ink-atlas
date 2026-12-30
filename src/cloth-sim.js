@@ -104,7 +104,7 @@ export function createCloth(def) {
   const touch = new Uint8Array(n);
   const S = {
     ...def, X, V, near, touch,
-    stiff: 1, squeeze: 0.35, bend: 0.12, drag: 0.94, grip: 0.35, fall: 2.5e-5, pad: null, hold: null, // hold: points that never slide where they touch (a waistband)
+    stiff: 1, squeeze: 0.35, bend: 0.12, drag: 0.94, grip: 0.35, fall: 2.5e-5, pad: null, hold: null, anchor: null, // hold: points kept near their anchor (a waistband)
   };
   S.start = (pos, seeds) => { X.set(pos); V.fill(0); near.set(seeds); };
   // one step: move, hold the pattern's lengths, stay off the skin
@@ -135,7 +135,7 @@ export function createCloth(def) {
   // Keep every point off the skin, and let it drag a little where it touches. V holds the
   // positions at the start of the step here.
   S.contact = (body, grip) => {
-    const { P, N, links: { off, list, tOff, tris }, index } = body, { gap, pad, hold } = S;
+    const { P, N, links: { off, list, tOff, tris }, index } = body, { gap, pad, hold, anchor } = S;
     for (let i = 0; i < n; i++) {
       const o = i * 3; if (X[o + 1] < 0.003) X[o + 1] = 0.003; // the floor
       let x = X[o], y = X[o + 1], z = X[o + 2], v = near[i], p = v * 3;
@@ -145,10 +145,7 @@ export function createCloth(def) {
         if (nv === v) break; v = nv;
       }
       near[i] = v; p = v * 3; touch[i] = 0;
-      if (hold && hold[i]) { // held points keep their place over the skin even where they stand off it
-        const hx = N[p], hy = N[p + 1], hz = N[p + 2], sx = X[o] - V[o], sy = X[o + 1] - V[o + 1], sz = X[o + 2] - V[o + 2], a = sx * hx + sy * hy + sz * hz, k = hold[i];
-        x -= (sx - hx * a) * k; y -= (sy - hy * a) * k; z -= (sz - hz * a) * k; X[o] = x; X[o + 1] = y; X[o + 2] = z;
-      }
+      if (hold && hold[i]) { const k = hold[i] * 0.3; x += (anchor[o] - x) * k; y += (anchor[o + 1] - y) * k; z += (anchor[o + 2] - z) * k; X[o] = x; X[o + 1] = y; X[o + 2] = z; }
       const want = pad ? Math.max(gap[i], pad[v] + gap[i]) : gap[i];
       if ((x - P[p]) * N[p] + (y - P[p + 1]) * N[p + 1] + (z - P[p + 2]) * N[p + 2] > want + 0.012) continue;
       // nearest point on the triangles round it, with the normal blended across
