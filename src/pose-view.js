@@ -43,7 +43,7 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
   geo.setIndex(bodyGeo.index);
   const { mat, uniforms } = createSkin(geo, skinMat.color.clone());
 
-  let target = null;          // rotations being shown (after any blend), null = standing
+  let bones = null, target = null;          // rotations being shown (after any blend), null = standing
   let key = 'neutral';         // catalog key of the chosen still, or 'motion' / 'custom'
   let version = 0, built = -1, rig = null, rigFor = null, lastDrop = 0;
   let blend = null, blendTimer = 0;
@@ -77,7 +77,7 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
   // Bring the posed body up to date. Cheap when nothing changed.
   function ensure() {
     if (!target || built === version) return;
-    const r = rest(), posed = skinPose(r, target, { muscle: state().muscle ?? 0.5 }).positions;
+    const r = rest(), skinned = skinPose(r, target, { muscle: state().muscle ?? 0.5 }), posed = skinned.positions; bones = skinned.transforms;
     // Keep the lowest point on the floor, so a squat or a knee lift stands on a foot.
     let low = Infinity, restLow = Infinity;
     for (let i = 1; i < posed.length; i += 3) { if (posed[i] < low) low = posed[i]; if (r.positions[i] < restLow) restLow = r.positions[i]; }
@@ -164,6 +164,8 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
     get version() { return version; },
     // how far the posed body was lifted to keep its lowest point on the floor
     get drop() { if (!target) return 0; ensure(); return lastDrop; },
+    // the skeleton's moves behind the posed body, for the clothes (null while standing)
+    get transforms() { if (!target) return null; ensure(); return bones; },
     set speed(v) { motion.speed = v; },
     invalidate() { if (target) changed(); else version++; },
     choose, play, pause, scrub,

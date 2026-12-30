@@ -4,6 +4,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { createRestRig, POSE_BONES, boneWeightSum } from '../../src/pose.js';
 import { INDEX, COUNTS } from '../../src/mesh.js';
 import { createCollider, createCloth, clothLinks, seedNearest, normals } from '../../src/cloth-sim.js';
+import { packGarment } from '../../src/garment.js';
 import { sew } from './sew.mjs'; import { MAKE, CUTS } from './patterns.mjs';
 export const BODY_TRIS = Int32Array.from(INDEX.filter((_, i) => { const t = i - i % 3; return INDEX[t] < COUNTS.body && INDEX[t + 1] < COUNTS.body && INDEX[t + 2] < COUNTS.body; }));
 const below = (roots) => { const out = [], keep = new Set(); POSE_BONES.forEach((b, i) => { if (roots.includes(b.name) || keep.has(b.parent)) { keep.add(i); out.push(b.name); } }); return boneWeightSum(out); };
@@ -25,7 +26,17 @@ export function bake(name, figure, h = 0.013, log = () => {}, watch = () => {}) 
   S.drag = 0.98; for (let i = 0; i < 1500; i++) S.step(collider, { grip: 0.08 }); S.drag = 0.93; const t = Date.now(); for (let i = 0; i < 300; i++) S.step(collider); log('settled', stretch(), 'ms per step', (Date.now() - t) / 300);
   return { G, S, L, collider, rig, pat, X: S.X };
 }
+// What the app reads: positions and pattern in fifths of a hundredth of a millimetre steps.
+export function pack(name, figure, r) {
+  const { G, S, pat } = r, scale = 5e-5, edges = Object.entries(G.edgeVerts);
+  return packGarment({ name, figure, n: G.n, scale, panels: pat.panels.map((p) => ({ name: p.name, part: p.part, ...(p.rib ? { rib: 1 } : {}), ...(pat.hold && pat.hold(p.name) ? { hold: 1 } : {}) })), edges: edges.map(([k, v]) => [k, v.length]), open: pat.open || [] }, {
+    x: Int16Array.from(S.X, (v) => Math.round(v / scale)), uv: Int16Array.from(G.uv.flat(), (v) => Math.round(v / scale)), weld: Uint16Array.from(G.weld), tris: Uint16Array.from(G.rtris), near: Uint16Array.from(S.near), pan: Uint8Array.from(G.pan), edge: Uint16Array.from(edges.flatMap(([, v]) => v)),
+  });
+}
 if (import.meta.url === 'file://' + process.argv[1]) {
   const out = process.argv[2]; mkdirSync(out, { recursive: true });
-  for (const a of process.argv.slice(3)) { const [name, fig] = a.split(':'); const r = bake(name, fig || 'male', 0.013, console.log); writeFileSync(`${out}/${name}-${fig || 'male'}.json`, JSON.stringify({ X: Array.from(r.X, (x) => +x.toFixed(5)), T: r.G.tris, B: Array.from(r.rig.positions.slice(0, COUNTS.body * 3), (x) => +x.toFixed(5)), I: Array.from(BODY_TRIS) })); }
+  for (const a of process.argv.slice(3)) for (const fig of a.includes(':') ? [a.split(':')[1]] : ['male', 'female']) {
+    const name = a.split(':')[0], r = bake(name, fig, undefined, console.log), file = pack(name, fig, r); writeFileSync(`${out}/${name}-${fig}.bin`, file); console.log('  ', (file.length / 1024).toFixed(0) + ' KB');
+    if (process.env.JSON_OUT) writeFileSync(`${process.env.JSON_OUT}/${name}-${fig}.json`, JSON.stringify({ X: Array.from(r.X, (x) => +x.toFixed(5)), T: r.G.tris, B: Array.from(r.rig.positions.slice(0, COUNTS.body * 3), (x) => +x.toFixed(5)), I: Array.from(BODY_TRIS) }));
+  }
 }

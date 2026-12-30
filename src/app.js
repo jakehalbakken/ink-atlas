@@ -57,7 +57,8 @@ import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName
 import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
 import { createPoseView, posedDecalPositions } from './pose-view.js';
-import { createClothes, TOPS, BOTTOMS, HAIR, coverage as clothesCoverage } from './clothes.js';
+import { createClothes, TOPS, BOTTOMS, coverage as clothesCoverage } from './clothes.js';
+import { loadGarment } from './garment-files.js';
 import { OUTFITS, visibilityText, sittingWear } from './visibility.js';
 import { sizeLikeText } from './size-like.js';
 import { planMessage } from './plan-text.js';
@@ -339,7 +340,8 @@ let floorShadow = null;
 const decalGroup = new THREE.Group(); scene.add(decalGroup);
 const areolaSize = () => { const fem = state.figure === 'female' ? 1 : state.figure === 'male' ? 0 : 0.5; return (0.0155 + 0.006 * fem) * (1 + 0.35 * ((state.fit && state.fit.nippleSize) || 0)); };
 poseView = createPoseView({ THREE, bodyMesh: body, bodyGeo, skinMat, state: () => state, areola: areolaSize, onChange: () => { needsRender = true; if (typeof renderPose === 'function') renderPose(); } });
-const clothes = createClothes({ THREE, bodyGeo, scene, rig: () => poseView.restRig(), posed: () => (poseView.active ? (poseView.ensure(), poseView.geometry) : null) });
+const clothes = createClothes({ THREE, bodyGeo, scene, rig: () => poseView.restRig(), posed: () => (poseView.active ? (poseView.ensure(), poseView.geometry) : null),
+  transforms: () => ({ list: poseView.transforms, drop: poseView.drop }), figure: () => state.figure, load: loadGarment, onChange: () => { needsRender = true; if (typeof renderClothes === 'function') renderClothes(); } });
 const decals = {}; // id -> {mesh, outline, tex, texKey}
 
 /* ---------- camera rig ---------- */
@@ -3564,8 +3566,10 @@ function hidePlanned() {
   return () => { for (const [m, v] of off) m.visible = v; };
 }
 function posedInk() { return poseView.active ? Object.values(decals).flatMap((d) => [d.mesh, d.outline]) : []; }
+let clothesWere = false;
+function clothesSettled() { clothesWere = false; if (!$('#clothesPop').hidden) renderClothes(); }
 function drawFrame() {
-  clothes.sync(shapeKey, poseView.version); if (selfV.mode === 'seen') selfSeenSync();
+  if (clothes.sync(shapeKey, poseView.version)) { needsRender = true; clothesWere = true; } else if (clothesWere) clothesSettled(); if (selfV.mode === 'seen') selfSeenSync();
   const eyes = selfV.mode === 'eyes', put = eyes ? selfHideHead() : null;
   try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk()); } finally { if (put) put(); }
 }
@@ -3620,12 +3624,12 @@ renderPose();
 // Everyday clothes drawn over the body, to see which tattoos show. Only for looking: not saved.
 {
   const fill = (host, list, part) => { for (const [k, label] of Object.entries(list)) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.dataset[part] = k; b.textContent = label; $(host).append(b); } };
-  fill('#clothesTop', TOPS, 'top'); fill('#clothesBottom', BOTTOMS, 'bottom'); fill('#clothesHair', HAIR, 'hair');
+  fill('#clothesTop', TOPS, 'top'); fill('#clothesBottom', BOTTOMS, 'bottom');
 }
-function clothesLabel() { const c = clothes.choice, parts = []; if (c.top !== 'none') parts.push(TOPS[c.top]); if (c.bottom !== 'none') parts.push(BOTTOMS[c.bottom]); if (c.hair !== 'none') parts.push('hair'); return parts.join(' + '); }
+function clothesLabel() { const c = clothes.choice, parts = []; if (c.top !== 'none') parts.push(TOPS[c.top]); if (c.bottom !== 'none') parts.push(BOTTOMS[c.bottom]); return parts.join(' + '); }
 // Which visible tattoos the clothes hide, partly hide or leave showing.
 function clothesReport() {
-  const c = clothes.choice; if (c.top === 'none' && c.bottom === 'none' && c.hair === 'none') return null;
+  const c = clothes.choice; if (c.top === 'none' && c.bottom === 'none') return null;
   const out = { covered: [], partly: [], showing: [] };
   for (const t of state.tattoos) {
     if (t.hidden) continue; const d = decals[t.id]; const sup = d && d.mesh.geometry.userData.supports;
@@ -3639,16 +3643,14 @@ function renderClothes() {
   $('#clothesBtn').setAttribute('aria-expanded', String(!$('#clothesPop').hidden));
   document.querySelectorAll('#clothesTop [data-top]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.top === c.top)));
   document.querySelectorAll('#clothesBottom [data-bottom]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bottom === c.bottom)));
-  document.querySelectorAll('#clothesHair [data-hair]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hair === c.hair)));
   const r = clothesReport(), list = (a) => a.join(', ');
   $('#clothesShow').textContent = !r ? '' : !state.tattoos.some((t) => !t.hidden) ? 'Add a tattoo to see whether it shows.' :
     [r.covered.length ? 'Covered: ' + list(r.covered) + '.' : 'Nothing fully covered.', r.partly.length ? 'Partly showing: ' + list(r.partly) + '.' : '', r.showing.length ? 'Showing: ' + list(r.showing) + '.' : ''].filter(Boolean).join(' ');
 }
-function setClothes(next) { clothes.set(next); clothes.sync(shapeKey, poseView.version); needsRender = true; renderClothes(); }
+function setClothes(next) { const p = clothes.set(next); needsRender = true; renderClothes(); return p; }
 $('#clothesBtn').addEventListener('click', () => { cancelGesture(); toggle('#posePop', false); toggle('#lightPop', false); toggle('#bodyPop', false); toggle('#agePop', false); toggle('#clothesPop'); renderClothes(); });
 $('#clothesTop').addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (b) setClothes({ top: b.dataset.top }); });
 $('#clothesBottom').addEventListener('click', (e) => { const b = e.target.closest('[data-bottom]'); if (b) setClothes({ bottom: b.dataset.bottom }); });
-$('#clothesHair').addEventListener('click', (e) => { const b = e.target.closest('[data-hair]'); if (b) setClothes({ hair: b.dataset.hair }); });
 renderClothes();
 
 /* ---------- aging: how the ink looks after some years (view only, not saved) ---------- */
@@ -9632,7 +9634,7 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
     const r = {}; for (const k of Object.keys(spots)) { r[k] = withHair[k]; r[k + 'Plain'] = plain[k]; } return r;
   }, compareLast: () => compareLast, agingLast: () => agingLast, posesLast: () => posesLast,
   aging: () => agingYears, setAging: (y) => setAging(y),
-  clothes: () => ({ ...clothes.choice, report: clothesReport(), meshes: clothes.meshes().map((m) => ({ visible: m.visible, tris: m.geometry.index ? m.geometry.index.count / 3 : 0 })) }), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version); const [top, bottom, hair] = clothes.meshes().map((m) => { const g = m.geometry; if (!g.index) return null; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom, hair }; },
+  clothes: () => ({ ...clothes.choice, report: clothesReport(), busy: clothes.busy(), meshes: clothes.meshes().map((m) => ({ visible: !!m && m.visible, tris: m ? m.geometry.index.count / 3 : 0 })) }), clothesReady: () => !clothes.busy(), clothColour: (slot, id) => { clothes.setColour(slot, id); needsRender = true; }, clothesWorn: () => clothes.worn(), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version, Infinity); const [top, bottom] = clothes.meshes().map((m) => { if (!m) return null; const g = m.geometry; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom }; },
   pose: () => ({ active: poseView.active, key: poseView.key, settled: poseView.settled(), ...poseView.motion }), setPose: (k) => { poseView.choose(k); renderPose(); }, setPoseRotations: (r) => { poseView.setCustom(r, { animate: false }); renderPose(); }, scrubMotion: (kind, phase) => { poseView.scrub(phase, kind); renderPose(); }, viewSpot: (id) => viewSpot(state.tattoos.find((t) => t.id === id)), hitBody: (x, y) => { const h = hitBody(x, y); return h && { point: h.point.toArray(), normal: h.normal.toArray(), faceIndex: h.faceIndex, bary: h.barycoord ? h.barycoord.toArray() : null }; }, findFace: async (url) => { const { findFace } = await import('./face.js'); const img = new Image(); img.src = url; await img.decode(); const lm = await findFace(img); return lm && lm.map((p) => [p.x, p.y, p.z]); }, posedGeometry: () => poseView.geometry, setBeforeAfterSplit: (v) => beforeAfter.setSplit(v),
   glInfo: () => { const v = renderer.getSize(new THREE.Vector2()); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lines: renderer.info.render.lines, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: renderer.getPixelRatio(), w: v.x, h: v.y, objs: (() => { let n = 0; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isLine || o.isPoints)) n++; }); return n; })() }; },
   freeArea: () => freeArea(), inkReads: () => ({ gap: gapReads, art: artInkReads, pairs: gapPairs, geo: geoBuilds, rays: startTriRays, limbs: limbPrepStats.builds, warmed: inkWarmDone, pts: inkPtBuilds, gaps: gapRuns, measures: measureAllRuns }), decalGeo: (id) => { const d = decals[id], g = d && d.mesh.geometry; return g ? { p: Array.from(g.attributes.position.array), uv: Array.from(g.attributes.uv.array) } : null; }, rebuildFresh: (w = 3) => { if (w & 1) startTriCache.clear(); if (w & 2) limbPrepReset(); shapeKey++; syncDecals(); }, inkPts: (id) => { const t = state.tattoos.find((q) => q.id === id), a = t && inkPoints(t); return a ? [...a] : null; }, pixelAt: (x, y) => { drawFrame(); const gl = renderer.getContext(), r = renderer.getPixelRatio(), out = new Uint8Array(4); gl.readPixels(Math.round(x * r), Math.round(canvas.height - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }, updateReady: onUpdateReady, updatePending: () => updateReady, awayForUpdate: (ms) => { awayForUpdate = ms; }, settled: () => booted && !camMoving && Math.abs(goalInset - curInset) <= 0.5 && ['phi','r','tx','ty','tz'].every((k) => Math.abs(goal[k] - cur[k]) < 1e-3) && Math.abs(wrapAngle(goal.theta - cur.theta)) < 1e-3 && Math.abs(wrapAngle((goal.roll || 0) - (cur.roll || 0))) < 1e-3, inkIdsAt, selected:()=>selectedId, cur, goal, importBackup, importPainted, tapPlace:()=>tapPlaceId, liveGuides:()=>liveGuidePlan?{...structuredClone(liveGuidePlan),snapped:guideSnapApplied}:null, cameraUp:()=>camera.up.toArray(), cameraQuaternion:()=>camera.quaternion.toArray(), projectPoint:p=>screenOf(new V3(...p)),surfaceHit:(o,d)=>surfaceAt(new V3(...o),new V3(...d)),painting:()=>paint?paint.tris.size:0,
