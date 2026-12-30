@@ -179,7 +179,7 @@ function topology(){
   nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);vt[a].push(k);vt[b].push(k);vt[c].push(k);}
  return TOPO={NB,tri:Uint32Array.from(tri),nb:nb.map(x=>Uint32Array.from(x)),vt:vt.map(x=>Uint32Array.from(x))};
 }
-export const FLEX={base:.014,muscle:.03,from:.1,to:1.0,lo:.12,peak:.58,hi:.97,across:.9};
+export const FLEX={base:.016,muscle:.036,from:.1,to:1.0,lo:.17,peak:.6,hi:.96,across:3,shade:.8};
 export const ELBOW_MUSH={full:.09,reach:.16,steps:16,detail:.35,shade:3,lambda:.5,mu:-.53};
 function mushHinge(h,s,restP,P,{wu,wl},strength,soft){
  const {NB,tri,nb,vt}=topology();
@@ -250,6 +250,7 @@ export function skinPose(rest,rotations={},options={}){
  const sp=hinges.length&&!options.noSpread?spreadWeights(rest):null,hw0=hinges.length?weightsFor():null,hw=sp?sp.hw:hw0;
  const OFF=sp?sp.off:OFF0,IDS=sp?sp.ids:IDS0,W=sp?sp.ws:W0;
  // biceps: a rest-space bump on the front of the upper arm, before skinning
+ let flexSoft=null;
  for(const {h,s} of hinges){
   if(!h.bulge||!s.dir)continue;
   // a flexed biceps: a rounded peak a little below the middle of the upper arm that rises gently from
@@ -263,10 +264,14 @@ export function skinPose(rest,rotations={},options={}){
    if(wu[v]<.3)continue;const o=v*3,p=[source[o],source[o+1],source[o+2]],ap=sub(p,s.A),along=dot(ap,s.u0)/s.upperLen;
    if(along<=FLEX.lo||along>=FLEX.hi)continue;
    const radial=sub(ap,s.u0.map(x=>x*along*s.upperLen)),r=len(radial);if(r<1e-5)continue;
-   const front=dot(radial,s.dir)/r;if(front<=0)continue;
+   // round the arm: full at the front of the biceps, easing to nothing at the back with no edge at the sides
+   // (a cut-off cosine left a crease running down each side of the arm)
+   const front=dot(radial,s.dir)/r,round=((1+front)/2)**FLEX.across;if(round<1e-3)continue;
    const g=along<FLEX.peak?Math.sin(Math.PI/2*(along-FLEX.lo)/(FLEX.peak-FLEX.lo))**2:Math.cos(Math.PI/2*(along-FLEX.peak)/(FLEX.hi-FLEX.peak))**2;
-   const f=amount*grow*g*front**FLEX.across*Math.min(1,wu[v]/.7);
+   const f=amount*grow*g*round*Math.min(1,wu[v]/.7);
    source[o]+=radial[0]/r*f;source[o+1]+=radial[1]/r*f;source[o+2]+=radial[2]/r*f;
+   // shade the swell as one smooth curve: the arm's coarse mesh lit flat facets across the peak
+   if(v<COUNTS.body){flexSoft??=new Float32Array(COUNTS.body);flexSoft[v]=Math.max(flexSoft[v],FLEX.shade*g*round*grow);}
   }
  }
  if(options.linear){
@@ -347,6 +352,7 @@ export function skinPose(rest,rotations={},options={}){
  }
  // the smoothing can ease a little skin back across the plane; the contact puts it back
  if(!options.noMush)contact();
+ if(flexSoft&&!options.noMush){if(!soft)soft=flexSoft;else for(let v=0;v<soft.length;v++)if(flexSoft[v]>soft[v])soft[v]=flexSoft[v];}
  finite(positions,'Posed positions');return {positions,transforms,soft};
 }
 /** Diagnostic invariants for build/test use; does not mutate geometry. */
