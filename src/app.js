@@ -3616,7 +3616,8 @@ function hidePlanned() {
 function posedInk() { return poseView.active ? Object.values(decals).flatMap((d) => [d.mesh, d.outline]) : []; }
 let clothesWere = false;
 // Pictures and videos change the pose or the shape and draw at once: the clothes settle first.
-scene.onBeforeRender = () => { if (exporting) clothes.sync(shapeKey, poseView.version, Infinity); };
+scene.onBeforeRender = () => { if (exporting) clothes.sync(shapeKey, poseView.version, Infinity); clothes.drawing(true); };
+scene.onAfterRender = () => clothes.drawing(false);
 function clothesSettled() { clothesWere = false; if (!$('#clothesPop').hidden) renderClothes(); }
 function drawFrame() {
   if (clothes.sync(shapeKey, poseView.version)) { needsRender = true; clothesWere = true; } else if (clothesWere) clothesSettled(); if (selfV.mode === 'seen') selfSeenSync();

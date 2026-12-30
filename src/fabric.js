@@ -64,8 +64,9 @@ export function createFabric({ THREE, look, g, colour, lift }) {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cuv;\nattribute vec4 cinfo;\nattribute float cshade;\nattribute vec2 cart;\nvarying vec2 vCart;\nvarying vec2 vCuv;\nvarying vec4 vCinfo;\nvarying float vCshade;\nuniform float uLift;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCuv = cuv; vCinfo = cinfo; vCshade = cshade; vCart = cart;')
-      // drawn as if a few millimetres nearer where it faces you, so skin never shows through it
-      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec3 cn = normalize(normalMatrix * objectNormal); float cf = dot(cn, normalize(-mvPosition.xyz)); vec4 cq = projectionMatrix * vec4(mvPosition.xyz * (1.0 - uLift * cinfo.w * smoothstep(-.4, -.15, cf) * (1.0 + 2.2 * smoothstep(.5, .1, cf)) / max(length(mvPosition.xyz), .02)), 1.0); gl_Position.z = cq.z / cq.w * gl_Position.w; }');
+      // all of it drawn as if a few millimetres nearer, so an edge never sinks into the skin and a
+      // top stays over a bottom; its inside a little further back, so a fold pressed into another never shows through
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ float cf = dot(normalize(normalMatrix * objectNormal), normalize(-mvPosition.xyz)); vec4 cq = projectionMatrix * vec4(mvPosition.xyz * (1.0 - (uLift - .014 * smoothstep(0.0, -.3, cf)) / max(length(mvPosition.xyz), .02)), 1.0); gl_Position.z = cq.z / cq.w * gl_Position.w; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCuv;\nvarying vec4 vCinfo;\nvarying float vCshade;\nvarying vec2 vCart;\n' + NOISE + SURFACE)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat cpx = length(fwidth(vCuv)) * .7;\nfloat clothH = clothHeight(vCuv, vCinfo, vCart, cpx);\ndiffuseColor.rgb *= clothTint; diffuseColor.rgb = mix(diffuseColor.rgb, uThread, clothInk);\ndiffuseColor.rgb *= gl_FrontFacing ? vCshade : .5 * vCshade;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gl_FrontFacing) { vec2 dH = vec2(dFdx(clothH), dFdy(clothH)) * smoothstep(.12, .45, abs(dot(normalize(normal), normalize(vViewPosition)))); normal = clothBump(-vViewPosition, normal, dH, faceDirection); }');
@@ -73,5 +74,8 @@ export function createFabric({ THREE, look, g, colour, lift }) {
   material.customProgramCacheKey = () => 'ink-fabric';
   const set = (c) => { material.color.setHex(c.hex); u.uFade.value = c.fade ?? 1; const l = material.color.getHSL({}).l; material.sheenColor.copy(material.color).lerp(new THREE.Color(0xffffff), 0.5).multiplyScalar(l < 0.1 ? 0.5 : 1); u.uHeather.value = c.heather || 0; u.uThread.value.copy(material.color); if (look.fabric === 'denim') u.uThread.value.setHex(c.thread ?? 0xb98a4e); else u.uThread.value.multiplyScalar(l < 0.12 ? 1.6 : 0.82); };
   set(colour);
-  return { material, setColour: set, artAt: (v, x, y, pan) => { if (!art) return; const [dx, dy] = art.at[pan]; v[0] = (x + dx) * art.scale; v[1] = (y + dy) * art.scale; }, dispose: () => { if (u.uArt.value) u.uArt.value.dispose(); material.dispose(); } };
+  // the cloth's depth alone, nearer still where it faces you and most where it turns away
+  const mask = new THREE.ShaderMaterial({ side: THREE.DoubleSide, colorWrite: false, uniforms: { uLift: { value: lift + 0.004 } },
+    vertexShader: 'uniform float uLift; void main(){ vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; float cf = dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)); vec4 cq = projectionMatrix * vec4(mvPosition.xyz * (1.0 - uLift * smoothstep(-.4, -.15, cf) * (1.0 + 2.2 * smoothstep(.5, .1, cf)) / max(length(mvPosition.xyz), .02)), 1.0); gl_Position.z = cq.z / cq.w * gl_Position.w; }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }' });
+  return { material, mask, setColour: set, artAt: (v, x, y, pan) => { if (!art) return; const [dx, dy] = art.at[pan]; v[0] = (x + dx) * art.scale; v[1] = (y + dy) * art.scale; }, dispose: () => { if (u.uArt.value) u.uArt.value.dispose(); material.dispose(); mask.dispose(); } };
 }

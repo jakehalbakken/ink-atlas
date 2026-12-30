@@ -51,10 +51,13 @@ export function smoothField(F, dim, { off, list }, passes, keep = 0.4) {
 
 /* ---------- skeleton weights: the skin under each point, spread along the cloth ---------- */
 const PER = 6;
-export function garmentBones(g) {
+// legs: how much of the thighs' own movement it takes on; the hips have the rest. A top hangs from the
+// body, so when the legs come up to sit its hem stays by the hips instead of folding up with them.
+export function garmentBones(g, legs = 1) {
   const n = g.n, nb = POSE_BONES.length, W = new Float32Array(n * nb), cache = new Map(), idx = Object.fromEntries(POSE_BONES.map((b, i) => [b.name, i]));
   const of = (v) => { let r = cache.get(v); if (!r) cache.set(v, (r = vertexBones(v).map(([b, w]) => [idx[b], w]))); return r; };
   for (let i = 0; i < n; i++) for (const [b, w] of of(g.near[i])) W[i * nb + b] += w;
+  if (legs < 1) { const thigh = new Set([idx['upperleg01.L'], idx['upperleg01.R']]); POSE_BONES.forEach((b, i) => { if (thigh.has(b.parent)) thigh.add(i); }); for (let i = 0; i < n; i++) for (const b of thigh) { const w = W[i * nb + b]; if (w) { W[i * nb + b] = w * legs; W[i * nb + idx.root] += w * (1 - legs); } } }
   // only the bones this garment meets
   const used = []; for (let b = 0; b < nb; b++) { for (let i = 0; i < n; i++) if (W[i * nb + b] > 0) { used.push(b); break; } }
   const U = used.length, F = new Float32Array(n * U); for (let i = 0; i < n; i++) for (let k = 0; k < U; k++) F[i * U + k] = W[i * nb + used[k]];
@@ -115,12 +118,14 @@ export function drawMesh(g) {
   let m = n; for (const e of edges.values()) e.id = m++;
   const sOff = new Int32Array(m + 1), sI = [], sW = [], rim = Array.from({ length: n }, () => null);
   for (const e of edges.values()) if (e.op.length === 1) { (rim[e.a] = rim[e.a] || []).push(e.b); (rim[e.b] = rim[e.b] || []).push(e.a); }
+  // seams: one smooth line through the sewn edges, whatever the cloth beside them does
+  const sewn = seamLinks(g), stitched = new Set(); for (let v = 0; v < n; v++) if (sewn[v]) for (const u of sewn[v]) stitched.add(eKey(v, u));
   for (let v = 0; v < n; v++) {
-    if (rim[v]) { sI.push(v, ...rim[v]); sW.push(0.75, ...rim[v].map(() => 0.25 / rim[v].length)); } else {
+    if (rim[v]) { sI.push(v, ...rim[v]); sW.push(0.75, ...rim[v].map(() => 0.25 / rim[v].length)); } else if (sewn[v] && sewn[v].length === 2) { sI.push(v, ...sewn[v]); sW.push(0.5, 0.25, 0.25); } else {
       const k = g.links.off[v + 1] - g.links.off[v], b = (0.625 - (0.375 + 0.25 * Math.cos(2 * Math.PI / k)) ** 2) / k; sI.push(v); sW.push(1 - k * b); for (let q = g.links.off[v]; q < g.links.off[v + 1]; q++) { sI.push(g.links.list[q]); sW.push(b); }
     } sOff[v + 1] = sI.length;
   }
-  for (const e of edges.values()) { if (e.op.length === 2) { sI.push(e.a, e.b, ...e.op); sW.push(0.375, 0.375, 0.125, 0.125); } else { sI.push(e.a, e.b); sW.push(0.5, 0.5); } sOff[e.id + 1] = sI.length; }
+  for (const e of edges.values()) { if (e.op.length === 2 && !stitched.has(eKey(e.a, e.b))) { sI.push(e.a, e.b, ...e.op); sW.push(0.375, 0.375, 0.125, 0.125); } else { sI.push(e.a, e.b); sW.push(0.5, 0.5); } sOff[e.id + 1] = sI.length; }
   // panel vertices and their midpoints
   const P = Array.from(weld), uvs = Array.from(uv), pans = Array.from(pan), mids = new Map(), idx = [];
   const mid = (a, b) => { const q = a < b ? a + '_' + b : b + '_' + a; let i = mids.get(q); if (i === undefined) { i = P.length; mids.set(q, i); P.push(edges.get(eKey(weld[a], weld[b])).id); uvs.push((uv[a * 2] + uv[b * 2]) / 2, (uv[a * 2 + 1] + uv[b * 2 + 1]) / 2); pans.push(pan[a]); } return i; };
@@ -129,6 +134,25 @@ export function drawMesh(g) {
   const open = []; for (let t = 0; t < rt.length; t += 3) for (let k = 0; k < 3; k++) { const a = rt[t + k], b = rt[t + (k + 1) % 3]; if (edges.get(eKey(weld[a], weld[b])).op.length === 1) { const x = mid(a, b); open.push(a, x, x, b); } }
   const fine = Int32Array.from(idx, (i) => P[i]);
   return { m, sOff, sI: Int32Array.from(sI), sW: Float32Array.from(sW), of: Int32Array.from(P), uv: Float32Array.from(uvs), pan: Uint8Array.from(pans), index: Uint32Array.from(idx), fine, open: Int32Array.from(open), links: pointLinks(fine, m) };
+}
+// For each cloth point on a seam, the points next to it along that seam (null off the seams).
+export function seamLinks(g) {
+  const out = Array.from({ length: g.n }, () => null), count = new Map(), key = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a);
+  for (let t = 0; t < g.tris.length; t += 3) for (let k = 0; k < 3; k++) { const q = key(g.tris[t + k], g.tris[t + (k + 1) % 3]); count.set(q, (count.get(q) || 0) + 1); }
+  for (const vs of Object.values(g.edgeVerts)) for (let k = 1; k < vs.length; k++) {
+    const a = g.weld[vs[k - 1]], b = g.weld[vs[k]]; if (a === b || count.get(key(a, b)) !== 2) continue; // open edges are hems
+    for (const [p, q] of [[a, b], [b, a]]) { if (!out[p]) out[p] = []; if (!out[p].includes(q)) out[p].push(q); }
+  }
+  return out;
+}
+// Even out the wobble of each seam along the cloth (never in or out of it), a few passes.
+export function straightenSeams(seams, X, N, out, passes = 4) {
+  out.set(X); const L = seams, step = new Float32Array(L.length * 3);
+  for (let p = 0; p < passes; p++) {
+    L.forEach(([v, a, b], k) => { const o = v * 3, i = a * 3, j = b * 3; let x = (out[i] + out[j]) / 2 - out[o], y = (out[i + 1] + out[j + 1]) / 2 - out[o + 1], z = (out[i + 2] + out[j + 2]) / 2 - out[o + 2]; const d = x * N[o] + y * N[o + 1] + z * N[o + 2]; step[k * 3] = x - d * N[o]; step[k * 3 + 1] = y - d * N[o + 1]; step[k * 3 + 2] = z - d * N[o + 2]; });
+    L.forEach(([v], k) => { for (let d = 0; d < 3; d++) out[v * 3 + d] += step[k * 3 + d] * 0.6; });
+  }
+  return out;
 }
 export function refine(d, X, out) { const { sOff, sI, sW, m } = d; for (let v = 0; v < m; v++) { let x = 0, y = 0, z = 0; for (let k = sOff[v]; k < sOff[v + 1]; k++) { const i = sI[k] * 3, w = sW[k]; x += X[i] * w; y += X[i + 1] * w; z += X[i + 2] * w; } out[v * 3] = x; out[v * 3 + 1] = y; out[v * 3 + 2] = z; } return out; }
 

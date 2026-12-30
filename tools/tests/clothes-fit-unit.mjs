@@ -8,6 +8,7 @@ import * as THREE from 'three';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'getImageData' || k === 'createImageData' ? (a, b, w, h) => ({ data: new Uint8ClampedArray((w || a) * (h || b) * 4), width: w || a, height: h || b }) : k === 'measureText' ? () => ({ width: 1 }) : /^create.*Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) };
 const { createClothes, coverage, TOPS, BOTTOMS } = await import('../../src/clothes.js');
+const { skinVeil } = await import('../../src/skin.js');
 const { createRestRig, skinPose } = await import('../../src/pose.js');
 const { catalogRotations } = await import('../../src/pose-catalog.js');
 const { normals } = await import('../../src/cloth-sim.js'); const { INDEX, COUNTS } = await import('../../src/mesh.js');
@@ -29,6 +30,10 @@ for (const [slot, name] of names) for (const [figure, s] of SHAPES) {
     assert.ok(far / L.length < worst[0], line); assert.ok(under / w.g.n < worst[1], line);
   };
   assert.equal(C.sync('a', 0, Infinity), false, 'settles'); check('standing', [0.02, 0.02]);
+  { // skin is set back only well inside the clothes, and only while the main scene is drawn
+    const V = geo.attributes.veil.array; let full = 0; for (let v = 0; v < COUNTS.body; v++) { assert.ok(V[v] >= 0 && V[v] <= 1 && (!V[v] || C.covered(v)), `${name}: only covered skin is set back`); if (V[v] === 1) full++; } assert.ok(full > 100, `${name}: ${full} skin points well inside`);
+    C.drawing(true); assert.ok(skinVeil.value > 0); C.drawing(false); assert.equal(skinVeil.value, 0); C.bare(() => { C.drawing(true); assert.equal(skinVeil.value, 0, 'bare skin is drawn as it is'); }); C.drawing(false);
+  }
   if (std && ['tank', 'tee', 'long', 'shorts', 'pants'].includes(name)) {
     const c = coverage(rig.positions, rig.joints, slot === 'top' ? name : 'none', slot === 'bottom' ? name : 'none')[slot]; let both = 0, one = 0; for (let v = 0; v < COUNTS.body; v++) { const h = C.covered(v); if (h && c[v] > 0) both++; else if (h !== c[v] > 0) one++; }
     assert.ok(one / both < 0.18, `${name} ${figure}: the rule and the garment differ on ${one} of ${both}`);

@@ -106,12 +106,12 @@ export function createCloth(def) {
   const touch = new Uint8Array(n);
   const S = {
     ...def, X, V, near, touch,
-    stiff: 1, squeeze: 0.35, bend: 0.12, drag: 0.94, grip: 0.35, fall: 2.5e-5, pad: null, hold: null, anchor: null, // hold: points kept near their anchor (a waistband)
+    stiff: 1, squeeze: 0.35, bend: 0.12, drag: 0.94, grip: 0.35, fall: 2.5e-5, pad: null, hold: null, anchor: null, firm: null, // firm: how much stiffer each bend is (a sewn hem); hold: points kept near their anchor (a waistband)
   };
   S.start = (pos, seeds) => { X.set(pos); V.fill(0); near.set(seeds); };
   // one step: move, hold the pattern's lengths, stay off the skin
   S.step = (body, opt = {}) => {
-    const { E, EL, B, BL, gap } = S, g = S.fall * (opt.gravity ?? 1), drag = S.drag, iters = opt.iters || 1;
+    const { E, EL, B, BL, gap, firm } = S, g = S.fall * (opt.gravity ?? 1), drag = S.drag, iters = opt.iters || 1;
     for (let i = 0; i < n; i++) {
       const o = i * 3;
       let vx = V[o] * drag, vy = V[o + 1] * drag - g, vz = V[o + 2] * drag;
@@ -123,7 +123,7 @@ export function createCloth(def) {
     for (let it = 0; it < iters; it++) {
       for (let q = 0; q < mb; q++) {
         const c = back ? mb - 1 - q : q, a = B[c * 2] * 3, b = B[c * 2 + 1] * 3, dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], d2 = dx * dx + dy * dy + dz * dz, L = BL[c];
-        if (d2 >= L * L || d2 < 1e-12) continue; const d = Math.sqrt(d2), f = kb * (d - L) / d;
+        if (d2 >= L * L || d2 < 1e-12) continue; const d = Math.sqrt(d2), f = (firm ? Math.min(0.5, kb * firm[c]) : kb) * (d - L) / d;
         X[a] += dx * f; X[a + 1] += dy * f; X[a + 2] += dz * f; X[b] -= dx * f; X[b + 1] -= dy * f; X[b + 2] -= dz * f;
       }
       for (let q = 0; q < m; q++) {
