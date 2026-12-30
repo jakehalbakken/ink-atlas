@@ -205,7 +205,7 @@ function ask(text, yes, no = 'Cancel') {
 function renderStart() {
   $s('#wsTabs').hidden = true; insp.textContent = 'Plan a wrap from your own tape measurements.';
   side.replaceChildren(
-    h('p', { text: 'Measure round the limb at the bottom and top of the area, and the length between. The flat shape for Procreate and the printed stencil come from these numbers, not from the 3D body.' }),
+    h('p', { text: 'Measure around the limb at the bottom and top of the area, and the length between. The flat shape for Procreate and the printed stencil come from these numbers, not from the 3D body.' }),
     h('label', { class: 'f' }, 'Where', h('select', { id: 'wsStartLimb' }, ...R.LIMBS.map((k) => h('option', { value: k, text: R.LIMB_NAMES[k] })))),
     h('button', { class: 'btn primary', type: 'button', id: 'wsStart', text: 'Start with my ankle numbers', onclick: () => {
       const limb = $s('#wsStartLimb').value, r = R.startingRegion(limb);
@@ -213,7 +213,7 @@ function renderStart() {
       change(() => { S().regions = [...(S().regions || []), r]; ui.regionId = r.id; });
       ui.step = 'quick'; build(); refresh(); aimAt(270);
     } }),
-    h('p', { text: 'Starts at 9 in round at the bottom, 12.5 in at the top and 4 in between, as you measured round your cactus. Change any of them next, then add a picture of the cactus and get the Procreate file.' }));
+    h('p', { text: 'Starts at 9 in round at the bottom, 12.5 in at the top and 4 in between, as you measured around your cactus. Change any of them next, then add a picture of the cactus and get the Procreate file.' }));
 }
 
 /* ---------------- inspector: always on, the numbers that matter ---------------- */
@@ -303,7 +303,7 @@ function measurePanel(r) {
     if (i > 0) rows.push(h('div', { class: 'row' }, lenInput('wsGap' + i, l.gap, (v) => measure((x) => { x.levels[i].gap = v; }), r.method === 'skin' ? 'Length along the skin' : 'Height straight up')));
   }
   return [
-    h('div', { class: 'row' }, h('span', { text: 'Units', style: 'color:var(--muted);font-size:13px' }), seg([['in', 'Inches'], ['mm', 'Millimetres']], u, (v) => { setUnits(v); refresh(); })),
+    h('div', { class: 'row' }, h('span', { text: 'Units', style: 'color:var(--muted);font-size:13px' }), seg([['in', 'Inches'], ['mm', 'Millimeters']], u, (v) => { setUnits(v); refresh(); })),
     h('h3', { class: 'shHead', text: 'Rings, top to bottom' }),
     h('button', { class: 'btn', type: 'button', id: 'wsAddTop', text: 'Add a ring above', disabled: r.levels.length >= R.MAX_LEVELS, onclick: () => measure((x) => { const top = x.levels[x.levels.length - 1]; x.levels.push({ id: uid(), circ: top.circ, gap: 25.4 }); }) }),
     ...rows,
@@ -322,7 +322,7 @@ function measurePanel(r) {
       h('p', {}, 'Middle arc ', h('b', { text: R.fmtBoth(s.middle, u) })),
       h('p', {}, 'Top arc ', h('b', { text: R.fmtBoth(s.upper, u) })),
       h('p', {}, 'Along the skin ', h('b', { text: R.fmtBoth(s.slant, u) }), ' · straight up ', h('b', { text: R.fmtBoth(s.height, u) })),
-      h('p', {}, 'Flat shape ', h('b', { text: `${fmt(s.w, u === 'in' ? 3 : 2)} × ${fmt(s.h, u === 'in' ? 3 : 2)}` }), ' (the box round the curved shape, never stretched to the top ring)')) : '',
+      h('p', {}, 'Flat shape ', h('b', { text: `${fmt(s.w, u === 'in' ? 3 : 2)} × ${fmt(s.h, u === 'in' ? 3 : 2)}` }), ' (the box around the curved shape, never stretched to the top ring)')) : '',
     h('p', { text: 'These numbers come from your tape. The 3D body only shows where they sit; it does not change them, and neither does any paper setting.' }),
   ];
 }
@@ -390,7 +390,7 @@ function existingPanel(r) {
     out.push(h('h3', { class: 'shHead', text: 'Touch up by hand' }));
     out.push(seg([['brush:ink+', 'Add ink'], ['brush:ink-', 'Rub out ink'], ['brush:gap+', 'Protect skin'], ['brush:gap-', 'Unprotect']], ui.mode, (v) => { if (locked) return; ui.mode = ui.mode === v ? null : v; ui.view = v.startsWith('brush:gap') ? 'protected' : ui.view; refresh(); }));
     out.push(h('label', { class: 'f' }, `Brush ${fmt(ui.brush, 1)}`, slider(1, 12, 0.5, ui.brush, (v) => { ui.brush = v; })));
-    out.push(h('label', { class: 'f' }, `Clear margin round the old ink: ${fmt(e.buffer ?? 2, 1)}`, slider(0, 8, 0.5, e.buffer ?? 2, (v, done) => { if (done) change(() => { ex(reg()).buffer = v; }); else { ex(reg()).buffer = v; collisions.key = ''; draw(); } })));
+    out.push(h('label', { class: 'f' }, `Clear margin around the old ink: ${fmt(e.buffer ?? 2, 1)}`, slider(0, 8, 0.5, e.buffer ?? 2, (v, done) => { if (done) change(() => { ex(reg()).buffer = v; }); else { ex(reg()).buffer = v; collisions.key = ''; draw(); } })));
     if (!p?.fit) out.push(h('div', { class: 'warnbox', text: 'Scale and place the photo first, or draw the old ink by hand.' }));
   } else {
     out.push(h('p', { text: locked ? 'Locked: the photos, landmarks and traced ink stay exactly where they are.' : 'Lock the existing tattoo when it sits right, so nothing moves it by accident.' }));
@@ -611,7 +611,7 @@ function designPanel(r) {
   if (ps.length) out.push(h('h3', { class: 'shHead', text: 'Plants, top first' }), h('div', { class: 'plist', id: 'wsPieces' }, ...ps.slice().reverse().map((q) => h('div', { class: 'prow', 'aria-current': String(q.id === ui.sel) }, thumb(q.img),
     h('button', { class: 'btn name', type: 'button', text: (q.name || 'Plant') + (q.hidden ? ' (hidden)' : ''), onclick: () => { ui.sel = q.id; refresh(); } })))));
   out.push(h('h3', { class: 'shHead', text: 'Composition' }),
-    h('p', { text: 'Grow the garden out from the cactus: small plants round its base, taller ones round the sides and front, joined by low planting and stones so it never reads as a solid band. The front focal point is a wider, sculptural piece, like a looping or arched cactus with flowers.' }),
+    h('p', { text: 'Grow the garden out from the cactus: small plants around its base, taller ones around the sides and front, joined by low planting and stones so it never reads as a solid band. The front focal point is a wider, sculptural piece, like a looping or arched cactus with flowers.' }),
     h('div', { class: 'row' }, h('span', { text: 'Front focal point', style: 'font-size:13px;color:var(--muted)' }),
       seg([[90, 'Front'], [45, 'Front inside'], [135, 'Front outside']], r.focal?.deg ?? 90, (v) => change(() => { const x = reg(); x.focal = { ...(x.focal || { at: 0.5, w: 90, h: 70 }), deg: v }; }))),
     h('label', { class: 'f' }, `Focal area width ${fmt(r.focal?.w ?? 90)}`, slider(30, 160, 1, r.focal?.w ?? 90, (v, done) => { const x = reg(); if (done) change(() => { reg().focal = { ...(reg().focal || { deg: 90, at: 0.5, h: 70 }), w: v }; }); else { x.focal = { ...(x.focal || { deg: 90, at: 0.5, h: 70 }), w: v }; draw(); } })));
@@ -657,7 +657,7 @@ function procreatePanel(r) {
     seg(hi > 300 ? [[300, '300 PPI'], [hi, `${hi} PPI`]] : [[300, '300 PPI']], ui.ppi, (v) => { ui.ppi = v; ui.pkg = null; renderSide(reg()); })));
   out.push(h('div', { class: 'row' }, h('span', { text: 'File', style: 'font-size:13px;color:var(--muted)' }),
     seg([['psd', 'Layered PSD'], ['png', 'PNG layers']], ui.pkgFormat, (v) => { ui.pkgFormat = v; ui.pkg = null; renderSide(reg()); })));
-  out.push(h('p', { id: 'wsPkgSize', text: `${c.w} × ${c.h} pixels at ${ui.ppi} PPI, ${fmt(c.wMm)} × ${fmt(c.hMm)} with room round the shape for the alignment marks. Transparent, so only what you draw comes back.` + (ui.ppi !== 300 ? ` ${ui.ppi} PPI is the most this size can come back at on an iPad.` : '') }));
+  out.push(h('p', { id: 'wsPkgSize', text: `${c.w} × ${c.h} pixels at ${ui.ppi} PPI, ${fmt(c.wMm)} × ${fmt(c.hMm)} with room around the shape for the alignment marks. Transparent, so only what you draw comes back.` + (ui.ppi !== 300 ? ` ${ui.ppi} PPI is the most this size can come back at on an iPad.` : '') }));
   if (!e.locked && e.side == null) out.push(h('div', { class: 'warnbox', text: e.ink ? 'The existing tattoo is not locked yet. It still goes out as it is now.' : 'The existing tattoo is not traced yet, so its reference layers go out empty. Trace it first under Existing tattoo.' }));
   out.push(...makeRow(r, 'wsMakePkg', 'wsSendPkg'));
   out.push(h('p', { text: 'In Procreate draw only on Proposed garden and keep the canvas size. Then Share > PSD and bring that file back here. A Procreate file, or a PNG of just the Proposed garden layer, works too.' }));
@@ -702,7 +702,7 @@ const quickOwns = (r) => !!(r.existing && r.existing.side != null && !r.existing
 const SIDES = [[270, 'Back'], [180, 'Outside'], [90, 'Front'], [0, 'Inside']];
 function quickPanel(r) {
   const t = tpl(r), e = r.existing || {}, p = activePhoto(r), out = [];
-  out.push(h('p', { text: 'Your tape numbers and a picture of the tattoo already there make a Procreate file at the real size, with that tattoo in the middle. Draw round it, bring it back, and it wraps round the leg.' }));
+  out.push(h('p', { text: 'Your tape numbers and a picture of the tattoo already there make a Procreate file at the real size, with that tattoo in the middle. Draw around it, bring it back, and it wraps around the leg.' }));
   out.push(h('h3', { class: 'shHead', text: '1. Your measurements' }));
   if (r.levels.length === 2) {
     out.push(h('div', { class: 'row' }, lenInput('wqBottom', r.levels[0].circ, (v) => quickMeasure((x) => { x.levels[0].circ = v; }), 'Round at the bottom'),
@@ -732,7 +732,7 @@ function quickPanel(r) {
 
   out.push(h('h3', { class: 'shHead', text: '3. Draw in Procreate' }));
   out.push(...makeRow(r, 'wqMake', 'wqSend'));
-  out.push(h('p', { text: 'Draw on Proposed garden. The faded strips past each end are the skin round the other side, so draw straight across them; that part is moved round when it comes back. Keep the canvas size, then Share > PSD.' }));
+  out.push(h('p', { text: 'Draw on Proposed garden. The faded strips past each end are the skin around the other side, so draw straight across them; that part is moved round when it comes back. Keep the canvas size, then Share > PSD.' }));
   out.push(...bringBackRow(r, 'wqBack'), ...reviewBox(r));
   if (!ui.review && pieces(r).some((q) => q.from)) {
     out.push(h('div', { class: 'okbox', id: 'wqOnLeg', text: 'Your drawing is on the leg. Turn it to check every side:' }),
@@ -859,7 +859,7 @@ function printPanel(r) {
   out.push(h('p', { text: `Prints at its measured size, ${fmt(box.w)} × ${fmt(box.h)}, on any paper. The paper only changes how many pages, never the size.` }));
   if (r.existing?.side != null && cutThroughFocal(r)) out.push(h('div', { class: 'warnbox', id: 'wsCutFocal', text: 'The flat shape is cut at the front, opposite the cactus, so the stencil splits the front design at its two ends. To print it in one piece, move the cut to the inside or outside under Measurements.' }));
   out.push(seg([['stencil', 'Stencil'], ['guide', 'Placement guide']], ui.printKind, (v) => { ui.printKind = v; ui.printOut = null; renderSide(reg()); }));
-  out.push(h('p', { text: stencil ? 'Just the new garden as clean lines, for stencil paper. The old cactus and the guides are left off so they never transfer.' : 'For plain paper: the old ink, the gaps to keep open, the landmarks, the cut edges and a 1 cm grid, with the new garden faint. Wrap it round your ankle to check the fit before the stencil.' }));
+  out.push(h('p', { text: stencil ? 'Just the new garden as clean lines, for stencil paper. The old cactus and the guides are left off so they never transfer.' : 'For plain paper: the old ink, the gaps to keep open, the landmarks, the cut edges and a 1 cm grid, with the new garden faint. Wrap it around your ankle to check the fit before the stencil.' }));
   out.push(h('h3', { class: 'shHead', text: 'Paper' }));
   out.push(h('div', { class: 'seg', style: 'grid-template-columns:repeat(5,auto)', id: 'wsPaper' }, ...PP.PAPER_ORDER.map((k) => h('button', { class: 'btn', type: 'button', 'data-v': k, 'aria-pressed': String(pr.paper === k), text: PAPER_LABEL[k], onclick: () => setPrint((x) => { x.paper = k; if (k === 'custom' && !x.custom) x.custom = { w: 215.9, h: 279.4 }; }) }))));
   if (pr.paper === 'custom') { const c = pr.custom || { w: 215.9, h: 279.4 }; out.push(h('div', { class: 'row' }, lenInput('wsPaperW', c.w, (v) => setPrint((x) => { x.custom = { ...(x.custom || c), w: Math.min(2000, Math.max(50, v)) }; }), 'Width'), lenInput('wsPaperH', c.h, (v) => setPrint((x) => { x.custom = { ...(x.custom || c), h: Math.min(2000, Math.max(50, v)) }; }), 'Height'))); }
@@ -901,7 +901,7 @@ function printPanel(r) {
   // the fitting check on the real leg
   out.push(h('h3', { class: 'shHead', text: 'Fitting check' }));
   const f = r.fitted;
-  out.push(h('p', { id: 'wsFitText', text: f ? (f.ok ? `Fitted on ${dayText(f.at)}: the printed guide wrapped round and met itself.` : `Did not fit on ${dayText(f.at)}${f.note ? ': ' + f.note : ''}. Measure again under Measurements.`) : 'Print the placement guide, cut round its outline and wrap it round your ankle. The cut edges should meet with the cactus at the back.' }));
+  out.push(h('p', { id: 'wsFitText', text: f ? (f.ok ? `Fitted on ${dayText(f.at)}: the printed guide wrapped round and met itself.` : `Did not fit on ${dayText(f.at)}${f.note ? ': ' + f.note : ''}. Measure again under Measurements.`) : 'Print the placement guide, cut around its outline and wrap it around your ankle. The cut edges should meet with the cactus at the back.' }));
   const note = h('input', { type: 'text', id: 'wsFitNote', placeholder: 'What was off (optional)', 'aria-label': 'What was off', value: f && !f.ok && f.note ? f.note : '' });
   out.push(h('div', { class: 'row' },
     h('button', { class: 'btn', type: 'button', id: 'wsFitYes', text: 'It fits', 'aria-pressed': String(!!(f && f.ok)), onclick: () => change(() => { reg().fitted = { at: nowIso(), ok: true }; }) }),
@@ -1269,7 +1269,7 @@ async function drawNow() {
   if (photoMode()) { await drawPhotoMode(g, r); return; }
   if (view.fitFor !== 'tpl') fitView([t.bounds.minX, t.bounds.minY, t.bounds.maxX, t.bounds.maxY], 'tpl');
   const css = getComputedStyle(root), col = (n, d) => (css.getPropertyValue(n).trim() || d);
-  const line = col('--line-strong', '#888'), accent = col('--stencil', '#8474ff'), muted = col('--muted', '#999');
+  const line = col('--line-strong', '#888'), accent = col('--live', '#ff453a'), muted = col('--muted', '#999');
   await drawContent(g, viewAffine(), r, { grid: true, line, accent, muted, labels: true });
   // handles and landmarks on top, in screen space
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1300,7 +1300,7 @@ async function drawContent(g, M, r, o = {}) {
   g.save(); g.clip();
   if (o.grid) grid(g, M, t, o.line);
   // focal point
-  if (r.focal) { const fo = r.focal, c = G.point(t, K.fAt(fo.deg, r.seam, r.limb), fo.at * t.slant); g.save(); setAffine(g, M); g.strokeStyle = o.accent || '#8474ff'; g.lineWidth = 1.4 / Math.abs(M[0]); g.setLineDash([4 / Math.abs(M[0]), 3 / Math.abs(M[0])]); roundRect(g, c[0] - fo.w / 2, c[1] - fo.h / 2, fo.w, fo.h, 8); g.stroke(); g.restore(); }
+  if (r.focal) { const fo = r.focal, c = G.point(t, K.fAt(fo.deg, r.seam, r.limb), fo.at * t.slant); g.save(); setAffine(g, M); g.strokeStyle = o.accent || '#e5352b'; g.lineWidth = 1.4 / Math.abs(M[0]); g.setLineDash([4 / Math.abs(M[0]), 3 / Math.abs(M[0])]); roundRect(g, c[0] - fo.w / 2, c[1] - fo.h / 2, fo.w, fo.h, 8); g.stroke(); g.restore(); }
   // the existing tattoo: its photo while it is being registered; once traced, the traced ink (the
   // body shows only the ink, never the photo's own skin)
   const m = (e.ink || e.gap) ? await masks(false) : null, traced = !!(m && m.ink && e.ink);
@@ -1325,7 +1325,7 @@ async function drawContent(g, M, r, o = {}) {
   g.restore();
   if (o.repeat) return;
   // outline, rings and the cut edges (on the leg the cut is not an edge, so only the rings)
-  setAffine(g, M); g.lineWidth = 1.5 / Math.abs(M[0]); g.strokeStyle = o.accent || '#8474ff';
+  setAffine(g, M); g.lineWidth = 1.5 / Math.abs(M[0]); g.strokeStyle = o.accent || '#e5352b';
   if (o.body) for (const u of [0, t.slant]) { g.beginPath(); for (let i = 0; i <= 96; i++) { const q = G.point(t, -0.5 + i / 96, u); i ? g.lineTo(...q) : g.moveTo(...q); } g.stroke(); }
   else { g.beginPath(); ol.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.stroke(); }
   for (const sg of t.segs.slice(1)) { g.beginPath(); for (let i = 0; i <= 48; i++) { const q = G.point(t, -0.5 + i / 48, sg.u0); i ? g.lineTo(...q) : g.moveTo(...q); } g.stroke(); }
@@ -1385,7 +1385,7 @@ function bufferRing(m, bufMm) {
 }
 async function drawPhotoMode(g, r) {
   const p = activePhoto(r); if (!p) return;
-  const dpr = view.dpr || 1, accent = getComputedStyle(root).getPropertyValue('--stencil').trim() || '#8474ff';
+  const dpr = view.dpr || 1, accent = getComputedStyle(root).getPropertyValue('--live').trim() || '#ff453a';
   if (ui.sub === 'straighten') {
     const im = await C.loadImg(p.img); if (!im) return;
     if (view.fitFor !== 'raw:' + p.id) { fitView([0, 0, p.pw, p.ph], 'photo'); view.fitFor = 'raw:' + p.id; }
@@ -1720,7 +1720,7 @@ async function syncOverlayNow() {
   if (overlayCanvas.width !== f.w || overlayCanvas.height !== f.h) { overlayCanvas.width = f.w; overlayCanvas.height = f.h; if (overlayTex) { overlayTex.dispose(); overlayTex = null; } }
   const g = overlayCanvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, f.w, f.h);
   const k2 = f.w / f.wMm, M = [k2, 0, 0, -k2, f.originMm[0] * k2, f.originMm[1] * k2];
-  await drawContent(g, M, r, { fill: 'rgba(255,255,255,.10)', accent: '#8474ff', body: true });
+  await drawContent(g, M, r, { fill: 'rgba(255,255,255,.10)', accent: '#e5352b', body: true });
   // a thin strip past each cut repeats the other end, so the leg shows no line where the art
   // crosses the cut (the picture is read smoothly right up to its edge)
   const t = tpl(r);

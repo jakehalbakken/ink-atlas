@@ -25,15 +25,15 @@ export default async function (p) {
   assert.ok(s1 < s0 * 0.8, `half the width reaches less far round: ${s0} then ${s1}`);
   const text1 = await p.$eval('#wrapText', (e) => e.textContent);
   assert.notEqual(text1, text0, 'the line under the name follows the bend: ' + text1);
-  assert.ok(!(await tried()).includes('wrapBent'), 'not ticked before Wrap it round');
+  assert.ok(!(await tried()).includes('wrapBent'), 'not ticked before Wrap it around');
   // Wrap it round: the bent piece now meets itself at the back
   const u0 = await p.evaluate(() => window.__ink.undoLen());
   await p.$eval('#wrapFit', (e) => e.click()); await wait(400);
   const info = await p.evaluate((i) => ({ share: window.__ink.wrapShare(i).share, girth: window.__ink.girthHere(i), steps: window.__ink.undoLen(), t: window.__ink.state().tattoos.find((q) => q.id === i) }), id);
   assert.equal(info.steps - u0, 1, 'one undo step');
-  assert.ok(Math.abs(info.t.width * 0.5 - info.girth) / info.girth < 0.03, `the bent width is the way round (${info.t.width * 0.5} vs ${info.girth})`);
-  assert.ok(info.share > 0.85 && info.share < 1.15, 'the bent piece goes round: ' + info.share);
-  assert.ok(/all the way round/.test(await p.$eval('#wrapText', (e) => e.textContent)), 'says it goes all the way round');
+  assert.ok(Math.abs(info.t.width * 0.5 - info.girth) / info.girth < 0.03, `the bent width is the way around (${info.t.width * 0.5} vs ${info.girth})`);
+  assert.ok(info.share > 0.85 && info.share < 1.15, 'the bent piece goes around: ' + info.share);
+  assert.ok(/all the way around/.test(await p.$eval('#wrapText', (e) => e.textContent)), 'says it goes all the way around');
   assert.ok((await tried()).includes('wrapBent'), 'ticked in New to try');
   console.log('PASS t168 a bent tattoo wraps by its bent size: ' + s0.toFixed(2) + ' / ' + s1.toFixed(2) + ' / ' + info.share.toFixed(2));
 }

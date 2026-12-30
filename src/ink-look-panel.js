@@ -8,7 +8,7 @@ import { fitInto } from './text-fit.js';
 
 export const MODE_TIPS = {
   multiply: 'Darkens the skin like real ink. White paper drops out.',
-  normal: 'Lays the colour over the skin, so white and light ink show.',
+  normal: 'Lays the color over the skin, so white and light ink show.',
   darken: 'Keeps whichever is darker, the skin or the ink.',
   colorBurn: 'Deep, rich darks with more bite than Multiply.',
   linearBurn: 'Darker still, for heavy black work.',
@@ -17,15 +17,15 @@ export const MODE_TIPS = {
   colorDodge: 'Bright, punchy highlights.',
   add: 'Adds the ink to the skin for the brightest light.',
   overlay: 'Darks darken and lights lighten, with the skin showing through.',
-  softLight: 'A gentle Overlay, like colour seen through the skin.',
+  softLight: 'A gentle Overlay, like color seen through the skin.',
   hardLight: 'A strong Overlay led by the ink.',
   difference: 'Shows the difference between skin and ink, for effects.',
   exclusion: 'A softer Difference.',
   subtract: 'Takes the ink away from the skin.',
   hue: 'Gives the skin the ink’s hue and keeps its light and shade.',
-  saturation: 'Gives the skin the ink’s strength of colour.',
-  color: 'Tints the skin with the ink’s colour, keeping its light and shade.',
-  luminosity: 'Keeps the skin’s colour with the ink’s light and dark.',
+  saturation: 'Gives the skin the ink’s strength of color.',
+  color: 'Tints the skin with the ink’s color, keeping its light and shade.',
+  luminosity: 'Keeps the skin’s color with the ink’s light and dark.',
 };
 const SLIDERS = [['hue', 'Hue', -180, 180, '°'], ['sat', 'Saturation', -100, 100, ''], ['light', 'Brightness', -100, 100, ''], ['contrast', 'Contrast', -100, 100, '']];
 const SWATCHES = ['#b0413e', '#c9822b', '#d8b23c', '#3f7d4e', '#2f6c8f', '#4b3f8f', '#8a3f78', '#ffffff', '#1d1b1a'];
@@ -58,7 +58,7 @@ const CSS = `#inkLook{position:fixed;z-index:5;left:calc(12px + env(safe-area-in
 #inkLook .lk-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 2px;font-weight:600;font-size:14.5px;cursor:pointer}
 #inkLook .lk-switch input{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill-strong,var(--line));position:relative;margin:0;cursor:pointer;flex:none;transition:background .2s}
 #inkLook .lk-switch input::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
-#inkLook .lk-switch input:checked{background:var(--stencil)}#inkLook .lk-switch input:checked::after{transform:translateX(20px)}
+#inkLook .lk-switch input:checked{background:var(--good,#34c759)}#inkLook .lk-switch input:checked::after{transform:translateX(20px)}
 #inkLook .lk-foot{display:flex;gap:8px;margin-top:14px}#inkLook .lk-foot .btn{flex:1}
 #inkLook .lk-note{margin:12px 2px 0;color:var(--muted);font-size:12.5px}
 #inkLook .lk-locked{margin:10px 2px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:14px}
@@ -73,16 +73,16 @@ body.hands-on #inkLook{opacity:.25;transition:opacity .12s ease}
 export function createInkLook(o) {
   if (!document.getElementById('lk-css')) { const s = document.createElement('style'); s.id = 'lk-css'; s.textContent = CSS; document.head.append(s); }
   const host = document.createElement('aside'); host.id = 'inkLook'; host.className = 'glass'; host.hidden = true; host.dataset.scroll = '';
-  host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Blend and colour');
-  host.innerHTML = `<div class="lk-head"><div class="lk-title"><h2>Blend and colour</h2><small id="lkName"></small></div><button class="btn primary" id="lkDone" type="button">Done</button></div>
+  host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Blend and color');
+  host.innerHTML = `<div class="lk-head"><div class="lk-title"><h2>Blend and color</h2><small id="lkName"></small></div><button class="btn primary" id="lkDone" type="button">Done</button></div>
 <div class="lk-body"><div id="lkLocked" class="lk-locked" hidden>This tattoo is locked. Unlock it to change how its ink looks.</div>
 <h3>Blend mode</h3><div id="lkModes"></div><p class="lk-tip" id="lkTip"></p>
 <div class="lk-row"><label for="lkStrength">Ink strength</label><ink-slider id="lkStrength" min="15" max="100" default="92" aria-label="Ink strength"></ink-slider><output id="lkStrengthV"></output></div>
-<h3>Adjust colour</h3><div id="lkSliders"></div>
-<div class="lk-row"><label for="lkTintAmt">Recolour</label><ink-slider id="lkTintAmt" min="0" max="100" default="0" aria-label="Recolour amount"></ink-slider><output id="lkTintAmtV"></output></div>
-<div class="lk-swatches" id="lkSwatches" role="group" aria-label="Recolour with"></div>
-<label class="lk-switch">Invert colours<input type="checkbox" id="lkInvert" role="switch"></label><p class="lk-note" id="lkWhite" hidden>Multiply leaves white ink out, the way white paper drops away. To see light ink on the skin, pick Normal or Screen.</p>
-<div class="lk-foot"><button class="btn" id="lkReset" type="button">Reset colours</button><button class="btn" id="lkResetAll" type="button">Back to Multiply</button></div>
+<h3>Adjust color</h3><div id="lkSliders"></div>
+<div class="lk-row"><label for="lkTintAmt">Recolor</label><ink-slider id="lkTintAmt" min="0" max="100" default="0" aria-label="Recolor amount"></ink-slider><output id="lkTintAmtV"></output></div>
+<div class="lk-swatches" id="lkSwatches" role="group" aria-label="Recolor with"></div>
+<label class="lk-switch">Invert colors<input type="checkbox" id="lkInvert" role="switch"></label><p class="lk-note" id="lkWhite" hidden>Multiply leaves white ink out, the way white paper drops away. To see light ink on the skin, pick Normal or Screen.</p>
+<div class="lk-foot"><button class="btn" id="lkReset" type="button">Reset colors</button><button class="btn" id="lkResetAll" type="button">Back to Multiply</button></div>
 <p class="lk-note">Only changes how the ink looks here and in what you share. Your artwork stays as it is.</p></div>`;
   (document.querySelector('#viewport') || document.body).append(host);
   const $ = (s) => host.querySelector(s);
@@ -116,10 +116,10 @@ export function createInkLook(o) {
   slide($('#lkStrength'), (v) => o.live((x) => { x.opacity = v / 100; }), 'strength');
   const sw = $('#lkSwatches');
   for (const hex of SWATCHES) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-sw'; b.dataset.hex = hex; b.style.background = hex; b.setAttribute('aria-label', `Recolour with ${hex === '#ffffff' ? 'white' : hex === '#1d1b1a' ? 'black' : 'this colour'}`);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-sw'; b.dataset.hex = hex; b.style.background = hex; b.setAttribute('aria-label', `Recolor with ${hex === '#ffffff' ? 'white' : hex === '#1d1b1a' ? 'black' : 'this color'}`);
     b.addEventListener('click', () => pickTint(hex)); sw.append(b);
   }
-  const pick = document.createElement('label'); pick.className = 'lk-pick'; pick.title = 'Any colour'; pick.innerHTML = '+<input type="color" id="lkTintAny" aria-label="Recolour with any colour">'; sw.append(pick);
+  const pick = document.createElement('label'); pick.className = 'lk-pick'; pick.title = 'Any color'; pick.innerHTML = '+<input type="color" id="lkTintAny" aria-label="Recolor with any color">'; sw.append(pick);
   const any = pick.querySelector('input');
   any.addEventListener('input', () => { const t = o.get(); if (!t || t.locked) return; setAdjust((a) => { a.tint = any.value; if (!a.tintAmt) a.tintAmt = 100; }); showValues(); });
   any.addEventListener('change', () => { o.done(); o.onUse?.('colour'); render(); });

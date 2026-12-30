@@ -14,7 +14,7 @@ assert.ok(yel(toneColour(0.5, -1)) > yel(toneColour(0.5, 1)), 'cool is more yell
 assert.ok(Math.abs(lum(toneColour(0.5, 1)) - lum(toneColour(0.5, -1))) < 14, 'warmth keeps depth');
 // round trip through the sliders
 for (const [d, w] of [[0.1, 0], [0.45, 0.6], [0.8, -0.5], [0.3, -1]]) { const n = nearestTone(toneColour(d, w)); assert.ok(Math.abs(n.depth - d) < 0.02 && Math.abs(n.warmth - w) < 0.06 && n.off < 3, `round trip ${d},${w}: ${JSON.stringify(n)}`); }
-assert.ok(nearestTone('#d9a07c').off < 12, 'a real skin colour sits near the line');
+assert.ok(nearestTone('#d9a07c').off < 12, 'a real skin color sits near the line');
 // sampling: a skin patch with a dark freckle and a white glint still reads as the skin
 const W = 40, H = 40, px = new Uint8ClampedArray(W * H * 4);
 for (let i = 0; i < W * H; i++) { px.set([200, 150, 120, 255], i * 4); }

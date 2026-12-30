@@ -34,15 +34,15 @@ export default async function (p) {
     // Wrap it round shows under the name for a long piece on a limb, and fits it round
     await wait(200);
     const row = await p.evaluate(() => ({ row: !document.querySelector('#wrapRow').hidden, fit: !document.querySelector('#wrapFit').hidden, text: document.querySelector('#wrapText').textContent }));
-    assert.ok(row.row && row.fit, `${name}: Wrap it round offered ${JSON.stringify(row)}`);
+    assert.ok(row.row && row.fit, `${name}: Wrap it around offered ${JSON.stringify(row)}`);
     const u0 = await p.evaluate(() => window.__ink.undoLen());
     await p.$eval('#wrapFit', (e) => e.click()); await wait(300);
     const info = await p.evaluate((id) => ({ share: window.__ink.wrapShare(id), girth: window.__ink.girthHere(id), steps: window.__ink.undoLen(), t: window.__ink.state().tattoos.find((q) => q.id === id) }), id);
-    if (u0 < 39) assert.equal(info.steps - u0, 1, `${name}: Wrap it round is one undo step`);
-    assert.ok(Math.abs(info.t.width - info.girth) / info.girth < 0.02, `${name}: width is the way round (${info.t.width} vs ${info.girth})`);
-    assert.ok(info.share && info.share.share > 0.8, `${name}: goes round ${JSON.stringify(info.share)}`);
+    if (u0 < 39) assert.equal(info.steps - u0, 1, `${name}: Wrap it around is one undo step`);
+    assert.ok(Math.abs(info.t.width - info.girth) / info.girth < 0.02, `${name}: width is the way around (${info.t.width} vs ${info.girth})`);
+    assert.ok(info.share && info.share.share > 0.8, `${name}: goes around ${JSON.stringify(info.share)}`);
     const row2 = await p.evaluate(() => ({ fit: !document.querySelector('#wrapFit').hidden, text: document.querySelector('#wrapText').textContent }));
-    assert.ok(!row2.fit && /all the way round/.test(row2.text), `${name}: says it goes all the way round ${JSON.stringify(row2)}`);
+    assert.ok(!row2.fit && /all the way around/.test(row2.text), `${name}: says it goes all the way around ${JSON.stringify(row2)}`);
     await p.evaluate((g) => { Object.assign(window.__ink.goal, g); Object.assign(window.__ink.cur, g); }, cam); await wait(900);
     // every visible bit of ink takes hold, with and without a finger's slop (wait for the view and the ink to settle)
     const innerOf = (pts) => p.evaluate(({ id, pts }) => { const I = window.__ink, on = (x, y) => I.inkIdsAt(x, y)[0] === id; return pts.filter(([x, y]) => on(x + 26, y) && on(x - 26, y) && on(x, y + 20) && on(x + 26, y + 20) && on(x - 26, y + 20)); }, { id, pts });
@@ -77,9 +77,9 @@ export default async function (p) {
     const mx = all.reduce((a, q) => a + q[0], 0) / all.length, my = all.reduce((a, q) => a + q[1], 0) / all.length;
     let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of all) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
     const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), rx = Math.round(24 * Math.cos(ang)), ry = Math.round(24 * Math.sin(ang));
-    for (let k = 0; k < 12; k++) { const r = await drag(id, cx, cy, rx, ry, 'touch', 10); assert.equal(r.mode, 'wrap', `${name}: round the back, pass ${k}`); }
+    for (let k = 0; k < 12; k++) { const r = await drag(id, cx, cy, rx, ry, 'touch', 10); assert.equal(r.mode, 'wrap', `${name}: around the back, pass ${k}`); }
     const round = await p.evaluate((id) => window.__ink.wrapShare(id), id);
-    assert.ok(round && round.share > 0.8, `${name}: still goes round after crossing the back ${JSON.stringify(round)}`);
+    assert.ok(round && round.share > 0.8, `${name}: still goes around after crossing the back ${JSON.stringify(round)}`);
     const back = await inkPoints(id, 14);
     assert.ok(back.length > 10, `${name}: still visible after crossing the back`);
     const backGrabs = await p.evaluate(({ pts }) => pts.filter(([x, y]) => window.__ink.grabsAt(x, y, 10)).length, { pts: back });
@@ -122,7 +122,7 @@ export default async function (p) {
   const sm = await drag(small.id, sx, sy, 20, 10);
   assert.equal(sm.mode, 'ink', 'a small piece moves the plain way'); assert.ok(sm.moved > 1e-4, 'a small piece moves');
   const row = await p.evaluate(() => document.querySelector('#wrapRow').hidden);
-  assert.ok(row, 'no Wrap it round for a small square piece');
+  assert.ok(row, 'no Wrap it around for a small square piece');
   // growing a long piece with the corner handle until it wraps: the handle in hand stays under the
   // finger (it used to jump to the band's front edge the moment the piece began to wrap), one undo step
   for (const name of ['ankle', 'forearm']) {

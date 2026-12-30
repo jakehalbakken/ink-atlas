@@ -37,7 +37,7 @@ export default async function (p) {
   await p.waitForFunction(() => { const m = window.__ink.state().measured; return m && m.upperArmSize === 14.5 && m.foreArmSize; }, { timeout: 30000 });
   await wait(400); await settled();
   const read = async (k) => p.$eval(`.mval[data-m=${k}]`, (b) => b.textContent);
-  assert.match(await read('upperArmSize'), /14\.5 in/, 'the body now measures 14.5 in round the upper arm');
+  assert.match(await read('upperArmSize'), /14\.5 in/, 'the body now measures 14.5 in around the upper arm');
   const fore = (await p.evaluate(() => window.__ink.state().measured.foreArmSize)); assert.ok(Math.abs(fore - 26 / 2.54) < 0.01, 'cm typed: ' + fore);
   // a keyboard plugged in types on the pad
   await p.click('.mval[data-m=wristSize]'); await p.waitForSelector('#measurePad');

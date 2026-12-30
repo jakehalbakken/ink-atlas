@@ -13,7 +13,7 @@ assert.deepEqual(grey.sittings.map((x) => x.date), ['2026-12-05', '2026-12-26', 
 assert.equal(grey.healed, '2027-02-13', 'healed four weeks after the last');
 assert.ok(Math.abs(grey.sittings[0].lo - 4) < 1e-9 && Math.abs(grey.sittings[0].hi - 6) < 1e-9, 'hours shared out');
 const col = planSittings({ lo: 20, hi: 30, sessions: 5 }, { colour: 0.6, start: '2026-11-20', gapWeeks: 4 });
-assert.deepEqual(col.sittings.map((x) => x.what), ['Outline', 'Shading', 'Colour', 'Colour', 'Colour and finish']);
+assert.deepEqual(col.sittings.map((x) => x.what), ['Outline', 'Shading', 'Color', 'Color', 'Color and finish']);
 assert.equal(planSittings({ lo: 8, hi: 10, sessions: 2 }, { gapWeeks: 99 }).gapWeeks, 12, 'weeks between capped');
 assert.equal(planSittings({ lo: 8, hi: 10, sessions: 2 }, { start: '2026-02-30' }).healed, '', 'a date that is not real gives no dates');
 assert.equal(dayWords('2026-12-05'), 'Sat, Dec 5');

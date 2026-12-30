@@ -21,7 +21,7 @@ export default async function(p){
  const report=c.report;const where=report.covered.includes(name)?'covered':report.partly.includes(name)?'partly':'showing';
  const cloth=await p.evaluate(s=>window.__ink.pixelAt(s.x,s.y),spot);
  const diff=Math.hypot(cloth[0]-bare[0],cloth[1]-bare[1],cloth[2]-bare[2]);
- if(where==='covered'){assert.ok(diff>20,'covered ink is hidden: '+diff);assert.ok(Math.abs(cloth[0]-cloth[2])<40,'cloth is grey: '+cloth);}
+ if(where==='covered'){assert.ok(diff>20,'covered ink is hidden: '+diff);assert.ok(Math.abs(cloth[0]-cloth[2])<40,'cloth is gray: '+cloth);}
  assert.ok((await p.$eval('#clothesShow',e=>e.textContent)).includes(name),'the panel names the tattoo');
  assert.match(await p.$eval('#clothesBtn',e=>e.textContent),/Clothes: Long sleeve/);
  await p.screenshot({path:'shots/t42-long.png'});

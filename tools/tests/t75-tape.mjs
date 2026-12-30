@@ -42,13 +42,13 @@ export default async function(p){
  const w=await front(0,1.02);await p.mouse.click(w.x,w.y);await wait(800);
  s=await p.evaluate(()=>window.__ink.tape());
  assert.ok(s.result&&s.result.around,'around: '+s.text);
- const waist=cm(s.result.len);assert.ok(waist>60&&waist<115,'round the waist '+waist.toFixed(1)+' cm');
+ const waist=cm(s.result.len);assert.ok(waist>60&&waist<115,'around the waist '+waist.toFixed(1)+' cm');
  assert.match(s.text,/^Around: /);
  await p.screenshot({path:'shots/t75-tape-around.png'});
  // around a thigh is less than round the waist
  const th=await front(0.1,0.72);await p.mouse.click(th.x,th.y);await wait(800);
  s=await p.evaluate(()=>window.__ink.tape());
- const thigh=cm(s.result.len);assert.ok(thigh>35&&thigh<75&&thigh<waist,'round a thigh '+thigh.toFixed(1)+' cm');
+ const thigh=cm(s.result.len);assert.ok(thigh>35&&thigh<75&&thigh<waist,'around a thigh '+thigh.toFixed(1)+' cm');
  assert.equal(await p.evaluate(()=>JSON.stringify(window.__ink.state())),before,'measuring changes nothing saved');
  // more weight, a bigger thigh, on the same spot
  await p.evaluate(()=>window.__ink.setShape({weight:1}));await wait(800);
@@ -58,7 +58,7 @@ export default async function(p){
  const t0=await p.evaluate(()=>JSON.parse(JSON.stringify(window.__ink.state().tattoos.find(t=>!t.hidden)||null)));
  if(t0){
   const sp=await p.evaluate(pos=>window.__ink.projectPoint(pos),t0.pos);
-  if(sp&&sp.x>0&&sp.y>0){await p.mouse.click(sp.x,sp.y);await wait(800);s=await p.evaluate(()=>window.__ink.tape());if(s.result&&s.result.around&&s.result.ink)assert.match(s.text,/of the way round|all of the way round/,'tattoo share: '+s.text);}
+  if(sp&&sp.x>0&&sp.y>0){await p.mouse.click(sp.x,sp.y);await wait(800);s=await p.evaluate(()=>window.__ink.tape());if(s.result&&s.result.around&&s.result.ink)assert.match(s.text,/of the way around|all of the way around/,'tattoo share: '+s.text);}
  }
  // Done clears it
  await p.click('#tapeDone');await wait(300);

@@ -72,4 +72,4 @@ const under = painUnder({ pos: P2, count: 5, level: [3, 3, 3, 8, 9], place: ['Ca
 assert.equal(under.place, 'Calf'); assert.ok(Math.abs(under.level - 4.25) < 1e-6); assert.equal(under.max, 8); assert.equal(under.maxPlace, 'Knee');
 const tiny = painUnder({ pos: P2, count: 5, level: [3, 3, 3, 8, 9], place: ['Calf', 'Calf', 'Calf', 'Knee', 'Knee'], centre: [0.49, 0, 0], radius: 0.001 });
 assert.equal(tiny.place, 'Knee', 'a tiny tattoo takes the nearest skin');
-console.log('PASS pain-unit: chart places, joints, facing, map, smoothing, colours, words, under a tattoo');
+console.log('PASS pain-unit: chart places, joints, facing, map, smoothing, colors, words, under a tattoo');

@@ -21,6 +21,8 @@ export default async function (p) {
   assert.equal(t.b, 'Add tattoo', 'the note carries Add tattoo');
   assert.ok(t.h >= 44 && t.w >= 44, 'Add tattoo is 44 pt ' + JSON.stringify(t));
   await p.evaluate(() => document.querySelector('#toast button').click()); await wait(400);
+  // since 2026-12-24 the plus asks where from first (t374)
+  assert.equal(await p.$eval('#addMenu', (m) => m.hidden), false, 'it asks where the picture comes from'); await p.evaluate(() => document.querySelector('#addFile').click()); await wait(200);
   assert.equal(await p.evaluate(() => window.chooserOpened), 1, 'it opens the picture chooser');
   assert.ok(await p.evaluate(() => document.querySelector('#share').hidden), 'Share closes so the new tattoo is in view');
   // another note of the same kind, from a different tool

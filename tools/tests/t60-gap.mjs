@@ -19,7 +19,7 @@ export default async function(p){
  const hcm=await p.evaluate(()=>window.__ink.state().heightCm);
  const other=all.find(t=>t.name===g.name);
  const cd=Math.hypot(...other.pos.map((v,i)=>v-sprig.pos[i]))*100*hcm/175/2.54;
- assert.ok(g.inches<=cd+0.05,`gap ${g.inches.toFixed(2)} in within centre distance ${cd.toFixed(2)} in`);
+ assert.ok(g.inches<=cd+0.05,`gap ${g.inches.toFixed(2)} in within center distance ${cd.toFixed(2)} in`);
  assert.ok(await p.$eval('#gap',e=>e.scrollWidth<=e.clientWidth+1),'words fit');
  await p.screenshot({path:'shots/t60-gap-line.png'});console.log('gap line:',txt);
  // move the nearest one onto the selected tattoo: they touch

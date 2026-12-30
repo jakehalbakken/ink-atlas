@@ -7,7 +7,7 @@
 import { dabRadius, dabsAlong, smoothPoint, dabRect, clampRect, unionRect, StrokeHistory, alphaBounds } from './skin-draw-math.js';
 
 export const DRAW_TOOLS = ['pencil', 'brush', 'eraser', 'area'];
-const TINT = '#8474ff';
+const TINT = '#e5352b';
 
 function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const ctx = (c) => c.getContext('2d', { willReadFrequently: true });

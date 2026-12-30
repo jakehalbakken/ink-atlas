@@ -4,7 +4,7 @@ import { findCentreLine } from '../../src/live-alignment.js';
 const t = (o) => ({ id: 'a', pos: [0.004, 1.3, 0.12], normal: [0, 0, 1], width: 0.06, aspect: 1, rot: 0, status: 'planned', ...o });
 const p = findCentreLine(t());
 assert.ok(p, 'near the middle on the chest');
-assert.equal(p.lines[0].kind, 'Centre of the body');
+assert.equal(p.lines[0].kind, 'Center of the body');
 assert.deepEqual(p.candidate, [0, 1.3, 0.12]);
 assert.ok(Math.abs(p.score - 0.004) < 1e-12);
 assert.ok(p.lines[0].from[0] === 0 && p.lines[0].to[0] === 0 && p.lines[0].from[1] < 1.3 - 0.03 && p.lines[0].to[1] > 1.3 + 0.03, 'line runs down the middle past the tattoo');

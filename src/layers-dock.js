@@ -80,7 +80,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-thumb{position:relative;overflow:visible}#layersDock .ld-thumb img{border-radius:10px}
 #layersDock .ld-thumb b{position:absolute;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/18px var(--body);text-align:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
 #layersDock .ld-thumb b.cmts{right:-5px;top:-5px;background:var(--fill-strong,#555);color:var(--text)}#layersDock .ld-thumb b.cmts.new{background:#e5484d;color:#fff}
-#layersDock .ld-thumb b.peer{left:-5px;bottom:-5px;background:var(--stencil,#8b7cff);color:#fff}
+#layersDock .ld-thumb b.peer{left:-5px;bottom:-5px;background:var(--stencil);color:var(--on-accent)}
 #layersDock.open .ld-badge,#layersDock.open .ld-cap{display:none}
 #layersDock .ld-head{display:flex;align-items:center;gap:4px}
 #layersDock.open .ld-head{padding:8px 8px 6px 16px;min-height:60px}
@@ -113,7 +113,7 @@ const CSS = `#layersDock{position:fixed;z-index:2;right:calc(12px + env(safe-are
 #layersDock .ld-foot{padding:8px 12px 12px;border-top:1px solid var(--line);display:flex;gap:6px}#layersDock .ld-foot .btn{flex:1;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.comment-only #layersDock .ld-eye,body.comment-only #layersDock .ld-mode,body.comment-only #layersDock .ld-more,body.comment-only #layersDock .ld-gmore,body.comment-only #layersDock .ld-foot{display:none!important}
 body.hands-on #layersDock{opacity:.08;transition:opacity .12s ease}
-body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{display:none!important}
+body.painting #layersDock,body:has(:is(#wrapStudio,#stencilSheet):not([hidden])) #layersDock{display:none!important}
 @media (max-width:699px){#layersDock.open{left:12px;width:auto;z-index:7}}
 @media (prefers-reduced-motion:no-preference){#layersDock.open{animation:ld-in .22s cubic-bezier(.2,.9,.3,1)}@keyframes ld-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}}
 .ld-st{display:inline-flex;align-items:center;gap:4px;vertical-align:-2px}.ld-st svg{flex:none}.ld-st.skin{color:var(--text)}
@@ -128,7 +128,7 @@ body.painting #layersDock,body:has(#wrapStudio:not([hidden])) #layersDock{displa
 #layersDock .ld-track.ld-swiped .ld-line{background:var(--surface-solid)}#layersDock .ld-row.on .ld-track.ld-swiped .ld-line{background:linear-gradient(var(--stencil-soft),var(--stencil-soft)),var(--surface-solid)}
 #layersDock .ld-swipe{position:absolute;z-index:0;top:0;right:0;bottom:0;display:flex}
 #layersDock .ld-swipe button{width:72px;min-height:44px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);color:var(--on-accent,#fff);cursor:pointer;padding:0}
-#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4b4e5a);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--accent-fill,var(--stencil))}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-accent,#fff)}
+#layersDock .ld-swipe .sw-lock{background:var(--seg-on,#4a4641);color:var(--text)}#layersDock .ld-swipe .sw-dup{background:var(--accent-fill,var(--stencil))}#layersDock .ld-swipe .sw-del{background:var(--danger-fill,var(--danger));color:var(--on-danger,#fff)}
 #layersDock .ld-pickzone{position:absolute;z-index:0;top:0;left:0;bottom:0;width:96px;display:flex;align-items:center;padding-left:18px;background:var(--stencil-soft);color:var(--stencil)}
 #layersDock .ld-row.picked .ld-track{box-shadow:inset 0 0 0 2px var(--stencil)}
 #layersDock .ld-pk{position:absolute;left:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--accent-fill);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface-solid,#222)}
@@ -154,7 +154,7 @@ body.comment-only #layersDock .ld-swipe,body.comment-only #layersDock .ld-pickba
 #layersDock .ld-tiles{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #layersDock .ld-tiles button{min-height:56px;min-width:44px;border:1px solid var(--line);border-radius:var(--r-md,14px);background:var(--fill);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.1 var(--body);cursor:pointer;padding:4px 2px}
 #layersDock .ld-tiles button:disabled{opacity:.4;cursor:default}#layersDock .ld-tiles button.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}#layersDock .ld-tiles button.danger{color:var(--danger)}
-#layersDock .ld-ask{flex:1 1 100%;margin:0 4px;font-weight:600}#layersDock .ld-pickbar .btn.danger-fill{background:var(--danger-fill,var(--danger));border-color:transparent;color:var(--on-accent,#fff)}
+#layersDock .ld-ask{flex:1 1 100%;margin:0 4px;font-weight:600}#layersDock .ld-pickbar .btn.danger-fill{background:var(--danger-fill,var(--danger));border-color:transparent;color:var(--on-danger,#fff)}
 @media (prefers-reduced-motion:no-preference){#layersDock .ld-line.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}#layersDock .ld-row.ease{transition:transform .22s cubic-bezier(.2,.9,.3,1)}}`;
 
 // Options: getState, getImages, selectedId(), pick(id) (select it the way a tray chip does),
@@ -261,7 +261,7 @@ export function createLayersDock(o) {
     });
     const eye = ib(t.hidden ? EYE_OFF : EYE, `${t.hidden ? 'Show' : 'Hide'} ${t.name || 'tattoo'}`, () => o.change((s) => changeSelected(s, [t.id], { hidden: !t.hidden })), 'ld-eye' + (t.hidden ? ' off' : ''));
     const more = ib(DOTS, `More for ${t.name || 'tattoo'}`, () => { openMore = openMore === t.id ? null : t.id; lastKey = ''; render(); }, 'ld-more'); more.setAttribute('aria-expanded', String(openMore === t.id));
-    const mode = blendOf(t), look = ib(`<span>${blendLetter(mode)}</span>`, `Blend and colour for ${t.name || 'tattoo'}: ${blendName(mode)}`, () => o.openLook?.(t.id), 'ld-mode' + (hasLook(t) ? ' set' : ''));
+    const mode = blendOf(t), look = ib(`<span>${blendLetter(mode)}</span>`, `Blend and color for ${t.name || 'tattoo'}: ${blendName(mode)}`, () => o.openLook?.(t.id), 'ld-mode' + (hasLook(t) ? ' set' : ''));
     look.title = hasLook(t) ? describeLook(t) : blendName(DEFAULT_BLEND);
     line.append(pick, look, eye, more); const track = el('div', 'ld-track'); track.append(line); row.append(track);
     if (openSwipe === t.id) { track.classList.add('ld-swiped'); track.prepend(swipeActs(t)); line.style.transform = `translateX(${-SWIPE.actions}px)`; }
@@ -285,7 +285,7 @@ export function createLayersDock(o) {
       const below = lineBelow(state, t.id), merge = btn('Merge down', () => { openMore = null; o.merge?.([t.id, below]); }); merge.disabled = !below;
       if (below) merge.setAttribute('aria-label', `Merge ${t.name || 'tattoo'} down into ${(state.tattoos.find((x) => x.id === below) || {}).name || 'the tattoo below it'}`);
       acts.append(btn('Zoom to it', () => { openMore = null; lastKey = ''; render(); o.zoom ? o.zoom(t.id) : o.pick(t.id); }), btn('Duplicate', () => { openMore = null; o.duplicate?.(t.id); }), merge,
-        btn('Blend and colour', () => { openMore = null; lastKey = ''; render(); o.openLook?.(t.id); }));
+        btn('Blend and color', () => { openMore = null; lastKey = ''; render(); o.openLook?.(t.id); }));
       acts.append(up, down, btn(t.locked ? 'Unlock' : 'Lock', () => o.change((s) => changeSelected(s, [t.id], { locked: !t.locked }))));
       if (t.group) acts.append(btn('Take out of group', () => o.change((s) => { const x = s.tattoos.find((v) => v.id === t.id); if (x) delete x.group; })));
       const del = btn('Delete', () => { openMore = null; o.remove?.([t.id]); }); del.classList.add('danger'); acts.append(del);

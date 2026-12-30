@@ -10,10 +10,10 @@ const toks = (s) => fold(s).split(' ').filter(Boolean);
 // a few words people type that the labels don't use, keyed by a word that is in the label
 export const EXTRA_WORDS = {
   clean: 'erase eraser rub background remove crop cut out photoshop fix edit blur sharpen levels curves contrast brightness threshold',
-  stencil: 'print transfer outline lines artist', print: 'stencil paper pdf',
+  stencil: 'print transfer outline lines artist phomemo thermal sheet paper', print: 'stencil paper pdf',
   size: 'bigger smaller width inches resize scale', width: 'size bigger smaller inches resize scale',
   turn: 'rotate angle', warp: 'distort curve transform perspective', bend: 'distort curve transform',
-  mirror: 'flip reverse', blend: 'colour color hue tint recolour recolor multiply mode', colour: 'color hue tint recolor',
+  mirror: 'flip reverse', blend: 'colour color hue tint recolour recolor multiply mode', color: 'colour hue tint recolor recolour', colors: 'colour colours',
   share: 'send export', undo: 'back history', camera: 'ar live',
   photo: 'picture image', picture: 'photo image save screenshot png', pose: 'arms move position posture', hair: 'haircut',
   tape: 'measure ruler length distance', pain: 'hurt sore painful', aging: 'heal healed fade age old',
@@ -24,7 +24,7 @@ export const EXTRA_WORDS = {
   wrap: 'around sleeve band', account: 'sign in login cloud sync', saves: 'lost restore recover backup',
   skin: 'tone colour color', face: 'selfie', scan: '3d lidar polycam scaniverse', spots: 'placement where location',
   sort: 'folder folders area areas', select: 'multi multiple several many pick', add: 'new upload import artwork picture image',
-  see: 'eyes mirror selfie myself', open: 'room space covered free empty', height: 'tall short',
+  center: 'centre middle', gray: 'grey', see: 'eyes mirror selfie myself', open: 'room space covered free empty', height: 'tall short',
   type: 'gender sex', eye: 'colour color iris', cost: 'price money rate hours', time: 'hours long', layout: 'alternatives options compare',
   new: 'whats help features news',
   strength: 'opacity transparency transparent lighter darker faint',

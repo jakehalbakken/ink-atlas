@@ -69,6 +69,6 @@ export function skinCheck(hex) {
   const [h, s, l] = rgbToHsl(hexToRgb(hex));
   if (l > 0.94) return 'That spot is too bright. Pick a spot without shine.';
   if (l < 0.1) return 'That spot is too dark. Pick a spot in even light.';
-  if (s > 0.12 && (h > 60 && h < 330)) return 'That colour does not look like skin. Tap your skin, not the background.';
+  if (s > 0.12 && (h > 60 && h < 330)) return 'That color does not look like skin. Tap your skin, not the background.';
   return '';
 }

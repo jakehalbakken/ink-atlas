@@ -31,9 +31,9 @@ export default async function (p) {
     const steps = [
       ['Saturation slider', '#lk-sat', () => dragSlider('#lk-sat')],
       ['Hue slider', '#lk-hue', () => dragSlider('#lk-hue')],
-      ['Recolour slider', '#lkTintAmt', () => dragSlider('#lkTintAmt')],
-      ['a recolour swatch', '#lkSwatches .lk-sw:nth-child(3)', () => p.click('#lkSwatches .lk-sw:nth-child(3)')],
-      ['Invert colours', '#lkInvert', () => p.evaluate(() => document.querySelector('#lkInvert').click())],
+      ['Recolor slider', '#lkTintAmt', () => dragSlider('#lkTintAmt')],
+      ['a recolor swatch', '#lkSwatches .lk-sw:nth-child(3)', () => p.click('#lkSwatches .lk-sw:nth-child(3)')],
+      ['Invert colors', '#lkInvert', () => p.evaluate(() => document.querySelector('#lkInvert').click())],
       ['a blend mode', '#lkModes [data-blend=screen]', () => p.click('#lkModes [data-blend=screen]')],
       ['Ink strength', '#lkStrength', () => dragSlider('#lkStrength')],
     ];
@@ -58,5 +58,5 @@ export default async function (p) {
     await p.evaluate(() => document.querySelector('#lkDone').click()); await wait(400);
   }
   assert.deepEqual(errs, [], 'no page errors');
-  console.log('PASS t251 Blend and colour keeps its place through every change, iPad both ways, short screen and phone');
+  console.log('PASS t251 Blend and color keeps its place through every change, iPad both ways, short screen and phone');
 }

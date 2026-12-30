@@ -44,30 +44,30 @@ assert.equal(inchWords(9.97), '10 in'); assert.equal(inchWords(9.94), '9.9 in');
 // half the way round: a ring of radius 1 round the y axis reads pi; capped widths
 const ring = [], rn = 16; for (let k = 0; k < rn; k++) ring.push(Math.cos(k / rn * 2 * Math.PI), 0, Math.sin(k / rn * 2 * Math.PI));
 const hg = halfGirth({ pos: Float32Array.from(ring), count: rn, nb: Array.from({ length: rn }, (_, k) => [(k + 1) % rn, (k + rn - 1) % rn]), axis: () => ({ p: [0, 5, 0], d: [0, 1, 0], ring: 'a' }) });
-assert.ok(Math.abs(hg[3] - Math.PI) < 1e-5, 'pi round a unit ring: ' + hg[3]);
+assert.ok(Math.abs(hg[3] - Math.PI) < 1e-5, 'pi around a unit ring: ' + hg[3]);
 // an oval ring: every point gets the same, the front as much as the sides
 const oval = []; for (let k = 0; k < rn; k++) oval.push(2 * Math.cos(k / rn * 2 * Math.PI), 0, Math.sin(k / rn * 2 * Math.PI));
 const ho = halfGirth({ pos: Float32Array.from(oval), count: rn, nb: null, axis: () => ({ p: [0, 0, 0], d: [0, 1, 0], ring: 't', k: 0.5 }) });
 assert.ok(Math.abs(ho[0] - ho[4]) < 1e-6 && ho[0] > 0.5 * Math.PI * 1.2 && ho[0] < 0.5 * Math.PI * 1.8, 'oval: ' + ho[0]);
 assert.deepEqual(Array.from(acrossAt(Float32Array.from([1, 5]), Float32Array.from([10, 4]))), [2, 4]);
 assert.equal(halfGirth({ pos: Float32Array.from([0, 0, 0]), count: 1, nb: [[]], axis: () => null })[0], Infinity);
-const c0 = roomColour(0), c9 = roomColour(14); assert.ok(c9[2] > c9[0] && c0[0] > c9[0], 'grey to teal');
+const c0 = roomColour(0), c9 = roomColour(14); assert.ok(c9[2] > c9[0] && c0[0] > c9[0], 'gray to teal');
 // where it sits: an arm from shoulder (0, 1.4) down to elbow (0, 1.1) and wrist (0, 0.85); 100 cm per unit
 const j = { shoulder: [0.2, 1.4, 0], elbow: [0.2, 1.1, 0], wrist: [0.2, 0.85, 0], hip: [0.1, 0.9, 0], knee: [0.1, 0.5, 0], ankle: [0.1, 0.08, 0], neck: [0, 1.5, 0], navel: [0, 1.05, 0.1] };
 let w = whereItSits({ p: [0.24, 1.02, 0], place: 'Forearm, outside', side: 'left', j, toCm: 100 });
-assert.equal(w.line, 'Left forearm, outside: centre 3.1 in (8 cm) below the elbow.');
+assert.equal(w.line, 'Left forearm, outside: center 3.1 in (8 cm) below the elbow.');
 w = whereItSits({ p: [0.24, 0.9, 0], place: 'Forearm, inside', side: 'right', j, toCm: 100 });
-assert.equal(w.line, 'Right forearm, inside: centre 2.0 in (5 cm) above the wrist bone.');
-w = whereItSits({ p: [0.12, 0.38, 0.05], place: 'Shin', side: 'left', j, toCm: 100 }); assert.match(w.line, /^Left shin: centre 4\.7 in \(12 cm\) below the middle of the knee\.$/);
-w = whereItSits({ p: [0.2, 1.1, 0], place: 'Elbow', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left elbow: centred on the elbow.');
-w = whereItSits({ p: [-0.08, 1.3, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: centre 3.1 in (8 cm) right of the spine, 7.9 in (20 cm) below the base of the neck.');
-w = whereItSits({ p: [0.004, 1.2, 0.1], place: 'Sternum', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Sternum: centre on the centre line, 12 in (30 cm) below the base of the neck.');
+assert.equal(w.line, 'Right forearm, inside: center 2.0 in (5 cm) above the wrist bone.');
+w = whereItSits({ p: [0.12, 0.38, 0.05], place: 'Shin', side: 'left', j, toCm: 100 }); assert.match(w.line, /^Left shin: center 4\.7 in \(12 cm\) below the middle of the knee\.$/);
+w = whereItSits({ p: [0.2, 1.1, 0], place: 'Elbow', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left elbow: centered on the elbow.');
+w = whereItSits({ p: [-0.08, 1.3, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: center 3.1 in (8 cm) right of the spine, 7.9 in (20 cm) below the base of the neck.');
+w = whereItSits({ p: [0.004, 1.2, 0.1], place: 'Sternum', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Sternum: center on the center line, 12 in (30 cm) below the base of the neck.');
 // QA batch 171: at or above the base of the neck it says so, not 0.0 in below
-w = whereItSits({ p: [0, 1.503, -0.1], place: 'Upper back', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Upper back: centre on the spine, level with the base of the neck.');
-w = whereItSits({ p: [-0.06, 1.53, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: centre 2.4 in (6 cm) right of the spine, 1.2 in (3 cm) above the base of the neck.');
-w = whereItSits({ p: [0.05, 0.97, 0.1], place: 'Stomach', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Stomach, left side: centre 2.0 in (5 cm) left of centre, 3.1 in (8 cm) below the navel.');
+w = whereItSits({ p: [0, 1.503, -0.1], place: 'Upper back', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Upper back: center on the spine, level with the base of the neck.');
+w = whereItSits({ p: [-0.06, 1.53, -0.1], place: 'Upper back', side: 'right', j, toCm: 100 }); assert.equal(w.line, 'Upper back, right side: center 2.4 in (6 cm) right of the spine, 1.2 in (3 cm) above the base of the neck.');
+w = whereItSits({ p: [0.05, 0.97, 0.1], place: 'Stomach', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Stomach, left side: center 2.0 in (5 cm) left of center, 3.1 in (8 cm) below the navel.');
 // QA batch 182: the back of the knee says how far from the knee
-w = whereItSits({ p: [0.1, 0.54, -0.05], place: 'Back of knee', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left back of knee: centre 1.6 in (4 cm) above the middle of the knee.');
+w = whereItSits({ p: [0.1, 0.54, -0.05], place: 'Back of knee', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Left back of knee: center 1.6 in (4 cm) above the middle of the knee.');
 w = whereItSits({ p: [0.2, 0.75, 0], place: 'Hand', side: 'left', j, toCm: 100 }); assert.equal(w.line, 'Hand, left side.');
 assert.equal(whereItSits({ p: [0, 0, 0], place: '', side: 'left', j, toCm: 100 }), null);
 assert.ok(Math.abs(along([0, 0.5, 0], [0, 1, 0], [0, 0, 0]).t - 0.5) < 1e-9); assert.equal(measure(0.254, 10), '1.0 in (3 cm)');
@@ -76,7 +76,7 @@ const small = sessionHours({ widthIn: 2, heightIn: 2, fill: 0.15 }); assert.ok(s
 assert.equal(sessionText(small), 'About an hour or less, one sitting.');
 const palm = sessionHours({ widthIn: 3, heightIn: 4, fill: 0.5 }); assert.ok(palm.lo >= 1 && palm.hi <= 3.5, JSON.stringify(palm));
 const sleeve = sessionHours({ widthIn: 11, heightIn: 25, fill: 0.8 }); assert.ok(sleeve.lo > 32 && sleeve.hi < 65 && sleeve.sessions >= 8, JSON.stringify(sleeve));
-assert.ok(sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5, colour: 1 }).hi > sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5 }).hi, 'colour takes longer');
+assert.ok(sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5, colour: 1 }).hi > sessionHours({ widthIn: 6, heightIn: 6, fill: 0.5 }).hi, 'color takes longer');
 assert.equal(sessionText(palm), 'About 1.5 to 2.5 hours, one sitting.');
 assert.match(sessionText(sleeve), /^About \d+ to \d+ hours, about \d+ sittings\.$/);
 assert.equal(sessionText(palm, 150), 'About 1.5 to 2.5 hours, one sitting. About $225 to $375 at $150 an hour.');

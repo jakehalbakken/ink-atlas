@@ -22,4 +22,4 @@ assert.equal(swatchesJson('x', Array(40).fill([1, 2, 3]))[0].swatches.length, 30
 const blob = swatchesFile('Ink Atlas test', [skin]); const b = new Uint8Array(await blob.arrayBuffer());
 assert.equal(new DataView(b.buffer).getUint32(0, true), 0x04034b50, 'a ZIP');
 const n = new DataView(b.buffer).getUint16(26, true); assert.equal(new TextDecoder().decode(b.slice(30, 30 + n)), 'Swatches.json');
-console.log('PASS swatches unit: colours, ink picking, 30-swatch limit, ZIP with Swatches.json');
+console.log('PASS swatches unit: colors, ink picking, 30-swatch limit, ZIP with Swatches.json');

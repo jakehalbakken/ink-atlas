@@ -83,7 +83,7 @@ export default async function (p) {
   for (const [i, s] of shots.entries()) {
     if (i) { await p.click('#opNext'); await wait(500); }
     const m = await measure(s.name, true);
-    console.log(s.name, 'ink pixels', m.nt, 'drawn', m.np, 'on target', m.precision?.toFixed(2), 'covered', m.recall?.toFixed(2), 'centre off', (m.shift * 100).toFixed(1) + '%');
+    console.log(s.name, 'ink pixels', m.nt, 'drawn', m.np, 'on target', m.precision?.toFixed(2), 'covered', m.recall?.toFixed(2), 'center off', (m.shift * 100).toFixed(1) + '%');
     assert.ok(!m.size, 'the layer is the photo\'s size');
     assert.ok(m.nt > 500, `${s.name}: the ink shows in the photo`);
     assert.ok(m.precision > 0.6, `${s.name}: drawn ink lands on the real ink (${m.precision.toFixed(2)})`);

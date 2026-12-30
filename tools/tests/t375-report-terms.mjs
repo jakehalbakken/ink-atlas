@@ -11,7 +11,7 @@ export default async function (p) {
   for (const [name, w, h, simple] of [['on its side', 1180, 820, '1'], ['upright', 820, 1180, '0'], ['phone', 390, 844, '1']]) {
     await p.evaluate((v) => localStorage.setItem('ia-simple', v), simple); await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await p.reload({ waitUntil: 'load' }); await ready();
     await p.evaluate(() => { const s = window.__ink.state(); s.tattoos[0].name = 'Secret rose'; s.tattoos[0].note = 'for my mother'; s.projectName = 'Private plan'; window.__ink.commitTest(); });
-    if (simple === '1') { await p.click('#moreBtn'); await wait(300); await p.evaluate(() => { [...document.querySelectorAll('#moreMenu .btn')].find((b) => /Report a problem/.test(b.textContent)).id = 'tReport'; }); await press('#tReport'); }
+    if (simple === '1') { await p.click('#moreBtn'); await wait(300); await p.evaluate(() => { [...document.querySelectorAll('#moreMenu .btn')].find((b) => /Send feedback/.test(b.textContent)).id = 'tReport'; }); await press('#tReport'); }
     else { await p.click('#projectsBtn'); await wait(300); await press('#openReport'); }
     assert.equal(await p.$eval('#reportSheet', (e) => e.hidden), false, name + ': the sheet opens');
     await p.type('#reportText', 'The + did nothing & I tapped twice?');
@@ -20,7 +20,7 @@ export default async function (p) {
     assert.match(got.facts, /Version[\s\S]*Device[\s\S]*Browser[\s\S]*Screen/); assert.match(got.all, /hello@inkitthrough\.com/);
     await p.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } }); });
     await press('#reportCopy'); const text = await p.evaluate(() => window.__copied);
-    assert.match(text, /^To: hello@inkitthrough\.com\nA problem in Ink It Through\n\nThe \+ did nothing & I tapped twice\?/);
+    assert.match(text, /^To: hello@inkitthrough\.com\nFeedback on Ink It Through\n\nThe \+ did nothing & I tapped twice\?/);
     assert.ok(!/rose|mother|Private|data:|blob:|tattoos?:/i.test(text), 'nothing of the project goes in it: ' + text);
     const box = await p.$eval('#reportSheet .modal', (e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && e.scrollWidth <= e.clientWidth + 2; }); assert.ok(box, name + ': fits');
     await press('#reportGo'); assert.equal(await p.evaluate(() => !!window.__ink && window.__ink.state().tattoos[0].name), 'Secret rose', 'the app stays open');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { sizeLikeText, sizeLike, THINGS } from '../../src/size-like.js';
 
 assert.equal(sizeLikeText(3.37, 2.13), 'About the size of a credit card.');
-assert.equal(sizeLikeText(2.13, 3.37), 'About the size of a credit card.', 'either way round');
+assert.equal(sizeLikeText(2.13, 3.37), 'About the size of a credit card.', 'either way around');
 assert.equal(sizeLikeText(1, 1), 'About the size of a postage stamp.');
 assert.equal(sizeLikeText(3, 3), 'About the size of a playing card.');
 assert.equal(sizeLikeText(6, 1), 'About the size of a toothbrush.', 'a long thin script');

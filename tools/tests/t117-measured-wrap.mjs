@@ -60,7 +60,7 @@ export default async function (p) {
   r = await p.evaluate(() => { const W = window.__ink.wrap().api, a = W.landmarkAt('top'), b = W.landmarkAt('base'), reg = W.reg(), t = W.tpl(); return { a, b, reg, fit: reg.existing.photos[0].fit }; });
   near(Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), 101.6, 0.1, 'cactus top to base along the skin');
   const onRing = await p.evaluate((b) => { const W = window.__ink.wrap().api; return { at: W.invertAt(b), back: W.fAt(270) }; }, r.b);
-  near(onRing.at.u, 0, 0.01, 'stone base sits on the bottom ring'); near(onRing.at.f, onRing.back, 1e-6, 'centred on the back of the leg');
+  near(onRing.at.u, 0, 0.01, 'stone base sits on the bottom ring'); near(onRing.at.f, onRing.back, 1e-6, 'centered on the back of the leg');
   assert.ok(r.a[1] > r.b[1], 'the flower is above the base');
   // the back of the right leg, with the cut on the inside, is a quarter of the way round from the middle
   // straight up: a 4 in vertical measurement is a little longer along the sloping skin
@@ -79,7 +79,7 @@ export default async function (p) {
   // the cactus drawing has about 80 x 570 px trunk etc. at 101.6/715 mm per px: about 1300 mm² of ink
   assert.ok(r.m.ink > 1100 && r.m.ink < 1550, 'ink found: ' + r.m.ink.toFixed(0) + ' mm²');
   assert.ok(r.m.gap > 40, 'gaps between the floating sections protected: ' + r.m.gap.toFixed(0) + ' mm²');
-  assert.ok(r.width > 30 && r.width < 50, 'ink width round the leg (photo estimate): ' + r.width);
+  assert.ok(r.width > 30 && r.width < 50, 'ink width around the leg (photo estimate): ' + r.width);
   assert.equal(r.reg.existing.maskCalib, r.reg.calib, 'masks made on these measurements');
   await p.screenshot({ path: 'shots/t117-traced.png' });
 

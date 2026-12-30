@@ -15,7 +15,7 @@ export default async function (p) {
   assert.deepEqual(dupes, [], 'every id is used once on the page');
   await p.evaluate(() => {
     const s = window.__ink.state(), pl = s.tattoos.filter((t) => t.status !== 'existing' && !t.hidden);
-    for (const t of pl) { t.name = 'Botanical half sleeve with peonies and ferns'; t.note = 'Fine lines please, no colour. Keep the stems thin and leave skin between the leaves so it heals clean. '.repeat(4); }
+    for (const t of pl) { t.name = 'Botanical half sleeve with peonies and ferns'; t.note = 'Fine lines please, no color. Keep the stems thin and leave skin between the leaves so it heals clean. '.repeat(4); }
     s.refs = [0, 1, 2, 3, 4, 5].map((i) => ({ id: 'rf' + i, img: pl[0].img, tattooId: pl[i % pl.length].id }));
   });
   const sizes = [[1180, 820], [820, 1180], [1133, 744], [744, 1133], [1366, 1024], [1024, 1366], [1210, 834], [834, 1210]];
@@ -35,7 +35,7 @@ export default async function (p) {
       // a change of touch emulation reloads the page, so the long text goes back in
       await p.waitForFunction(() => window.__ink && window.__ink.ready(), { timeout: 30000 }); await wait(900);
       await p.evaluate(() => { const s = window.__ink.state(), pl = s.tattoos.filter((t) => t.status !== 'existing' && !t.hidden);
-        for (const t of pl) { t.name = 'Botanical half sleeve with peonies and ferns'; t.note = 'Fine lines please, no colour. Keep the stems thin and leave skin between the leaves so it heals clean. '.repeat(4); }
+        for (const t of pl) { t.name = 'Botanical half sleeve with peonies and ferns'; t.note = 'Fine lines please, no color. Keep the stems thin and leave skin between the leaves so it heals clean. '.repeat(4); }
         s.refs = [0, 1, 2, 3, 4, 5].map((i) => ({ id: 'rf' + i, img: pl[0].img, tattooId: pl[i % pl.length].id })); });
     }
     await p.click('#shareBtn'); await wait(400); await p.click('#cShop');

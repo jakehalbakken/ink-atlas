@@ -84,8 +84,8 @@ assert.match(changesBetween({ notes: [] }, { notes: [{ id: 's', text: 'Bigger he
   assert.deepEqual(one({}, { warp: W }), ['"Rose": bent it']);
   assert.deepEqual(one({ warp: W }, {}), ['"Rose": took the bend out']);
   assert.deepEqual(one({ warp: W }, { warp: { ...W, p: W.p.map((v, i) => (i === 8 ? 0.7 : v)) } }), ['"Rose": changed how it is bent']);
-  assert.deepEqual(one({}, { blend: 'screen' }), ['"Rose": changed its blend or colour']);
-  assert.deepEqual(one({}, { adjust: { hue: 30 } }), ['"Rose": changed its blend or colour']);
+  assert.deepEqual(one({}, { blend: 'screen' }), ['"Rose": changed its blend or color']);
+  assert.deepEqual(one({}, { adjust: { hue: 30 } }), ['"Rose": changed its blend or color']);
   assert.deepEqual(one({ opacity: 0.92 }, { opacity: 0.5 }), ['"Rose": made the ink fainter']);
   assert.deepEqual(one({ opacity: 0.5 }, {}), ['"Rose": made the ink stronger']);
   assert.deepEqual(one({ opacity: 0.92 }, {}), []);

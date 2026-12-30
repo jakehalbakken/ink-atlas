@@ -52,7 +52,7 @@ export function changesBetween(before, after, opts = {}) {
     if (!!t.flip !== !!o.flip) what.push('mirrored it');
     // bend and warp, blend and colour, and ink strength were changes nobody heard about (QA batch 162)
     if (!same(t.warp || null, o.warp || null)) what.push(t.warp ? (o.warp ? 'changed how it is bent' : 'bent it') : 'took the bend out');
-    if ((t.blend || '') !== (o.blend || '') || !same(t.adjust || null, o.adjust || null)) what.push('changed its blend or colour');
+    if ((t.blend || '') !== (o.blend || '') || !same(t.adjust || null, o.adjust || null)) what.push('changed its blend or color');
     if (Math.abs((t.opacity ?? 0.92) - (o.opacity ?? 0.92)) > 0.02) what.push((t.opacity ?? 0.92) > (o.opacity ?? 0.92) ? 'made the ink stronger' : 'made the ink fainter');
     // the artist note, the sitting dates and who did it were changes nobody heard about either (QA batch 163)
     if ((t.note || '') !== (o.note || '')) what.push(t.note ? (o.note ? 'changed the note for the artist' : 'added a note for the artist') : 'took off the note for the artist');

@@ -22,7 +22,7 @@ export default async function (p) {
   const before = (await get()).rot;
   await p.click('#readFix'); await wait(500);
   const after = (await get()).rot;
-  assert.ok(Math.abs(Math.cos(after - before) + 1) < 1e-6, 'turned half way round');
+  assert.ok(Math.abs(Math.cos(after - before) + 1) < 1e-6, 'turned half way around');
   l = await line(); assert.match(l, /^Reads the right way up for you, looking down at it\. Upside down for others while your arm hangs\. \| Turn it to face others$/, l);
   await p.click('#undo'); await wait(400);
   assert.ok(Math.abs((await get()).rot - before) < 1e-9, 'undo turns it back');

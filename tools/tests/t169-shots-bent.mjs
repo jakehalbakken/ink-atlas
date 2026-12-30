@@ -21,7 +21,7 @@ export default async function (p) {
     const url = window.__ink.closeUp(i), im = new Image(); im.src = url; await im.decode();
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (d[k] > 50 && d[k] > 1.8 * d[k + 1] && d[k] > 1.8 * d[k + 2]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (d[k] > 90 && d[k] > 3 * d[k + 1] && d[k] > 3 * d[k + 2]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     return x1 < 0 ? null : { cx: (x0 + x1) / 2 / c.width, cy: (y0 + y1) / 2 / c.height, w: (x1 - x0) / c.width, h: (y1 - y0) / c.height };
   }, id);
   const flat = await shot();
@@ -34,7 +34,7 @@ export default async function (p) {
   await p.waitForFunction((i, w) => { const b = window.__ink.inkBox(i); return b && b[2] - b[0] < w; }, { timeout: 30000 }, id, 0.7 * w0).catch(() => {}); await wait(800);
   const bent = await shot();
   assert.ok(bent, 'the bent piece shows');
-  assert.ok(Math.abs(bent.cx - 0.5) < 0.05 && Math.abs(bent.cy - 0.5) < 0.06, `centred on the bent piece: ${JSON.stringify(bent)}`);
+  assert.ok(Math.abs(bent.cx - 0.5) < 0.05 && Math.abs(bent.cy - 0.5) < 0.06, `centered on the bent piece: ${JSON.stringify(bent)}`);
   // zoomed in for the 5 cm square, so it is nearly as tall in the picture as the 10 x 5 cm piece was wide
   // (the fixed margin round it keeps it a little smaller)
   assert.ok(Math.abs(bent.h / flat.w - 1) < 0.25, `framed for its bent size: ${flat.w.toFixed(2)} then ${bent.h.toFixed(2)}`);

@@ -48,16 +48,16 @@ export function whereItSits({ p, place, side, j, toCm }) {
     // the nearer end, unless the centre is right at a joint
     if (t < 0.5) {
       const d = t * L;
-      if (Math.abs(d) * toCm < 1) return { where, line: `${where}: centred on ${un}.` };
-      return { where, line: `${where}: centre ${measure(Math.abs(d), toCm)} ${d >= 0 ? 'below' : 'above'} ${un}.` };
+      if (Math.abs(d) * toCm < 1) return { where, line: `${where}: centered on ${un}.` };
+      return { where, line: `${where}: center ${measure(Math.abs(d), toCm)} ${d >= 0 ? 'below' : 'above'} ${un}.` };
     }
     const d = (1 - t) * L;
-    if (Math.abs(d) * toCm < 1) return { where, line: `${where}: centred on ${ln}.` };
-    return { where, line: `${where}: centre ${measure(Math.abs(d), toCm)} ${d >= 0 ? 'above' : 'below'} ${ln}.` };
+    if (Math.abs(d) * toCm < 1) return { where, line: `${where}: centered on ${ln}.` };
+    return { where, line: `${where}: center ${measure(Math.abs(d), toCm)} ${d >= 0 ? 'above' : 'below'} ${ln}.` };
   }
   if (TORSO.test(place) && j.neck) {
     const x = Math.abs(p[0]), centred = x * toCm < 1.2, back = /back|Spine|Buttock/.test(place);
-    const across = centred ? (back ? 'on the spine' : 'on the centre line') : `${measure(x, toCm)} ${side} of ${back ? 'the spine' : 'centre'}`;
+    const across = centred ? (back ? 'on the spine' : 'on the center line') : `${measure(x, toCm)} ${side} of ${back ? 'the spine' : 'center'}`;
     // from the navel on the stomach, otherwise down from the base of the neck
     let down;
     if (!back && j.navel && /Stomach/.test(place)) {
@@ -69,7 +69,7 @@ export function whereItSits({ p, place, side, j, toCm }) {
       down = Math.abs(dy) * toCm < 1 ? 'level with the base of the neck' : `${measure(Math.abs(dy), toCm)} ${dy > 0 ? 'below' : 'above'} the base of the neck`;
     }
     const part = centred ? place : `${place}, ${side} side`;
-    return { where: part, line: `${part}: centre ${across}, ${down}.` };
+    return { where: part, line: `${part}: center ${across}, ${down}.` };
   }
   // hands, feet, neck and head: the part and the side
   const mid = Math.abs(p[0]) * toCm < 1.2;

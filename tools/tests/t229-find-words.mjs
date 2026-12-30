@@ -16,7 +16,7 @@ export default async function (p) {
   const reset = async () => { await p.keyboard.press('Escape'); await wait(200); await p.evaluate(() => { if (document.querySelector('#findPop').hidden) document.querySelector('#findBtn').click(); }); await wait(250); };
   const top = [
     ['calendar', /^Plan it$/], ['session', /^Plan it$/], ['cost', /^Plan it$/], ['time', /^Plan it$/],
-    ['eye colour', /^Eyes: /], ['my eyes', /^How I see it$/], ['mirror selfie', /^How I see it$/],
+    ['eye color', /^Eyes: /], ['my eyes', /^How I see it$/], ['mirror selfie', /^How I see it$/],
     ['new tattoo', /^Add tattoo$/], ['upload', /^Add tattoo$/], ['gender', /^Body type: /], ['tall', /^Height$/],
     ['whats new', /^New to try$/], ['help', /^New to try$/], ['alternatives', /^Layouts/], ['covered', /^Open skin$/],
     ['more controls', /^More controls$/], ['stencil', /stencil/i], ['erase', /clean/i],
@@ -35,7 +35,7 @@ export default async function (p) {
   // two of them still open their panel and ring the control
   for (const [w, h] of [[1180, 820], [820, 1180]]) {
     await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await wait(800);
-    for (const [q, want] of [['calendar', /plan it/i], ['eye colour', /eyes/i]]) {
+    for (const [q, want] of [['calendar', /plan it/i], ['eye color', /eyes/i]]) {
       await p.evaluate(() => document.querySelector('#doneBtn')?.click()); await reset();
       if (q === 'calendar') { await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('#ldList .ld-tat')?.click()); await wait(700); await reset(); }
       await results(q);

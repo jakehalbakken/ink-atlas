@@ -65,4 +65,4 @@ rgba[(32 * S + 32) * 4] = rgba[(32 * S + 32) * 4 + 1] = rgba[(32 * S + 32) * 4 +
 const d = detailTexture(rgba, mask, S, 4);
 assert.ok(Math.abs(d.pixels[(5 * S + 5) * 4] - 127) <= 2, 'even skin is about 1');
 assert.ok(d.pixels[(32 * S + 32) * 4] < 60, 'a dark spot stays dark');
-console.log('PASS face-fit-unit: triangles, face points on the head, own photo changes nothing, wider face widens, colour only on the face, detail texture');
+console.log('PASS face-fit-unit: triangles, face points on the head, own photo changes nothing, wider face widens, color only on the face, detail texture');

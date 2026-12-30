@@ -38,7 +38,7 @@ const file = procreateFile({ width: W, height: H, layers: [
 ], composite: { uuid: 'AAAAAAAA-C', pixels: base } });
 const r = await readProcreate(file);
 assert.equal(r.three, true); assert.equal(r.width, W); assert.equal(r.height, H);
-assert.deepEqual(r.layers.map((l) => [l.name, l.hidden]), [['Rose', false], ['Script', false], ['Ghost', true], ['Layer 1', false]], 'colour layers, composite left out');
+assert.deepEqual(r.layers.map((l) => [l.name, l.hidden]), [['Rose', false], ['Script', false], ['Ghost', true], ['Layer 1', false]], 'color layers, composite left out');
 assert.equal(r.composite.length, 1);
 const at = (d, S, x, y) => [...d.subarray(((Math.floor(y * S / H)) * S + Math.floor(x * S / W)) * 4, ((Math.floor(y * S / H)) * S + Math.floor(x * S / W)) * 4 + 4)];
 const S = 300; // half size
@@ -46,7 +46,7 @@ const R = await r.layers[0].read(S), Sc = await r.layers[1].read(S), B = await r
 assert.deepEqual(at(R, S, 540, 40), [200, 20, 40, 255], 'rose where it was painted, rows from the top');
 assert.deepEqual(at(R, S, 100, 40), [0, 0, 0, 0], 'clear elsewhere');
 assert.deepEqual(at(R, S, 540, 500), [0, 0, 0, 0], 'not upside down');
-const R2 = await r.layers[0].read(H), half = at(R2, H, 541, 60); assert.ok(half[3] > 100 && half[3] < 160 && Math.abs(half[0] - 200) <= 3, 'a soft edge keeps its colour (not premultiplied): ' + half);
+const R2 = await r.layers[0].read(H), half = at(R2, H, 541, 60); assert.ok(half[3] > 100 && half[3] < 160 && Math.abs(half[0] - 200) <= 3, 'a soft edge keeps its color (not premultiplied): ' + half);
 assert.deepEqual(at(Sc, S, 60, 500), [20, 20, 20, 255], 'script in the last (cut short) row of tiles');
 assert.deepEqual(at(B, S, 300, 300), [224, 179, 148, 255], 'the base layer is skin everywhere');
 assert.deepEqual(at(B, S, 599, 519), [224, 179, 148, 255], 'to the far corner');

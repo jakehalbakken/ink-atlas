@@ -13,7 +13,7 @@ const rotated=planBodySymmetry([{...a,rot:.3}],'a',project,'rotated').additions[
  const cyl=(p)=>{const h=Math.hypot(p[0],p[2]);return {pos:[p[0]/h*R,p[1],p[2]/h*R],normal:[p[0]/h,0,p[2]/h]};};
  const m={...structuredClone(a),...on(40,.95),width:.05,aspect:1},r={...structuredClone(b),...on(0,1),width:.06,aspect:1},cs=[m,r];
  const go=mode=>planTattooAlignment(cs,'a','b',{mode,gap:.01},cyl).updates[0];
- const cx=go('centerX');assert.ok(Math.abs(cx.pos[0])<1e-3,'centred across the curve: '+cx.pos[0]);assert.ok(Math.abs(Math.hypot(cx.pos[0],cx.pos[2])-R)<1e-9,'still on the skin');assert.ok(Math.abs(cx.pos[1]-.95)<1e-9,'height kept');
+ const cx=go('centerX');assert.ok(Math.abs(cx.pos[0])<1e-3,'centered across the curve: '+cx.pos[0]);assert.ok(Math.abs(Math.hypot(cx.pos[0],cx.pos[2])-R)<1e-9,'still on the skin');assert.ok(Math.abs(cx.pos[1]-.95)<1e-9,'height kept');
  const sl=go('spaceLeft');assert.ok(sl.pos[0]<0,'past the reference on the other side');
  const cb=go('centerBoth');assert.ok(Math.abs(cb.pos[0])<1e-3&&Math.abs(cb.pos[1]-1)<1e-3);
  const again=planTattooAlignment([{...m,...cx},r],'a','b',{mode:'centerX'},cyl).updates[0];assert.ok(Math.hypot(...again.pos.map((v,i)=>v-cx.pos[i]))<2e-4,'a second line-up finds nothing to do');

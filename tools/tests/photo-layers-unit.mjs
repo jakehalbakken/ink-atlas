@@ -8,7 +8,7 @@ const near = (a, b, e = 1e-6, m = '') => assert.ok(Math.abs(a - b) <= e, `${m} $
 const W = 40, H = 30, px = new Uint8ClampedArray(W * H * 4).fill(255);
 for (let y = 5; y < 10; y++) for (let x = 10; x < 15; x++) { const i = (y * W + x) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
 const box = inkBox(px, W, H, 2);
-assert.deepEqual(box, { x: 8, y: 3, w: 9, h: 9 }, 'box round the ink, padded');
+assert.deepEqual(box, { x: 8, y: 3, w: 9, h: 9 }, 'box around the ink, padded');
 assert.equal(inkBox(new Uint8ClampedArray(W * H * 4).fill(255), W, H), null, 'no ink, no box');
 const cut = cropBox(px, W, box);
 assert.equal(cut.length, 9 * 9 * 4);
