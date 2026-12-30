@@ -180,7 +180,7 @@ function topology(){
  return TOPO={NB,tri:Uint32Array.from(tri),nb:nb.map(x=>Uint32Array.from(x)),vt:vt.map(x=>Uint32Array.from(x))};
 }
 export const FLEX={base:.016,muscle:.036,from:.1,to:1.0,lo:.17,peak:.6,hi:.96,across:3,shade:.8};
-export const ELBOW_MUSH={full:.09,reach:.16,steps:16,detail:.2,shade:3,lambda:.5,mu:-.53};
+export const ELBOW_MUSH={full:.09,reach:.16,steps:16,detail:.3,shade:3,lambda:.5,mu:-.53};
 function mushHinge(h,s,restP,P,{wu,wl},strength,soft){
  const {NB,tri,nb,vt}=topology();
  const E0=s.B,R=ELBOW_MUSH.reach,F=ELBOW_MUSH.full,ease=smooth(.12,1.1,s.bend)*strength;if(ease<=0)return;
