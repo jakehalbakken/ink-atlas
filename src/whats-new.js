@@ -5,6 +5,7 @@
 // Every batch that ships adds its features at the top of this list, with the date it went live.
 
 export const NEW_FEATURES = [
+  { id: 'armBends', date: '2026-12-30', show: 'armBends', title: 'Flexed and raised arms look like arms', how: 'Open Preview, then Pose, and try Double biceps, Boxing guard or Side reach. The biceps rounds out instead of going lumpy, the inside of a bent elbow folds smoothly with no sharp corner at its point, and a raised arm no longer swells into a ball at the shoulder. Your tattoos stay on the same skin.' },
   { id: 'stencilSheet', date: '2026-12-29', show: 'stencilSheet', title: 'Set up a stencil on your printer\'s paper', how: 'Open Share and tap Stencil sheet. Your tattoo lies on a real size sheet beside your body. Drag it, turn it, add more, and slide Size to change it on you and on the paper together. It says so if anything would be cut off. Then tap Print and pick your printer\'s app.' },
   { id: 'inkColors', date: '2026-12-29', show: 'inkColors', title: 'New colors, from the logo', how: 'The app is now ink, paper and one red needle. Buttons are black and white, and red only marks what you are working on: the sliders and the outline on the skin.' },
   { id: 'hideFirst', date: '2026-12-29', show: 'hideFirst', title: 'Hide a tattoo in one tap', how: 'Tap a tattoo. Hide is now the first button on its panel. Tap Show in the same place to bring it back, or use the eye on its line in Layers.' },

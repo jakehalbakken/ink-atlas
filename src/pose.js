@@ -169,6 +169,55 @@ function hingeState(rest,transforms,h){
  return {A,B,C,u0,u,f,elbow:posedPoint(tu,B),bend:Math.max(0,angle-restAngle),dir:len(side)>1e-6?unit(side):null,upperLen:len(sub(B,A))};
 }
 const smooth=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);};
+// ---- delta mush round a bent elbow ----
+// The body's own triangles, each vertex's neighbours and triangles, made once.
+let TOPO=null;
+function topology(){
+ if(TOPO)return TOPO;
+ const NB=COUNTS.body,idx=b64typed(BODY_IDX,Uint16Array),nb=Array.from({length:NB},()=>new Set()),vt=Array.from({length:NB},()=>[]),tri=[];
+ for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];if(a>=NB||b>=NB||c>=NB)continue;const k=tri.length/3;tri.push(a,b,c);
+  nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);vt[a].push(k);vt[b].push(k);vt[c].push(k);}
+ return TOPO={NB,tri:Uint32Array.from(tri),nb:nb.map(x=>Uint32Array.from(x)),vt:vt.map(x=>Uint32Array.from(x))};
+}
+export const ELBOW_MUSH={full:.09,reach:.16,steps:12,lambda:.5,mu:-.53};
+function mushHinge(h,s,restP,P,{wu,wl},strength){
+ const {NB,tri,nb,vt}=topology();
+ const E0=s.B,R=ELBOW_MUSH.reach,F=ELBOW_MUSH.full,ease=smooth(.12,1.1,s.bend)*strength;if(ease<=0)return;
+ // the skin of this arm round the joint, at rest, and how much each vertex moves (1 near the joint, 0 at the edge)
+ const reg=[],m=new Float32Array(NB),inR=new Uint8Array(NB);
+ for(let v=0;v<NB;v++){if(wu[v]+wl[v]<.5||!nb[v].length)continue;const o=v*3,d=Math.hypot(restP[o]-E0[0],restP[o+1]-E0[1],restP[o+2]-E0[2]);if(d>R)continue;
+  reg.push(v);inR[v]=1;m[v]=(1-smooth(F,R,d))*ease;}
+ if(!reg.length)return;
+ // smooth inside the region; the ring just outside stays put on both sides, so rest and posed match at the edge
+ const relax=(src)=>{let cur=new Float64Array(reg.length*3),nxt=new Float64Array(reg.length*3);const at=new Int32Array(NB).fill(-1);
+  reg.forEach((v,i)=>{at[v]=i;cur[i*3]=src[v*3];cur[i*3+1]=src[v*3+1];cur[i*3+2]=src[v*3+2];});
+  for(let it=0;it<ELBOW_MUSH.steps;it++){
+   for(let i=0;i<reg.length;i++){const v=reg[i],N=nb[v];let x=0,y=0,z=0;
+    for(let k=0;k<N.length;k++){const w=N[k],j=at[w];if(j>=0){x+=cur[j*3];y+=cur[j*3+1];z+=cur[j*3+2];}else{x+=src[w*3];y+=src[w*3+1];z+=src[w*3+2];}}
+    // Taubin's two-step smoothing (shrink, then grow back) keeps the volume a plain average loses
+    const n=N.length||1,l=it%2?ELBOW_MUSH.mu:ELBOW_MUSH.lambda;nxt[i*3]=cur[i*3]+(x/n-cur[i*3])*l;nxt[i*3+1]=cur[i*3+1]+(y/n-cur[i*3+1])*l;nxt[i*3+2]=cur[i*3+2]+(z/n-cur[i*3+2])*l;}
+   const t=cur;cur=nxt;nxt=t;}
+  return {S:cur,at};};
+ // a frame at each smoothed vertex: its normal, and the direction to its first neighbour laid flat
+ const frame=(S,at,src,i,v)=>{let nx=0,ny=0,nz=0;const g=w=>{const j=at[w];return j>=0?[S[j*3],S[j*3+1],S[j*3+2]]:[src[w*3],src[w*3+1],src[w*3+2]];};
+  for(const t of vt[v]){const a=g(tri[t*3]),b=g(tri[t*3+1]),c=g(tri[t*3+2]),n=cross(sub(b,a),sub(c,a));nx+=n[0];ny+=n[1];nz+=n[2];}
+  const N=unit([nx,ny,nz]),p=[S[i*3],S[i*3+1],S[i*3+2]],q=sub(g(nb[v][0]),p),T=unit(sub(q,N.map(x=>x*dot(q,N)))),Bt=cross(N,T);return {p,N,T,Bt};};
+ const r0=relax(restP),r1=relax(P);
+ for(let i=0;i<reg.length;i++){const v=reg[i];if(m[v]<1e-4)continue;
+  const f0=frame(r0.S,r0.at,restP,i,v),d=sub([restP[v*3],restP[v*3+1],restP[v*3+2]],f0.p),cT=dot(d,f0.T),cN=dot(d,f0.N),cB=dot(d,f0.Bt);
+  const f1=frame(r1.S,r1.at,P,i,v),o=v*3,k=m[v];
+  for(let a=0;a<3;a++){const want=f1.p[a]+f1.T[a]*cT+f1.N[a]*cN+f1.Bt[a]*cB;P[o+a]+=(want-P[o+a])*k;}
+ }
+}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// the upper arm's bones, and the shoulder and chest bones it hands over to
+export const SHOULDER_BLEND={amount:1,from:.5,to:2};
+const SHOULDER_SETS={};
+function shoulderSets(side){
+ if(SHOULDER_SETS[side])return SHOULDER_SETS[side];
+ const ids=names=>new Set(names.filter(n=>n in boneIndex).map(n=>boneIndex[n]));
+ return SHOULDER_SETS[side]={arm:ids(['upperarm01.'+side,'upperarm02.'+side]),body:ids(['shoulder01.'+side,'clavicle.'+side,'spine01','spine02','spine03','breast.'+side])};
+}
 /** Returns new positions. Rest buffers are never mutated. All 1..9 influences kept.
  * options.muscle (0..1, as the body) sets how much the biceps rises when the arm bends;
  * options.linear skins the old way, and bulge:0, noSwell, noContact turn the corrections
@@ -214,6 +263,22 @@ export function skinPose(rest,rotations={},options={}){
    positions[o]=x+r3*ux+r1*uz-r2*uy+tx;positions[o+1]=y+r3*uy+r2*ux-r0*uz+ty;positions[o+2]=z+r3*uz+r0*uy-r1*ux+tz;
   }
  }
+ // shoulders: dual quaternions keep a raised arm's volume, but at the shoulder that is too much, and an
+ // arm lifted overhead or out to the side swelled into a ball where it meets the body (2026-12-30).
+ // Where the upper arm hands over to the shoulder and chest, part of the plain linear blend comes back,
+ // which loses about the volume a real shoulder folds away, more the higher the arm goes.
+ if(!options.linear&&!options.noShoulder)for(const side of ['L','R']){
+  const S=shoulderSets(side),a=joint(rest,'upperarm01.'+side),b=joint(rest,'lowerarm01.'+side),u0=unit(sub(b,a));
+  const tu=transforms[boneIndex['upperarm01.'+side]],u=rotate(tu.q,u0),lift=Math.acos(clamp(dot(u,u0),-1,1));
+  const ease=SHOULDER_BLEND.amount*smooth(SHOULDER_BLEND.from,SHOULDER_BLEND.to,lift)*(options.shoulder??1);if(ease<=0)continue;
+  for(let v=0;v<RIG.vertexCount;v++){
+   let wa=0,wb=0;for(let k=OFF[v];k<OFF[v+1];k++){if(S.arm.has(IDS[k]))wa+=W[k];else if(S.body.has(IDS[k]))wb+=W[k];}
+   const mix=Math.min(1,4*wa*wb);if(mix<.02)continue;
+   const o=v*3,p=[source[o],source[o+1],source[o+2]];let x=0,y=0,z=0,tw=0;
+   for(let k=OFF[v];k<OFF[v+1];k++){const t=transforms[IDS[k]],r=rotate(t.q,p),w=W[k];x+=(r[0]+t.t[0])*w;y+=(r[1]+t.t[1])*w;z+=(r[2]+t.t[2])*w;tw+=w;}
+   const f=mix*ease;positions[o]+=(x/tw-positions[o])*f;positions[o+1]+=(y/tw-positions[o+1])*f;positions[o+2]+=(z/tw-positions[o+2])*f;
+  }
+ }
  // volume: bending squeezes the flesh round a joint, so it swells back out around the
  // bend (most at the point of the elbow or the knee cap, least on the inside). Less than before the
  // hand-over was spread, which keeps more of the volume by itself; still on MakeHuman's own band.
@@ -230,6 +295,7 @@ export function skinPose(rest,rotations={},options={}){
  // the inside of the bend: over the point of the elbow or the knee cap there is nothing to press
  // against, and flattening that skin onto the plane stretched one ring of it to three times its
  // length (the smeared bar of ink, 2026-11-21).
+ const contact=()=>{
  for(const {h,s} of options.noContact?[]:hinges){
   if(s.bend<.35)continue;
   const {wu,wl}=hw[HINGES.indexOf(h)],n=unit([s.u[0]+s.f[0],s.u[1]+s.f[1],s.u[2]+s.f[2]]),inner=unit([s.f[0]-s.u[0],s.f[1]-s.u[1],s.f[2]-s.u[2]]),E=s.elbow,reach=s.upperLen*.75,gap=.0012,ease=smooth(.35,.9,s.bend);
@@ -243,6 +309,18 @@ export function skinPose(rest,rotations={},options={}){
    positions[o]+=n[0]*k;positions[o+1]+=n[1]*k;positions[o+2]+=n[2]*k;
   }
  }
+ };
+ contact();
+ // smoothing: a bent elbow folds the skin on the inside into hard creases and leaves the point of the
+ // elbow as one sharp corner (2026-12-30, Jake: the flexed arm's "bicep looks fucked"). Round the
+ // joint the way delta mush does: smooth the posed skin there, then put back the rest skin's own small
+ // detail in the smoothed surface's frame, so the shape stays and only the folds and corners relax.
+ if(!options.noMush)for(const {h,s} of hinges){
+  if(h.kind!=='elbow'||s.bend<.12)continue;
+  mushHinge(h,s,options.mushBumped?source:rest.positions,positions,hw0[HINGES.indexOf(h)],options.mush??1);
+ }
+ // the smoothing can ease a little skin back across the plane; the contact puts it back
+ if(!options.noMush)contact();
  finite(positions,'Posed positions');return {positions,transforms};
 }
 /** Diagnostic invariants for build/test use; does not mutate geometry. */
