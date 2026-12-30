@@ -3903,7 +3903,7 @@ const photoMe = createPhotoMe({
   hasTattoos: () => state.tattoos.some((t) => !t.hidden), tried: (k) => markTried(k),
   onPhotos: (files) => onPhoto.openWith(files), face: (f) => faceFromFile(f),
   begin: () => {
-    closePanels(); toggle('#spotPop', false); if (poseView.active) poseView.choose('neutral'); soloIds = null; kindOff.planned = kindOff.existing = false; // everything on the body shows, so a new one is never hidden
+    closePanels(); toggle('#spotPop', false); if (poseView.active) poseView.choose('neutral'); if (clothesLabel()) setClothes({ top: 'none', bottom: 'none' }); soloIds = null; kindOff.planned = kindOff.existing = false; // everything on the body shows, so a new one is never hidden
     selectedId = null; liftInline(state); visit.base = JSON.stringify(state); visit.undo = undoStack.splice(0); visit.redo = redoStack.splice(0); refreshUndo(); syncDecals(); renderUI();
   },
   panel: (on) => { toggle('#bodyMatch', on); if (!viewLocked) fullBody(0); },

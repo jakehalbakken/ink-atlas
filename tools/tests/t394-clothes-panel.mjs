@@ -41,5 +41,8 @@ export default async function (p) {
   assert.equal(await p.$$eval('.dots button', (a) => a.length), 0, 'no colors with nothing on');
   const plain = (t) => JSON.stringify(JSON.parse(t), (k, v) => (typeof v === 'number' ? +v.toFixed(9) : v)); // turning the screen may tidy the last digit of a placement
   assert.equal(plain(await p.evaluate(() => JSON.stringify(window.__ink.state()))), plain(before), 'nothing saved');
+  // Match photos of me takes them off, so a tattoo put on from a photo is never hidden
+  await p.evaluate(() => window.__ink.setClothes({ top: 'tee', bottom: 'pants' })); await p.click('#bodyBtn'); await wait(300); await p.$eval('#bodyPhotoBtn', (e) => e.click()); await got();
+  assert.deepEqual(await p.evaluate(() => { const c = window.__ink.clothes(); return [c.top, c.bottom, document.querySelector('#bodyMatch').hidden]; }), ['none', 'none', false], 'off while photos are matched');
   console.log('PASS t394 clothes panel: ' + seen.join(', '));
 }
