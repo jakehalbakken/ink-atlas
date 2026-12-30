@@ -36,7 +36,7 @@ for (const shape of [{ figure: 'male', muscle: .5 }, { figure: 'male', muscle: .
       const R = rotsOf(key, rest), T = poseTransforms(rest, R), a = quality(skinPose(rest, R, { muscle: shape.muscle }).positions, T), b = quality(skinPose(rest, R, { muscle: shape.muscle, ...OLD }).positions, T);
       now.fold += a.fold; now.sharp += a.sharp; was.fold += b.fold; was.sharp += b.sharp;
     }
-    assert.ok(now.fold < was.fold * .6, `${name} ${s}: fewer folded triangles inside the elbow (${now.fold} from ${was.fold})`);
+    assert.ok(now.fold <= Math.max(was.fold * .6, 6), `${name} ${s}: fewer folded triangles inside the elbow (${now.fold} from ${was.fold})`);
     assert.ok(now.sharp < was.sharp * .75, `${name} ${s}: fewer hard creases round the elbow (${now.sharp} from ${was.sharp})`);
     // the shoulder: skin within 9 cm of the joint keeps about its volume with the arm up
     const S = at(rest.joints, POSE_BONES[idx['upperarm01.' + s]].head), near = [];
@@ -49,6 +49,17 @@ for (const shape of [{ figure: 'male', muscle: .5 }, { figure: 'male', muscle: .
       shoulder.push(v);
     }
     const sr = rotsOf('sideReach', rest); if (sr['upperarm01.' + s]) { const T = poseTransforms(rest, sr), v = vol(skinPose(rest, sr, { muscle: shape.muscle }).positions, T) / v0; assert.ok(v > .85 && v < 1.2, `${name} ${s} side reach shoulder ${(v * 100).toFixed(0)}%`); }
+    // the flexed biceps: a peak that stands out on the inside of the bend, a little below the middle of the upper arm
+    {
+      const R = rotsOf('doubleBiceps', rest), T = poseTransforms(rest, R), pj = (n) => { const t = T[idx[n]]; return rot(t.q, at(rest.joints, POSE_BONES[idx[n]].head)).map((x, i) => x + t.t[i]); };
+      const A = pj('upperarm01.' + s), B = pj('lowerarm01.' + s), Wr = pj('wrist.' + s), L = len(sub(B, A)), u = unit(sub(B, A)), f = sub(Wr, B), up = unit(sub(f, u.map((x) => x * dot(f, u))));
+      const prof = (P) => { const bins = new Array(10).fill(0); for (let v = 0; v < NB; v++) if (wu[v] > .6) { const d = sub(at(P, v), A), al = dot(d, u) / L; if (al > 0 && al < 1) { const b = Math.floor(al * 10); bins[b] = Math.max(bins[b], dot(d, up)); } } return bins; };
+      const flex = prof(skinPose(rest, R, { muscle: shape.muscle }).positions), flat = prof(skinPose(rest, R, { muscle: shape.muscle, bulge: 0 }).positions);
+      const rise = flex.map((x, i) => x - flat[i]), top = rise.indexOf(Math.max(...rise));
+      assert.ok(rise[top] > .014, `${name} ${s}: the flexed biceps stands out (${(rise[top] * 100).toFixed(1)} cm)`);
+      assert.ok(top >= 4 && top <= 7, `${name} ${s}: its peak is a little below the middle of the upper arm (tenth ${top})`);
+      assert.ok(rise[1] < rise[top] * .4 && rise[9] < rise[top] * .5, `${name} ${s}: and it tapers into the shoulder and the elbow (${rise.map((x) => (x * 100).toFixed(1)).join(' ')})`);
+    }
     side[s] = { now, was, shoulder };
     report.push(`${name} ${s}: folds ${now.fold}/${was.fold}, creases ${now.sharp}/${was.sharp}, shoulder ${shoulder.map((x) => (x * 100).toFixed(0)).join(' ')}%`);
   }

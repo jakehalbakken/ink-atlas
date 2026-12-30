@@ -3,7 +3,7 @@
 // while drawing and while hit testing what the finger touches. Everything else in the
 // app (anchors, decal building, saves, exports) keeps working on the rest body, so a
 // pose never changes the project and ink placed in a pose lands on the same skin.
-import { createRestRig, skinPose } from './pose.js';
+import { createRestRig, skinPose, softenNormals } from './pose.js';
 import { createSkin, updateSkin } from './skin.js';
 import { POSE_CATALOG, catalogRotations, MOTION_CATALOG, catalogMotionRotations } from './pose-catalog.js';
 
@@ -77,7 +77,7 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
   // Bring the posed body up to date. Cheap when nothing changed.
   function ensure() {
     if (!target || built === version) return;
-    const r = rest(), posed = skinPose(r, target, { muscle: state().muscle ?? 0.5 }).positions;
+    const r = rest(), skinned = skinPose(r, target, { muscle: state().muscle ?? 0.5 }), posed = skinned.positions;
     // Keep the lowest point on the floor, so a squat or a knee lift stands on a foot.
     let low = Infinity, restLow = Infinity;
     for (let i = 1; i < posed.length; i += 3) { if (posed[i] < low) low = posed[i]; if (r.positions[i] < restLow) restLow = r.positions[i]; }
@@ -85,7 +85,10 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
     geo.attributes.position.array.set(posed); geo.attributes.position.needsUpdate = true;
     geo.attributes.rest.array.set(r.positions); geo.attributes.rest.needsUpdate = true;
     if (geo.index !== bodyGeo.index) geo.setIndex(bodyGeo.index);
-    geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    geo.computeVertexNormals();
+    // a bent elbow's few big triangles shade as a curve (shading only, the skin stays where it is)
+    if (skinned.soft) { softenNormals(geo.attributes.normal.array, skinned.soft); geo.attributes.normal.needsUpdate = true; }
+    geo.computeBoundingBox(); geo.computeBoundingSphere();
     updateSkin(geo, uniforms, areola(), state());
     built = version;
   }

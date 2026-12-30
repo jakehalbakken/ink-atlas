@@ -179,14 +179,15 @@ function topology(){
   nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);vt[a].push(k);vt[b].push(k);vt[c].push(k);}
  return TOPO={NB,tri:Uint32Array.from(tri),nb:nb.map(x=>Uint32Array.from(x)),vt:vt.map(x=>Uint32Array.from(x))};
 }
-export const ELBOW_MUSH={full:.09,reach:.16,steps:12,lambda:.5,mu:-.53};
-function mushHinge(h,s,restP,P,{wu,wl},strength){
+export const FLEX={base:.014,muscle:.03,from:.1,to:1.0,lo:.12,peak:.58,hi:.97,across:.9};
+export const ELBOW_MUSH={full:.09,reach:.16,steps:16,detail:.35,shade:3,lambda:.5,mu:-.53};
+function mushHinge(h,s,restP,P,{wu,wl},strength,soft){
  const {NB,tri,nb,vt}=topology();
  const E0=s.B,R=ELBOW_MUSH.reach,F=ELBOW_MUSH.full,ease=smooth(.12,1.1,s.bend)*strength;if(ease<=0)return;
  // the skin of this arm round the joint, at rest, and how much each vertex moves (1 near the joint, 0 at the edge)
  const reg=[],m=new Float32Array(NB),inR=new Uint8Array(NB);
  for(let v=0;v<NB;v++){if(wu[v]+wl[v]<.5||!nb[v].length)continue;const o=v*3,d=Math.hypot(restP[o]-E0[0],restP[o+1]-E0[1],restP[o+2]-E0[2]);if(d>R)continue;
-  reg.push(v);inR[v]=1;m[v]=(1-smooth(F,R,d))*ease;}
+  reg.push(v);inR[v]=1;m[v]=(1-smooth(F,R,d))*ease;if(soft)soft[v]=Math.max(soft[v],m[v]);}
  if(!reg.length)return;
  // smooth inside the region; the ring just outside stays put on both sides, so rest and posed match at the edge
  const relax=(src)=>{let cur=new Float64Array(reg.length*3),nxt=new Float64Array(reg.length*3);const at=new Int32Array(NB).fill(-1);
@@ -202,12 +203,18 @@ function mushHinge(h,s,restP,P,{wu,wl},strength){
  const frame=(S,at,src,i,v)=>{let nx=0,ny=0,nz=0;const g=w=>{const j=at[w];return j>=0?[S[j*3],S[j*3+1],S[j*3+2]]:[src[w*3],src[w*3+1],src[w*3+2]];};
   for(const t of vt[v]){const a=g(tri[t*3]),b=g(tri[t*3+1]),c=g(tri[t*3+2]),n=cross(sub(b,a),sub(c,a));nx+=n[0];ny+=n[1];nz+=n[2];}
   const N=unit([nx,ny,nz]),p=[S[i*3],S[i*3+1],S[i*3+2]],q=sub(g(nb[v][0]),p),T=unit(sub(q,N.map(x=>x*dot(q,N)))),Bt=cross(N,T);return {p,N,T,Bt};};
- const r0=relax(restP),r1=relax(P);
+ const r0=relax(restP),r1=relax(P),moves=[];let inward=0,wsum=0;
  for(let i=0;i<reg.length;i++){const v=reg[i];if(m[v]<1e-4)continue;
-  const f0=frame(r0.S,r0.at,restP,i,v),d=sub([restP[v*3],restP[v*3+1],restP[v*3+2]],f0.p),cT=dot(d,f0.T),cN=dot(d,f0.N),cB=dot(d,f0.Bt);
-  const f1=frame(r1.S,r1.at,P,i,v),o=v*3,k=m[v];
-  for(let a=0;a<3;a++){const want=f1.p[a]+f1.T[a]*cT+f1.N[a]*cN+f1.Bt[a]*cB;P[o+a]+=(want-P[o+a])*k;}
+  const f0=frame(r0.S,r0.at,restP,i,v),d=sub([restP[v*3],restP[v*3+1],restP[v*3+2]],f0.p),keep=1-(1-ELBOW_MUSH.detail)*m[v],cT=dot(d,f0.T)*keep,cN=dot(d,f0.N)*keep,cB=dot(d,f0.Bt)*keep;
+  const f1=frame(r1.S,r1.at,P,i,v),o=v*3,k=m[v],mv=[0,0,0];
+  for(let a=0;a<3;a++){const want=f1.p[a]+f1.T[a]*cT+f1.N[a]*cN+f1.Bt[a]*cB;mv[a]=(want-P[o+a])*k;}
+  // how far this vertex sinks into the arm: rounding a corner always cuts a little flesh away
+  inward+=dot(mv,f1.N)*k;wsum+=k*k;moves.push(v,mv,f1.N,k);
  }
+ // give back the flesh the rounding cut away, spread over the same skin, so the elbow keeps its volume
+ const back=wsum>0?-inward/wsum:0;
+ for(let i=0;i<moves.length;i+=4){const v=moves[i],mv=moves[i+1],N=moves[i+2],k=moves[i+3],o=v*3;
+  for(let a=0;a<3;a++)P[o+a]+=mv[a]+N[a]*back*k;}
 }
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 // the upper arm's bones, and the shoulder and chest bones it hands over to
@@ -217,6 +224,18 @@ function shoulderSets(side){
  if(SHOULDER_SETS[side])return SHOULDER_SETS[side];
  const ids=names=>new Set(names.filter(n=>n in boneIndex).map(n=>boneIndex[n]));
  return SHOULDER_SETS[side]={arm:ids(['upperarm01.'+side,'upperarm02.'+side]),body:ids(['shoulder01.'+side,'clavicle.'+side,'spine01','spine02','spine03','breast.'+side])};
+}
+/** Shading only: round off the normals where a bent elbow was smoothed (soft from skinPose, 0..1 per body
+ * vertex), so the few big triangles round the joint read as a curve instead of flat facets. */
+export function softenNormals(normals,soft,steps=ELBOW_MUSH.shade){
+ if(!soft)return normals;const {nb}=topology(),list=[];for(let v=0;v<soft.length;v++)if(soft[v]>.01)list.push(v);if(!list.length)return normals;
+ const tmp=new Float32Array(list.length*3);
+ for(let it=0;it<steps;it++){
+  list.forEach((v,i)=>{const N=nb[v];let x=normals[v*3],y=normals[v*3+1],z=normals[v*3+2];for(let k=0;k<N.length;k++){const w=N[k];x+=normals[w*3];y+=normals[w*3+1];z+=normals[w*3+2];}
+   const l=Math.hypot(x,y,z)||1,a=soft[v];tmp[i*3]=normals[v*3]+(x/l-normals[v*3])*a;tmp[i*3+1]=normals[v*3+1]+(y/l-normals[v*3+1])*a;tmp[i*3+2]=normals[v*3+2]+(z/l-normals[v*3+2])*a;});
+  list.forEach((v,i)=>{const x=tmp[i*3],y=tmp[i*3+1],z=tmp[i*3+2],l=Math.hypot(x,y,z)||1;normals[v*3]=x/l;normals[v*3+1]=y/l;normals[v*3+2]=z/l;});
+ }
+ return normals;
 }
 /** Returns new positions. Rest buffers are never mutated. All 1..9 influences kept.
  * options.muscle (0..1, as the body) sets how much the biceps rises when the arm bends;
@@ -233,14 +252,20 @@ export function skinPose(rest,rotations={},options={}){
  // biceps: a rest-space bump on the front of the upper arm, before skinning
  for(const {h,s} of hinges){
   if(!h.bulge||!s.dir)continue;
-  const idx=HINGES.indexOf(h),{wu}=hw[idx],m=clamp(options.muscle??.5,0,1),amount=(0.012+0.03*m)*smooth(.1,1.4,s.bend)*(options.bulge??1);
+  // a flexed biceps: a rounded peak a little below the middle of the upper arm that rises gently from
+  // under the shoulder and falls more steeply into the crook of the elbow, full across the front of the
+  // arm and gone by its sides, growing as the elbow closes and with the body's muscle (2026-12-30: the old
+  // narrow bump read as a flat top with a corner by the elbow)
+  const idx=HINGES.indexOf(h),{wu}=hw[idx],m=clamp(options.muscle??.5,0,1),amount=FLEX.base+FLEX.muscle*m,grow=smooth(FLEX.from,FLEX.to,s.bend)*(options.bulge??1);
+  if(!(amount*grow>0))continue;
   if(source===rest.positions)source=new Float32Array(rest.positions);
   for(let v=0;v<RIG.vertexCount;v++){
    if(wu[v]<.3)continue;const o=v*3,p=[source[o],source[o+1],source[o+2]],ap=sub(p,s.A),along=dot(ap,s.u0)/s.upperLen;
-   if(along<.15||along>1.02)continue;
+   if(along<=FLEX.lo||along>=FLEX.hi)continue;
    const radial=sub(ap,s.u0.map(x=>x*along*s.upperLen)),r=len(radial);if(r<1e-5)continue;
    const front=dot(radial,s.dir)/r;if(front<=0)continue;
-   const peak=Math.exp(-(((along-.57)/.21)**2)),f=amount*peak*front**1.15*wu[v];
+   const g=along<FLEX.peak?Math.sin(Math.PI/2*(along-FLEX.lo)/(FLEX.peak-FLEX.lo))**2:Math.cos(Math.PI/2*(along-FLEX.peak)/(FLEX.hi-FLEX.peak))**2;
+   const f=amount*grow*g*front**FLEX.across*Math.min(1,wu[v]/.7);
    source[o]+=radial[0]/r*f;source[o+1]+=radial[1]/r*f;source[o+2]+=radial[2]/r*f;
   }
  }
@@ -315,13 +340,14 @@ export function skinPose(rest,rotations={},options={}){
  // elbow as one sharp corner (2026-12-30, Jake: the flexed arm's "bicep looks fucked"). Round the
  // joint the way delta mush does: smooth the posed skin there, then put back the rest skin's own small
  // detail in the smoothed surface's frame, so the shape stays and only the folds and corners relax.
+ let soft=null;
  if(!options.noMush)for(const {h,s} of hinges){
   if(h.kind!=='elbow'||s.bend<.12)continue;
-  mushHinge(h,s,options.mushBumped?source:rest.positions,positions,hw0[HINGES.indexOf(h)],options.mush??1);
+  mushHinge(h,s,options.mushBumped?source:rest.positions,positions,hw0[HINGES.indexOf(h)],options.mush??1,soft||(soft=new Float32Array(COUNTS.body)));
  }
  // the smoothing can ease a little skin back across the plane; the contact puts it back
  if(!options.noMush)contact();
- finite(positions,'Posed positions');return {positions,transforms};
+ finite(positions,'Posed positions');return {positions,transforms,soft};
 }
 /** Diagnostic invariants for build/test use; does not mutate geometry. */
 export function validateRig(){
