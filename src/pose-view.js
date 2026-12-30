@@ -4,7 +4,7 @@
 // app (anchors, decal building, saves, exports) keeps working on the rest body, so a
 // pose never changes the project and ink placed in a pose lands on the same skin.
 import { createRestRig, skinPose, softenNormals, vertexBones } from './pose.js';
-import { refine, fadeFor } from './pn-refine.js';
+import { refine, fadeFor, carry } from './pn-refine.js';
 import { createSkin, updateSkin } from './skin.js';
 import { POSE_CATALOG, catalogRotations, MOTION_CATALOG, catalogMotionRotations } from './pose-catalog.js';
 
@@ -100,7 +100,7 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
   // curved patch its corners' positions and normals describe (pn-refine.js), fading to flat where the arm
   // meets the shoulder and the hand. Display only: taps, comment pins, handles and everything that reads
   // the body's own triangles keep the plain posed body, and ink on the arm is curved the same way.
-  let fine = null, fineV = -1, armSel = null;
+  let fine = null, fineV = '', armSel = null;
   function arms() {
     if (armSel) return armSel;
     const I = bodyGeo.index.array, NV = bodyGeo.attributes.position.count, w = new Float32Array(NV);
@@ -109,21 +109,38 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
     for (let t = 0; t < chosen.length; t++) chosen[t] = (w[I[t * 3]] > 0.25 && w[I[t * 3 + 1]] > 0.25 && w[I[t * 3 + 2]] > 0.25) ? 1 : 0;
     return (armSel = { chosen, fade: fadeFor(I, chosen, w.map((x) => Math.min(1, Math.max(0, (x - 0.3) / 0.4)))) });
   }
+  let fineR = null, fineFrom = {};
   function fineBody() {
-    if (fine && fineV === built) return fine;
-    const A = arms(), I = bodyGeo.index.array, extra = {};
-    for (const [name, a] of Object.entries(geo.attributes)) if (name !== 'position' && name !== 'normal') extra[name] = [a.array, a.itemSize];
-    const r = refine(geo.attributes.position.array, geo.attributes.normal.array, I, A.chosen, A.fade, FINE, extra);
+    // rebuilt with the pose, or when the posed body gains or loses an attribute (the clothes' set-back)
+    let key = built + '';
+    for (const [name, a] of Object.entries(geo.attributes)) if (name !== 'position' && name !== 'normal') key += '|' + name + ':' + a.array.length;
+    if (fine && fineV === key) { syncFine(); return fine; }
+    const A = arms(), I = bodyGeo.index.array;
+    const r = fineR = refine(geo.attributes.position.array, geo.attributes.normal.array, I, A.chosen, A.fade, FINE);
     if (fine) fine.dispose();
-    fine = new THREE.BufferGeometry();
+    fine = new THREE.BufferGeometry(); fineFrom = {};
     fine.setAttribute('position', new THREE.BufferAttribute(r.position, 3));
     fine.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3));
-    for (const [name, arr] of Object.entries(r.extra)) fine.setAttribute(name, new THREE.BufferAttribute(arr, geo.attributes[name].itemSize));
+    fine.setAttribute('pnFlat', new THREE.BufferAttribute(r.flat, 3));
     fine.setIndex(new THREE.BufferAttribute(r.index, 1));
     // anything that asks the drawn body for its own triangles gets the plain posed body (hair, pain map)
     fine.userData = Object.create(geo.userData); fine.userData.plain = geo;
-    fine.computeBoundingBox(); fine.computeBoundingSphere(); fineV = built;
+    fine.computeBoundingBox(); fine.computeBoundingSphere(); fineV = key;
+    syncFine();
     return fine;
+  }
+  // the other attributes follow the plain body's as they change, also while it draws (the clothes' set-back
+  // is worked out just before each frame), so they are carried again whenever theirs moved on
+  function syncFine() {
+    if (!fine || !fineR) return;
+    for (const [name, a] of Object.entries(geo.attributes)) {
+      if (name === 'position' || name === 'normal' || a.array.length !== fineR.base * a.itemSize) continue;
+      const had = fineFrom[name]; if (had && had.src === a && had.v === a.version) continue;
+      const dst = fine.attributes[name] && fine.attributes[name].itemSize === a.itemSize ? fine.attributes[name] : null;
+      if (dst) { carry(fineR, a.array, a.itemSize, dst.array); dst.needsUpdate = true; }
+      else fine.setAttribute(name, new THREE.BufferAttribute(carry(fineR, a.array, a.itemSize), a.itemSize));
+      fineFrom[name] = { src: a, v: a.version };
+    }
   }
   // a decal's triangles are whole body triangles, three vertices each, so it is curved exactly as the skin under it
   function fineDecal(restGeo, plain) {
@@ -177,7 +194,8 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
     ensure(); mat.color.copy(skinMat.color);
     const swaps = [[bodyMesh, bodyMesh.geometry, bodyMesh.material]], undo = [];
     bodyMesh.material = mat;
-    let u = drawFine(bodyMesh, coarse ? geo : fineBody(), geo); if (u) undo.push(u);
+    const drawn = coarse ? geo : fineBody(); uniforms.uPn.value = drawn === geo ? 0 : 1;
+    let u = drawFine(bodyMesh, drawn, geo); if (u) undo.push(u);
     for (const m of inkMeshes) if (m && m.geometry && m.geometry.userData.supports) {
       swaps.push([m, m.geometry, m.material]);
       const rest = m.geometry, plain = decalGeometry(rest);
@@ -229,6 +247,7 @@ export function createPoseView({ THREE, bodyMesh, bodyGeo, skinMat, state, areol
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   return {
+    syncFine,
     get active() { return !!target; },
     get key() { return key; },
     get motion() { return { kind: motion.kind, playing: motion.playing, speed: motion.speed, phase: motion.phase }; },
