@@ -153,12 +153,12 @@ export const CUTS = {
     female: { neckW: 0.1, neckTop: 1.446, neckF: 1.29, neckB: 1.38, shX: 0.14, shY: 1.436, pitX: 0.232, pitY: 1.24, hook: 0.6, waistX: 0.215, hemX: 0.24, hemY: 0.89, midZ: 0.04, collar: { h: 0.0115, pull: 0.94, top: 0.97 } },
   },
   long: {
-    male: { neckW: 0.096, neckTop: 1.472, neckF: 1.4, neckB: 1.454, shX: 0.21, shY: 1.432, pitX: 0.272, pitY: 1.236, hemX: 0.268, hemY: 0.86, sleeve: { len: 0.565, hem: 0.105, cap: 0.115, cuff: { h: 0.035, pull: 0.86 } }, collar: { h: 0.021, pull: 0.93, top: 0.95 } },
-    female: { neckW: 0.094, neckTop: 1.455, neckF: 1.372, neckB: 1.438, shX: 0.188, shY: 1.424, pitX: 0.246, pitY: 1.242, waistX: 0.232, hemX: 0.248, hemY: 0.88, midZ: 0.04, sleeve: { len: 0.545, hem: 0.095, cap: 0.11, cuff: { h: 0.03, pull: 0.86 } }, collar: { h: 0.017, pull: 0.93, top: 0.95 } },
+    male: { neckW: 0.096, neckTop: 1.472, neckF: 1.4, neckB: 1.454, shX: 0.21, shY: 1.432, pitX: 0.272, pitY: 1.236, hemX: 0.268, hemY: 0.86, sleeve: { len: 0.507, hem: 0.108, cap: 0.115, cuff: { h: 0.035, pull: 0.86 } }, collar: { h: 0.021, pull: 0.93, top: 0.95 } },
+    female: { neckW: 0.094, neckTop: 1.455, neckF: 1.372, neckB: 1.438, shX: 0.188, shY: 1.424, pitX: 0.246, pitY: 1.242, waistX: 0.232, hemX: 0.248, hemY: 0.88, midZ: 0.04, sleeve: { len: 0.488, hem: 0.098, cap: 0.11, cuff: { h: 0.03, pull: 0.86 } }, collar: { h: 0.017, pull: 0.93, top: 0.95 } },
   },
   crew: {
-    male: { neckW: 0.1, neckTop: 1.476, neckF: 1.392, neckB: 1.454, shX: 0.226, shY: 1.428, pitX: 0.302, pitY: 1.212, hemX: 0.292, hemY: 0.9, depth: 0.22, sleeve: { len: 0.55, hem: 0.128, cap: 0.105, cuff: { h: 0.06, pull: 0.68 } }, collar: { h: 0.027, pull: 0.9, top: 0.93 }, band: { h: 0.055, pull: 0.86 } },
-    female: { neckW: 0.098, neckTop: 1.46, neckF: 1.37, neckB: 1.442, shX: 0.206, shY: 1.42, pitX: 0.282, pitY: 1.214, hemX: 0.275, hemY: 0.915, depth: 0.22, midZ: 0.04, sleeve: { len: 0.525, hem: 0.12, cap: 0.1, cuff: { h: 0.055, pull: 0.68 } }, collar: { h: 0.024, pull: 0.9, top: 0.93 }, band: { h: 0.05, pull: 0.86 } },
+    male: { neckW: 0.1, neckTop: 1.476, neckF: 1.392, neckB: 1.454, shX: 0.226, shY: 1.428, pitX: 0.302, pitY: 1.212, hemX: 0.292, hemY: 0.9, depth: 0.22, sleeve: { len: 0.478, hem: 0.13, cap: 0.105, cuff: { h: 0.06, pull: 0.68 } }, collar: { h: 0.027, pull: 0.9, top: 0.93 }, band: { h: 0.055, pull: 0.86 } },
+    female: { neckW: 0.098, neckTop: 1.46, neckF: 1.37, neckB: 1.442, shX: 0.206, shY: 1.42, pitX: 0.282, pitY: 1.214, hemX: 0.275, hemY: 0.915, depth: 0.22, midZ: 0.04, sleeve: { len: 0.458, hem: 0.122, cap: 0.1, cuff: { h: 0.055, pull: 0.68 } }, collar: { h: 0.024, pull: 0.9, top: 0.93 }, band: { h: 0.05, pull: 0.86 } },
   },
   bra: {
     male: { neckW: 0.1, neckTop: 1.46, neckF: 1.33, neckB: 1.37, shX: 0.142, shY: 1.45, pitX: 0.215, pitY: 1.235, hook: 0.7, hemX: 0.205, hemY: 1.175, collar: { h: 0.0105, pull: 0.93, top: 0.98 }, band: { h: 0.03, pull: 0.9 } },
@@ -181,8 +181,8 @@ export const CUTS = {
     female: { waistY: 1.0, waistF: 0.182, waistB: 0.192, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.803, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.077, kneeY: 0.48, hem: 0.046, hemY: 0.085, midZ: 0.025, waistband: { h: 0.055, pull: 0.97 } },
   },
   swim: {
-    male: { waistY: 0.925, waistF: 0.194, waistB: 0.204, hipY: 0.85, hipF: 0.211, hipB: 0.229, crotchY: 0.832, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.1, kneeY: 0.49, hem: 0.127, hemY: 0.785, lift: 0.016, waistband: { h: 0.03, pull: 0.97 } },
-    female: { waistY: 0.93, waistF: 0.192, waistB: 0.202, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.8, extF: 0.032, extB: 0.075, more: 0.008, thigh: 0.126, knee: 0.1, kneeY: 0.48, hem: 0.13, hemY: 0.765, lift: 0.016, midZ: 0.025, waistband: { h: 0.024, pull: 0.97 } },
+    male: { waistY: 0.94, waistF: 0.19, waistB: 0.204, hipY: 0.85, hipF: 0.211, hipB: 0.229, crotchY: 0.832, extF: 0.034, extB: 0.075, more: 0.008, thigh: 0.124, knee: 0.1, kneeY: 0.49, hem: 0.127, hemY: 0.785, lift: 0.016, waistband: { h: 0.03, pull: 0.97 } },
+    female: { waistY: 0.95, waistF: 0.188, waistB: 0.198, hipY: 0.84, hipF: 0.22, hipB: 0.242, crotchY: 0.8, extF: 0.032, extB: 0.075, more: 0.008, thigh: 0.126, knee: 0.1, kneeY: 0.48, hem: 0.13, hemY: 0.765, lift: 0.016, midZ: 0.025, waistband: { h: 0.024, pull: 0.97 } },
   },
 };
 export const MAKE = { tee: top, tank: top, long: top, crew: top, bra: top, pants: bottom, shorts: bottom, joggers: bottom, leggings: bottom, swim: bottom };

@@ -53,6 +53,8 @@ export function createCollider(index, n) {
         P.set(tmp);
       }
       normals(P, index, N);
+      // but never inside the skin that is drawn
+      if (smooth) for (let v = 0; v < n; v++) { const o = v * 3, d = (pos[o] - P[o]) * N[o] + (pos[o + 1] - P[o + 1]) * N[o + 1] + (pos[o + 2] - P[o + 2]) * N[o + 2]; if (d > 0.001) { P[o] += N[o] * d; P[o + 1] += N[o + 1] * d; P[o + 2] += N[o + 2] * d; } }
     },
   };
 }

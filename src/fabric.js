@@ -7,7 +7,7 @@ float cNoise(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix
 float cFbm(vec2 p){float a=.5,s=0.0;for(int i=0;i<4;i++){s+=a*cNoise(p);p=p*2.03+17.7;a*=.5;}return s;}
 vec3 clothBump(vec3 surf_pos,vec3 surf_norm,vec2 dHdxy,float faceDirection){
  vec3 sx=dFdx(surf_pos),sy=dFdy(surf_pos),r1=cross(sy,surf_norm),r2=cross(surf_norm,sx);
- float det=dot(sx,r1)*faceDirection;vec3 g=sign(det)*(dHdxy.x*r1+dHdxy.y*r2);return normalize(abs(det)*surf_norm-g);}
+ float det=dot(sx,r1)*faceDirection;vec3 g=sign(det)*(dHdxy.x*r1+dHdxy.y*r2);g*=min(1.0,.9*abs(det)/max(length(g),1e-12));return normalize(abs(det)*surf_norm-g);}
 `;
 const KIND = { jersey: 0, denim: 1, fleece: 2, lycra: 3, twill: 4 };
 const LOOK = {
@@ -20,20 +20,20 @@ vec3 clothTint; float clothInk;
 float cLine(float d,float at,float w){return 1.0-smoothstep(w*.5,w,abs(d-at));}
 float clothHeight(vec2 q, vec4 info, vec2 art, float px){
  float hem=info.x, seam=info.y, rib=info.z, h=0.0;
- float fine=1.0-smoothstep(.00035,.0011,px), mid=1.0-smoothstep(.0011,.0035,px);
+ float fine=1.0-smoothstep(.00010,.00026,px), mid=1.0-smoothstep(.0011,.0035,px), ribs=1.0-smoothstep(.0005,.0011,px);
  clothTint=vec3(1.0); clothInk=0.0;
  if(rib>.5){
-  float r=abs(fract(q.x/.0032)-.5)*2.0; h+=.0007*smoothstep(.15,.85,r)*mid; clothTint*=mix(1.0,.86+.2*smoothstep(.1,.7,r),mid);
+  float r=abs(fract(q.x/.0032)-.5)*2.0; h+=.0007*smoothstep(.15,.85,r)*ribs; clothTint*=mix(.97,.84+.22*smoothstep(.1,.7,r),ribs);
  }else if(uKind<.5||uKind>2.5&&uKind<3.5){ // knit: columns of small loops
   float c=abs(fract(q.x/.0011)-.5)*2.0, l=sin(q.y/.0011*6.2832+c*2.4); h+=.00007*(c+.5*l)*fine;
   clothTint*=1.0+.035*(cFbm(q*55.0)-.5);
  }else if(uKind<1.5||uKind>3.5){ // twill
   float d=fract((q.x+q.y*1.7)/.0016); h+=.00008*abs(d-.5)*2.0*fine; float slub=cNoise(vec2(q.x*900.0,q.y*26.0));
-  clothTint*=1.0+(uKind<1.5?.20:.05)*(slub-.5)*(1.0-smoothstep(.0008,.003,px))+.08*(cFbm(q*vec2(60.0,14.0))-.5);
+  clothTint*=1.0+(uKind<1.5?.20:.05)*(slub-.5)*(1.0-smoothstep(.0003,.0014,px))+.08*(cFbm(q*vec2(60.0,14.0))-.5);
  }else{ // brushed fleece
   h+=.00012*(cNoise(q*1500.0)-.5)*fine; clothTint*=1.0+.05*(cFbm(q*40.0)-.5);
  }
- clothTint*=1.0+uHeather*.32*(cNoise(q*vec2(420.0,1500.0))-.5)*mid+uHeather*.12*(cNoise(q*vec2(160.0,520.0))-.5);
+ clothTint*=1.0+uHeather*.32*(cNoise(q*vec2(420.0,1500.0))-.5)*(1.0-smoothstep(.0002,.0008,px))+uHeather*.12*(cNoise(q*vec2(160.0,520.0))-.5);
  // seams: a narrow valley, the fabric puckering a little beside it, a turned edge next to it
  float wob=cNoise(q*170.0);
  h-=.0006*(1.0-smoothstep(.0,.0024,seam)); h+=.0004*(1.0-smoothstep(.003,.011,seam))*mid;
@@ -49,8 +49,8 @@ float clothHeight(vec2 q, vec4 info, vec2 art, float px){
   float run=q.x+q.y; float dash=smoothstep(.18,.3,abs(fract(run/.0032)-.5));
   float st=max(cLine(hem,fold-.0022,.00055),uStitch>1.5?0.0:cLine(hem,fold-.0082,.00055));
   
-  st*=dash*(1.0-smoothstep(.0009,.0024,px)); float haze=(uStitch>1.5?.30:.05)*cLine(hem,fold-.0022,.0016)*smoothstep(.0009,.0024,px);
-  h+=.0004*st; clothInk=max(clothInk,max(st,haze));
+  st*=dash*(1.0-smoothstep(.0003,.0009,px)); float haze=(uStitch>1.5?.30:.05)*cLine(hem,fold-.0022,.0016)*smoothstep(.0003,.0009,px);
+  h+=.00014*st; clothInk=max(clothInk,max(st,haze));
  }
  return h;
 }
