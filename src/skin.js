@@ -342,6 +342,8 @@ function faceFor(geo, shape) {
   return FACE.attr;
 }
 
+// Metres the skin under the clothes is set back while it is drawn with them on (clothes.js); 0 otherwise.
+export const skinVeil = { value: 0 };
 export function createSkin(geo, color) {
   const n = geo.attributes.position.count;
   const part = new Float32Array(n), lip = new Float32Array(n);
@@ -355,18 +357,26 @@ export function createSkin(geo, color) {
   if (!geo.attributes.beard) geo.setAttribute('beard', new THREE.BufferAttribute(new Float32Array(n).fill(-0.02), 1));
   if (!geo.attributes.bhair) geo.setAttribute('bhair', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
   const V = () => ({ value: new THREE.Vector3() });
-  const uniforms = { uEyeL: V(), uEyeR: V(), uNipL: V(), uNipR: V(), uNavel: V(), uAreolaR: { value: 0.016 }, ...FACE_U, ...HAIR_U, ...BEARD_U, ...BODYHAIR_U, uBrow: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uBrowOn: { value: 0 }, uDef: { value: new THREE.Vector3(0.38, 0.38, 1) }, uLimb: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, uLimbDef: { value: 0 }, uElbowDef: { value: 0 }, uClav: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, uClavDef: { value: 0 } };
+  const uniforms = { uEyeL: V(), uEyeR: V(), uNipL: V(), uNipR: V(), uNavel: V(), uAreolaR: { value: 0.016 }, ...FACE_U, ...HAIR_U, ...BEARD_U, ...BODYHAIR_U, uBrow: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uBrowOn: { value: 0 }, uDef: { value: new THREE.Vector3(0.38, 0.38, 1) }, uLimb: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, uLimbDef: { value: 0 }, uElbowDef: { value: 0 }, uClav: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, uClavDef: { value: 0 }, uPn: { value: 0 } };
   const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.54, metalness: 0, specularIntensity: 0.45, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd9c8') });
   // A posed body keeps its standing positions in 'rest', so painted detail stays on the same
   // skin when the body bends; a standing body paints straight from its positions.
   const rest = !!geo.attributes.rest;
   if (rest) mat.defines = { USE_REST: '' };
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { uVeil: skinVeil });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float part;\nattribute float lip;\nattribute float cav;\nattribute vec3 face;\nvarying vec3 vFace;\nattribute float hair;\nvarying float vHair;\nattribute float beard;\nvarying float vBeard;\nattribute vec4 bhair;\nvarying vec4 vBHair;\n#ifdef USE_REST\nattribute vec3 rest;\n#endif\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vLip = lip; vCav = cav; vFace = face; vHair = hair; vBeard = beard; vBHair = bhair;\n#ifdef USE_REST\nvObj = rest;\n#else\nvObj = position;\n#endif');
+      // skin well inside the clothes is drawn a little smaller and as if further back, so it never shows through them
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (uVeil * veil > 0.0) { vec4 vq = projectionMatrix * vec4(mvPosition.xyz * (1.0 + uVeil * veil / max(length(mvPosition.xyz), .02)), 1.0); gl_Position.z = vq.z / vq.w * gl_Position.w; }')
+      // a posed arm drawn with curved triangles (pose-view.js) takes the further of its own depth and the plain
+      // skin's under it, so what is laid on the plain skin (the clothes' shadow, the pain map, paint) and the ink
+      // laid on the curve both still draw over it
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_REST\nif (uPn > 0.5) { vec4 fmv = modelViewMatrix * vec4(pnFlat - normal * uVeil * veil * .2, 1.0); if (uVeil * veil > 0.0) fmv.xyz *= 1.0 + uVeil * veil / max(length(fmv.xyz), .02); vec4 fq = projectionMatrix * fmv; vPnZ = fq.z; vPnW = fq.w; } else { vPnZ = gl_Position.z; vPnW = gl_Position.w; }\n#endif')
+      .replace('#include <common>', '#include <common>\nattribute float veil;\nuniform float uVeil;\nattribute float part;\nattribute float lip;\nattribute float cav;\nattribute vec3 face;\nvarying vec3 vFace;\nattribute float hair;\nvarying float vHair;\nattribute float beard;\nvarying float vBeard;\nattribute vec4 bhair;\nvarying vec4 vBHair;\n#ifdef USE_REST\nattribute vec3 rest;\nattribute vec3 pnFlat;\nuniform float uPn;\nvarying float vPnZ;\nvarying float vPnW;\n#endif\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * uVeil * veil * .2;\nvPart = part; vLip = lip; vCav = cav; vFace = face; vHair = hair; vBeard = beard; vBHair = bhair;\n#ifdef USE_REST\nvObj = rest;\n#else\nvObj = position;\n#endif');
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef USE_REST\ngl_FragDepth = uPn > 0.5 ? max(gl_FragCoord.z, clamp(vPnZ / vPnW * .5 + .5, 0.0, 1.0)) : gl_FragCoord.z;\n#endif')
+      .replace('#include <common>', '#include <common>\n#ifdef USE_REST\nuniform float uPn;\nvarying float vPnZ;\nvarying float vPnW;\n#endif')
       .replace('#include <common>', '#include <common>\nuniform vec3 uEyeL;\nuniform vec3 uEyeR;\nuniform vec3 uNipL;\nuniform vec3 uNipR;\nuniform vec3 uNavel;\nuniform float uAreolaR;\nuniform vec3 uIris;\nuniform sampler2D uFace;\nuniform float uFaceOn;\nvarying vec3 vFace;\nvarying float vHair;\nvarying float vBeard;\nvarying vec4 vBHair;\nvarying float vPart;\nvarying float vLip;\nvarying float vCav;\nvarying vec3 vObj;\n' + MUSCLE_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec2 mhAll = muscleH(vObj); // once per pixel: shading here, the bump below

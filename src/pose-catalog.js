@@ -55,9 +55,10 @@ const smooth01=x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t);};
 // straight: 0..1 of the rest skeleton's own elbow bend taken out, so 1 is a fully straight arm.
 const arm=(side,{lift=0,reach=0,elbow=0,curl=0,hang=0,palm=0,fist=0,inward=0,straight=0,smoothLift=false,rig}={},out={})=>{
  const s=side==='L'?1:-1,A=armAxes(side,rig);lift-=.75*hang;
- // outward turn of the upper arm first (rest frame), split over its two bones
+ // outward turn of the upper arm first (rest frame), split over its two bones, most of it on the lower one so
+ // the skin by the shoulder keeps still and a flexed biceps rounds out (2026-12-30: an even split left a dent there)
  const outward=s*(inward-(Math.PI/2)*smooth01(curl/.5));
- add(out,'upperarm01.'+side,A.upper,outward*.6);add(out,'upperarm02.'+side,A.upper,outward*.4);
+ add(out,'upperarm01.'+side,A.upper,outward*.2);add(out,'upperarm02.'+side,A.upper,outward*.8);
  const share=(bone,f)=>{add(out,bone,'z',s*lift*f);add(out,bone,'x',-reach*f);};
  // Ease the shoulder into an overhead lift from the start of a press (0.82)
  // to 1.1 radians. Stills keep their original split. The shares add to one.

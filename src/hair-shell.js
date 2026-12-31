@@ -153,7 +153,7 @@ else if ( follow > 0.0 ) {
     builtFor = null; anchors = null; restCopy = null; chest = null; chestRest = null; hang = null; bentFor = ''; near = null; uBent.value = 0;
   }
   function rebuild() {
-    const geo = body.geometry, key = geo.userData[fkey];
+    const geo = body.geometry.userData.plain || body.geometry, key = geo.userData[fkey];
     if (!want || !key || keyFor() === builtFor || !geo.attributes[field]) return;
     const had = kept.get(keyFor());
     if (had) { builtFor = keyFor(); keep(builtFor, had); if (had.g) show(had); else mesh.visible = false; return; }

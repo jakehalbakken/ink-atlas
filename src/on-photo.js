@@ -15,7 +15,7 @@ const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/';
 const MAX = 2048; // the longest side a photo is worked at
 
 let skinReady = null, skinDrop = 0;
-function loadSkinFinder() {
+export function loadSkinFinder() {
   clearTimeout(skinDrop);
   if (!skinReady) {
     skinReady = (async () => {
@@ -31,12 +31,12 @@ function loadSkinFinder() {
   return skinReady;
 }
 // given back a short while after the screen closes, like the pose model (body-match.js)
-function releaseSkinFinder(after = 20000) {
+export function releaseSkinFinder(after = 20000) {
   clearTimeout(skinDrop);
   skinDrop = setTimeout(() => { const r = skinReady; skinReady = null; if (r) r.then((m) => { try { m.close(); } catch (e) { /* already gone */ } }, () => {}); }, after);
 }
 // a mask from MediaPipe at the size w x h (nearest sample is plenty: it is softened later)
-function maskAt(m, w, h) {
+export function maskAt(m, w, h) {
   const src = m.getAsFloat32Array(), mw = m.width, mh = m.height;
   if (mw === w && mh === h) return new Float32Array(src);
   const out = new Float32Array(w * h);

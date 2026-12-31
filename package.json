@@ -11,8 +11,11 @@
     "preview": "vite preview --host",
     "mesh": "python3 -I tools/mesh.py data-src src/body.js",
     "shot": "node tools/shot.mjs",
+    "clothes": "node tools/clothes/bake.mjs",
+    "clothes:pictures": "node tools/clothes/thumbs.mjs",
     "uv": "python3 -I tools/uv.py data-src src/body-uv.js",
     "build:accounts-test": "VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-accounts --emptyOutDir",
+    "build:paywall-test": "VITE_PAYWALL=1 VITE_SUPABASE_URL=http://127.0.0.1:54329 VITE_SUPABASE_ANON_KEY=test-anon-key-for-the-fake-supabase VITE_SUPABASE_EMAIL_CODES=1 vite build --outDir ../dist-paywall --emptyOutDir",
     "build:domain-test": "npm run build:accounts-test -- --base / --outDir ../dist-domain-accounts/site && cp hosting/_headers hosting/404.html dist-domain-accounts/site/ && cp hosting/wrangler.jsonc dist-domain-accounts/"
   },
   "dependencies": {

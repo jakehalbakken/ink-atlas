@@ -1,0 +1,3 @@
+# Only read by the Supabase command line, if the function is ever deployed that way.
+[functions.plan]
+verify_jwt = false

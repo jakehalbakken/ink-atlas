@@ -57,7 +57,7 @@ for (const [name, shape] of Object.entries(shapes)) {
 }
 // the check bites: MakeHuman's own hand-over with the old contact stretched the ring about three times
 const rest = createRestRig({ figure: 'male' });
-const old = { elbow: worst(rest, 'elbow', 'L', { noSpread: true, contactAll: true }).out.guard, knee: worst(rest, 'knee', 'L', { noSpread: true, contactAll: true }).out.squat };
+const old = { elbow: worst(rest, 'elbow', 'L', { noSpread: true, contactAll: true, noMush: true, noShoulder: true }).out.guard, knee: worst(rest, 'knee', 'L', { noSpread: true, contactAll: true, noMush: true, noShoulder: true }).out.squat };
 assert.ok(old.elbow > 3 && old.knee > 3, 'the old skinning stretched the point of the elbow and the knee cap about three times: ' + JSON.stringify(old));
 // a slider moved in a pose makes a new shape every frame: working out the spread for it must
 // cost little next to the posing itself (it rebuilt every vertex's weights, about 2.6 times a

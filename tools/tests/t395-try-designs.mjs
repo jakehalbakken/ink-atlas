@@ -27,8 +27,9 @@ export default async function (p) {
 
   if (part === 'all' || part === 'flow') {
     await ready(); await p.evaluate(() => localStorage.setItem('ia-procreate-edit', JSON.stringify({ kind: 'new', pos: [0, 1.2, 0.1], normal: [0, 0, 1], width: 0.2, sx: 1, sy: 1 })));
+    if (await p.$('#clothesTop')) { await p.evaluate(() => document.querySelector('#clothesBtn').click()); await wait(400); if (await p.$('#clothesTop [data-top=tee]')) { await p.evaluate(() => document.querySelector('#clothesTop [data-top=tee]').click()); await p.waitForFunction(() => /: /.test(document.querySelector('#clothesBtn').textContent), { timeout: 60000 }); } await p.evaluate(() => document.querySelector('#clothesBtn').click()); await wait(200); }
     const before = await state(), pending = await p.evaluate(() => localStorage.getItem('ia-procreate-edit')), undoOff = await p.$eval('#undo', (e) => e.disabled);
-    await paint(CHEST); await open();
+    await paint(CHEST); assert.equal(await $t('clothesBtn'), 'Clothes', 'clothes come off so the spot and the designs are on skin'); await open();
     // looking around and leaving changes nothing, and the painted spot is still there
     const first = await $t('isName'); await press('isNext'); await settled(); assert.notEqual(await $t('isName'), first); await press('isBody'); await p.waitForFunction(() => /sits on you/.test(document.querySelector('#isHint').textContent), { timeout: 60000 });
     assert.equal(await state(), before, 'On you leaves the project alone'); await p.keyboard.press('Escape'); await gone();

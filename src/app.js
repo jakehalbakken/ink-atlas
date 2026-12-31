@@ -32,7 +32,7 @@ import * as SS from './sleeve-sheet.js';
 import { openShelf, openProjectShelf, stepName } from './shelf.js';
 import { tatText } from './tattoo-count.js';
 import { createAccount } from './account.js';
-import { emailCodes } from './cloud.js';
+import { emailCodes, cloudConfigured } from './cloud.js';
 import { openPlanning } from './planning.js';
 import { openLayers, dropEmptyGroups } from './layers.js';
 import { thumbImg, thumbStats, thumbsIdle, sameThumb } from './thumbs.js';
@@ -57,7 +57,9 @@ import { dataUrlBlob, shareOrDownload, canShareFiles, setFileNamer, lastFileName
 import { makeNamer } from './export-names.js';
 import { createBeforeAfter } from './before-after.js';
 import { createPoseView, posedDecalPositions } from './pose-view.js';
-import { createClothes, TOPS, BOTTOMS, HAIR, coverage as clothesCoverage } from './clothes.js';
+import { createClothes, TOPS, BOTTOMS, coverage as clothesCoverage } from './clothes.js';
+import { WARDROBE } from './wardrobe.js';
+import { loadGarment, garmentPicture } from './garment-files.js';
 import { OUTFITS, visibilityText, sittingWear } from './visibility.js';
 import { sizeLikeText } from './size-like.js';
 import { planMessage } from './plan-text.js';
@@ -81,12 +83,12 @@ import { search as findSearch, wordsFor as findWords, fold as findFold } from '.
 import { NEW_FEATURES as ALL_FEATURES, readTried, writeTried, untriedCount, ordered, readSeen, writeSeen, unseenCount, seedSeen } from './whats-new.js';
 import { curvedArt, compose, pinch, forgetCurvedArt } from './try-on.js';
 import { createOnPhoto } from './on-photo.js';
+import { createPhotoMe } from './photo-me.js';
 import { inkBox as photoInkBox, cropBox, fillTri, growOwners, splitInk } from './photo-layers.js';
 import { SPOTS, spotAim, turnAlong, spotNote, edgeTris, girthAt, fitNote } from './spots.js';
 import { POSE_BONES, vertexBones, skinPose } from './pose.js';
 import { stretchUnder, stretchText } from './stretch.js';
 import { posesFor } from './pose-pick.js';
-import { PART_NAMES } from './body-photo.js';
 import { stencilLines, stencilPixels, stencilScale, pngWithDpi, artSharpness } from './stencil.js';
 import { findDesigns, inDesign } from './flash.js';
 import { meshNeighbours, alongSkin, aroundAt, tapeText } from './tape.js';
@@ -340,7 +342,8 @@ let floorShadow = null;
 const decalGroup = new THREE.Group(); scene.add(decalGroup);
 const areolaSize = () => { const fem = state.figure === 'female' ? 1 : state.figure === 'male' ? 0 : 0.5; return (0.0155 + 0.006 * fem) * (1 + 0.35 * ((state.fit && state.fit.nippleSize) || 0)); };
 poseView = createPoseView({ THREE, bodyMesh: body, bodyGeo, skinMat, state: () => state, areola: areolaSize, onChange: () => { needsRender = true; if (typeof renderPose === 'function') renderPose(); } });
-const clothes = createClothes({ THREE, bodyGeo, scene, rig: () => poseView.restRig(), posed: () => (poseView.active ? (poseView.ensure(), poseView.geometry) : null) });
+const clothes = createClothes({ THREE, bodyGeo, scene, rig: () => poseView.restRig(), posed: () => (poseView.active ? (poseView.ensure(), poseView.geometry) : null),
+  transforms: () => ({ list: poseView.transforms, drop: poseView.drop }), figure: () => state.figure, load: loadGarment, onChange: () => { needsRender = true; if (typeof renderClothes === 'function') renderClothes(); } });
 const decals = {}; // id -> {mesh, outline, tex, texKey}
 
 /* ---------- camera rig ---------- */
@@ -476,8 +479,10 @@ function freeArea() {
   // Bend and warp puts the sheet and Layers aside and has its bar along the bottom
   if (document.body.classList.contains('warping')) { const wb = $('#warpBar').getBoundingClientRect(); return { top, left: b.left + 12, right, bottom: Math.max(top + 80, (wb.height ? wb.top : bottom) - 14) }; }
   if (guide && guide.isOpen) { const r = guide.card.getBoundingClientRect(); if (r.left > b.left + b.width * 0.4) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); }
-  if (!sh.hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.height) { if (col) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); } }
+  if (!sh.hidden && $('#bodyMatch').hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.height) { if (col) right = Math.min(right, r.left - 8); else bottom = Math.min(bottom, r.top - 14); } }
   const ld = $('#layersDock'); if (ld && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layers-w')) > 0) { const lr = ld.getBoundingClientRect(); if (lr.width) right = Math.min(right, lr.left - 8); }
+  // on a phone Match photos of me stands along the bottom
+  if (!col && !$('#bodyMatch').hidden) bottom = Math.min(bottom, $('#bodyMatch').getBoundingClientRect().top - 14);
   bottom = Math.max(top + 80, bottom);
   // a panel open at the left (Try other spots) takes that side too
   const lk = document.getElementById('inkLook'), sp = lk && !lk.hidden && innerWidth > 600 ? lk : !$('#spotPop').hidden ? $('#spotPop') : $('#bodyMatch'), spr = sp.hidden ? null : sp.getBoundingClientRect();
@@ -537,14 +542,20 @@ function stepCam(dt) {
   return true;
 }
 // While the Body panel is open the picture slides over, so the body stays centred in the free space.
-let curInset = 0, goalInset = 0;
-function applyInset() { const w = stage.clientWidth || 800, h = stage.clientHeight || 600; if (curInset > 0.5) camera.setViewOffset(w, h, curInset / 2, 0, w, h); else camera.clearViewOffset(); }
+let curInset = 0, goalInset = 0, dropInset = null;
+// on a phone the Clothes sheet sits along the bottom: the whole picture is drawn smaller in what is left above it
+function updateDrop() {
+  const p = $('#clothesPop'), was = !!dropInset; dropInset = null;
+  if (!p.hidden && window.innerWidth <= 600) { const h = stage.clientHeight || 600, top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--below')) || 84, free = h - p.offsetHeight - 16 - top; if (free > 60) dropInset = { k: Math.min(1, free / h * 1.6), y: top + free * 0.53 }; }
+  if (was || dropInset) { applyInset(); needsRender = true; }
+}
+function applyInset() { const w = stage.clientWidth || 800, h = stage.clientHeight || 600; if (dropInset && !exporting) { const k = dropInset.k; camera.setViewOffset(w * k, h * k, (w * k - w) / 2, h * k / 2 - dropInset.y, w, h); } else if (curInset > 0.5) camera.setViewOffset(w, h, curInset / 2, 0, w, h); else camera.clearViewOffset(); }
 function updateInset() { const p = $('#bodyPop'), w = stage.clientWidth || 800; document.body.classList.toggle('panel-open', !p.hidden); goalInset = !p.hidden && w - p.offsetWidth > 300 ? p.offsetWidth + 16 : 0; needsRender = true; }
 function resize() {
   const w = stage.clientWidth || 800, h = stage.clientHeight || 600;
   renderer.setSize(w, h, false);
   canvas.style.width = '100%'; canvas.style.height = '100%';
-  camera.aspect = w / h; camera.updateProjectionMatrix(); updateInset(); applyInset(); needsRender = true;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); updateInset(); updateDrop(); applyInset(); needsRender = true;
 }
 new ResizeObserver(resize).observe(stage); resize();
 cur.r = fullBodyR() * 1.25; fullBody(0);
@@ -1502,15 +1513,15 @@ const shapeSig = (s) => JSON.stringify([s.figure || 'male', +(s.muscle ?? 0.5), 
 function restore(json) { const asks = state.asks, was = shapeSig(state); state = JSON.parse(json); liftInline(state); if (asks) state.asks = asks; else delete state.asks; if (!state.tattoos.find((t) => t.id === selectedId)) selectedId = null; skinMat.color.set(skinColor()); if (shapeSig(state) !== was) applyShape(); else if (state.tattoos.length >= 20) markTried('undoQuick'); syncDecals(); renderUI(); save(); if (wrapStudio) wrapStudio.refresh(); notePlaces(); }
 // each undo and redo says in a toast what it put back, so a tap never changes something unseen
 function stepWords(a, b) { try { return changeWords(a, b); } catch { return ''; } }
-function undo() { if (skinDraw) { drawUndo(); return; } if (!undoStack.length) return; const now = JSON.stringify(state), back = undoStack.pop(), words = stepWords(JSON.parse(back), state); redoStack.push(now); restore(back); refreshUndo(); toast(undoToast(words)); markTried('undoWords'); if (words === 'the folders' || /^(putting|taking) /.test(words)) markTried('undoFolders'); }
-function redo() { if (skinDraw) { drawRedo(); return; } if (!redoStack.length) return; const now = JSON.stringify(state), next = redoStack.pop(), words = stepWords(state, JSON.parse(next)); undoStack.push(now); restore(next); refreshUndo(); toast(undoToast(words, true)); }
+function undo() { if (skinDraw) { drawUndo(); return; } if (!undoStack.length) return; const now = JSON.stringify(state), back = undoStack.pop(), words = stepWords(JSON.parse(back), state); redoStack.push(now); restore(back); refreshUndo(); photoMe.sync(); toast(undoToast(words)); markTried('undoWords'); if (words === 'the folders' || /^(putting|taking) /.test(words)) markTried('undoFolders'); }
+function redo() { if (skinDraw) { drawRedo(); return; } if (!redoStack.length) return; const now = JSON.stringify(state), next = redoStack.pop(), words = stepWords(state, JSON.parse(next)); undoStack.push(now); restore(next); refreshUndo(); photoMe.sync(); toast(undoToast(words, true)); }
 // Go back several steps at once (the history list): every step passed goes onto Redo, in order.
 function undoSteps(n) {
   n = Math.min(n, undoStack.length); if (n < 1) return;
   if (n === 1) { undo(); return; }
   let now = JSON.stringify(state), words = '';
   for (let i = 0; i < n; i++) { const back = undoStack.pop(); if (i === n - 1) words = stepWords(JSON.parse(back), JSON.parse(now)); redoStack.push(now); now = back; }
-  restore(now); refreshUndo(); markTried('history');
+  restore(now); refreshUndo(); photoMe.sync(); markTried('history');
   toast(words ? `Went back ${n} steps, to before ${words}.` : `Went back ${n} steps.`);
 }
 function renderHistory() {
@@ -3654,7 +3665,7 @@ document.addEventListener('paste', (e) => {
   }
   // a keyboard paste on the body view: a copied picture comes in as a new tattoo (a full-screen
   // workspace, the drawing bar and dialogs keep their own paste)
-  if (skinDraw || paint || modalUp() || ['#tryOn', '#wrapStudio', '#stencilSheet', '#measurePad', '#inkLook'].some((q) => shown(document.querySelector(q)))) return;
+  if (skinDraw || paint || modalUp() || ['#tryOn', '#wrapStudio', '#stencilSheet', '#measurePad', '#inkLook', '#bodyMatch'].some((q) => shown(document.querySelector(q)))) return;
   const got = fromPasteData(e.clipboardData);
   if (!got.blob && !got.url) return; // text on the clipboard: nothing to do here
   e.preventDefault(); pasteArt(got, 'keys');
@@ -3691,10 +3702,15 @@ function hidePlanned() {
   return () => { for (const [m, v] of off) m.visible = v; };
 }
 function posedInk() { return poseView.active ? Object.values(decals).flatMap((d) => [d.mesh, d.outline]) : []; }
+let clothesWere = false;
+// Pictures and videos change the pose or the shape and draw at once: the clothes settle first.
+scene.onBeforeRender = () => { if (exporting) clothes.sync(shapeKey, poseView.version, Infinity); clothes.drawing(true); if (poseView.active) poseView.syncFine(); };
+scene.onAfterRender = () => clothes.drawing(false);
+function clothesSettled() { clothesWere = false; if (!$('#clothesPop').hidden) renderClothes(); }
 function drawFrame() {
-  clothes.sync(shapeKey, poseView.version); if (selfV.mode === 'seen') selfSeenSync();
+  if (clothes.sync(shapeKey, poseView.version)) { needsRender = true; clothesWere = true; } else if (clothesWere) clothesSettled(); if (selfV.mode === 'seen') selfSeenSync();
   const eyes = selfV.mode === 'eyes', put = eyes ? selfHideHead() : null;
-  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk()); } finally { if (put) put(); }
+  try { poseView.withPosed(() => { const g = body.geometry, idx = g.index; if (eyes) g.setIndex(selfHeadless()); try { if (beforeAfter.on) beforeAfter.render(renderer, scene, camera, hidePlanned); else renderer.render(scene, camera); } finally { if (eyes) g.setIndex(idx); } }, posedInk(), { coarse: eyes }); } finally { if (put) put(); }
 }
 /* ---------- poses ---------- */
 const POSE_FIRST = ['relaxedSides', 'raisedBoth', 'doubleBiceps', 'reachForward', 'twist', 'seated', 'squat'];
@@ -3730,7 +3746,8 @@ function afterPoseChange() { spotCache.clear(); const t = sel(); if (t && !gest)
 $('#poseBtn').addEventListener('click', () => { cancelGesture(); toggle('#bodyPop', false); toggle('#lightPop', false); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#posePop'); renderPose(); });
 // poses that bend an elbow or a knee well past straight, for New to try
 const BENT_JOINT = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'squat', 'seated', 'kneeLeft', 'kneeRight']);
-$('#poseList').addEventListener('click', (e) => { const q = e.target.closest('[data-pose-first]'); if (q) { $(`#poseList [data-pose="${q.dataset.poseFirst}"]`).click(); return; } const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
+const ARM_BENDS = new Set(['guard', 'elbow', 'rightElbow', 'leftBiceps', 'rightBiceps', 'doubleBiceps', 'sideReach', 'raisedBoth', 'overheadLeft', 'overheadRight']);
+$('#poseList').addEventListener('click', (e) => { const q = e.target.closest('[data-pose-first]'); if (q) { $(`#poseList [data-pose="${q.dataset.poseFirst}"]`).click(); return; } const b = e.target.closest('[data-pose]'); if (!b) return; cancelGesture(); if (b.dataset.pose === 'relaxedSides') markTried('relaxedArms'); else if (POSE_CATALOG[b.dataset.pose] && POSE_CATALOG[b.dataset.pose].group === 'Straight arms') markTried('straightArms'); if (b.dataset.pose === 'seated') markTried('seatedHands'); if (BENT_JOINT.has(b.dataset.pose)) markTried('bentJoint'); if (ARM_BENDS.has(b.dataset.pose)) markTried('armBends'); poseView.choose(b.dataset.pose); renderPose(); setTimeout(afterPoseChange, 320); });
 $('#motionKind').addEventListener('change', () => {
   const kind = $('#motionKind').value;
   if (['jacks', 'press', 'stretch'].includes(kind)) markTried('armLift');
@@ -3744,15 +3761,29 @@ $('#motionScrub').addEventListener('input', () => { scrubbing = true; poseView.s
 $('#motionScrub').addEventListener('change', afterPoseChange);
 renderPose();
 /* ---------- clothes ---------- */
-// Everyday clothes drawn over the body, to see which tattoos show. Only for looking: not saved.
-{
-  const fill = (host, list, part) => { for (const [k, label] of Object.entries(list)) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.dataset[part] = k; b.textContent = label; $(host).append(b); } };
-  fill('#clothesTop', TOPS, 'top'); fill('#clothesBottom', BOTTOMS, 'bottom'); fill('#clothesHair', HAIR, 'hair');
+// Everyday clothes on the body, to see which tattoos show. Only for looking: not saved.
+// A tile per garment with its picture in the color it is worn in, and the colors beside the heading.
+const CLOTHES_PARTS = [['top', '#clothesTop', '#clothesTopColors', TOPS], ['bottom', '#clothesBottom', '#clothesBottomColors', BOTTOMS]];
+function buildClothes() {
+  if ($('#clothesTop').children.length) return;
+  for (const [part, host, , list] of CLOTHES_PARTS) for (const [k, label] of Object.entries(list)) {
+    const b = el('button', { class: 'btn wear', type: 'button' }); b.dataset[part] = k;
+    if (k === 'none') b.append(el('span', { class: 'wear-none', 'aria-hidden': 'true' })); else b.append(el('img', { alt: '', width: 96, height: 96, draggable: 'false', decoding: 'async' }));
+    b.append(el('span', { class: 'wear-name', text: label })); $(host).append(b);
+  }
 }
-function clothesLabel() { const c = clothes.choice, parts = []; if (c.top !== 'none') parts.push(TOPS[c.top]); if (c.bottom !== 'none') parts.push(BOTTOMS[c.bottom]); if (c.hair !== 'none') parts.push('hair'); return parts.join(' + '); }
+let clothesSwatches = {};
+function renderSwatches(part, host, worn) {
+  const colours = worn === 'none' ? [] : WARDROBE[part][worn].colours, now = clothes.colour(part), box = $(host);
+  if (clothesSwatches[part] !== worn) {
+    clothesSwatches[part] = worn; box.replaceChildren(...colours.map((c) => { const b = el('button', { class: 'dot', type: 'button', 'aria-label': c.label, title: c.label }); b.dataset.color = c.id; b.style.setProperty('--dot', '#' + c.hex.toString(16).padStart(6, '0')); return b; }));
+  }
+  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.color === now));
+}
+function clothesLabel() { const c = clothes.choice, parts = []; if (c.top !== 'none') parts.push(TOPS[c.top]); if (c.bottom !== 'none') parts.push(BOTTOMS[c.bottom]); return parts.join(' + '); }
 // Which visible tattoos the clothes hide, partly hide or leave showing.
 function clothesReport() {
-  const c = clothes.choice; if (c.top === 'none' && c.bottom === 'none' && c.hair === 'none') return null;
+  const c = clothes.choice; if (c.top === 'none' && c.bottom === 'none') return null;
   const out = { covered: [], partly: [], showing: [] };
   for (const t of state.tattoos) {
     if (t.hidden) continue; const d = decals[t.id]; const sup = d && d.mesh.geometry.userData.supports;
@@ -3764,18 +3795,24 @@ function renderClothes() {
   const c = clothes.choice, label = clothesLabel();
   $('#clothesBtn').textContent = label ? 'Clothes: ' + label : 'Clothes';
   $('#clothesBtn').setAttribute('aria-expanded', String(!$('#clothesPop').hidden));
-  document.querySelectorAll('#clothesTop [data-top]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.top === c.top)));
-  document.querySelectorAll('#clothesBottom [data-bottom]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bottom === c.bottom)));
-  document.querySelectorAll('#clothesHair [data-hair]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hair === c.hair)));
+  if ($('#clothesPop').hidden) return;
+  buildClothes(); const busy = clothes.fetching;
+  for (const [part, host, dots] of CLOTHES_PARTS) {
+    for (const b of $(host).children) {
+      const k = b.dataset[part], on = k === c[part]; b.setAttribute('aria-pressed', String(on)); b.toggleAttribute('aria-busy', on && busy);
+      const img = b.querySelector('img'), src = img && garmentPicture(k, clothes.colour(part, k)); if (img && img.getAttribute('src') !== src) img.src = src;
+    }
+    renderSwatches(part, dots, c[part]);
+  }
   const r = clothesReport(), list = (a) => a.join(', ');
-  $('#clothesShow').textContent = !r ? '' : !state.tattoos.some((t) => !t.hidden) ? 'Add a tattoo to see whether it shows.' :
+  $('#clothesShow').textContent = clothes.failed ? 'That one could not be loaded. Check your connection and tap it again.' : !r ? 'See which tattoos show in everyday clothes. Only for looking, not saved.' : !state.tattoos.some((t) => !t.hidden) ? 'Add a tattoo to see whether it shows.' :
     [r.covered.length ? 'Covered: ' + list(r.covered) + '.' : 'Nothing fully covered.', r.partly.length ? 'Partly showing: ' + list(r.partly) + '.' : '', r.showing.length ? 'Showing: ' + list(r.showing) + '.' : ''].filter(Boolean).join(' ');
 }
-function setClothes(next) { clothes.set(next); clothes.sync(shapeKey, poseView.version); needsRender = true; renderClothes(); }
-$('#clothesBtn').addEventListener('click', () => { cancelGesture(); toggle('#posePop', false); toggle('#lightPop', false); toggle('#bodyPop', false); toggle('#agePop', false); toggle('#clothesPop'); renderClothes(); });
-$('#clothesTop').addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (b) setClothes({ top: b.dataset.top }); });
-$('#clothesBottom').addEventListener('click', (e) => { const b = e.target.closest('[data-bottom]'); if (b) setClothes({ bottom: b.dataset.bottom }); });
-$('#clothesHair').addEventListener('click', (e) => { const b = e.target.closest('[data-hair]'); if (b) setClothes({ hair: b.dataset.hair }); });
+function setClothes(next) { const p = clothes.set(next); needsRender = true; renderClothes(); return p; }
+$('#clothesBtn').addEventListener('click', () => { cancelGesture(); requestAnimationFrame(() => { if (!$('#clothesPop').hidden) for (const b of document.querySelectorAll('#clothesPop .wear[aria-pressed=true]')) { const g = b.parentElement; g.scrollLeft = b.offsetLeft - g.offsetLeft - g.clientWidth / 2 + b.offsetWidth / 2; } }); toggle('#posePop', false); toggle('#lightPop', false); toggle('#bodyPop', false); toggle('#agePop', false); toggle('#clothesPop'); renderClothes(); });
+$('#clothesTop').addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (b) { if (b.dataset.top !== 'none') markTried('realClothes'); setClothes({ top: b.dataset.top }); } });
+$('#clothesBottom').addEventListener('click', (e) => { const b = e.target.closest('[data-bottom]'); if (b) { if (b.dataset.bottom !== 'none') markTried('realClothes'); setClothes({ bottom: b.dataset.bottom }); } });
+for (const [part, , dots] of CLOTHES_PARTS) $(dots).addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { markTried('clothesColors'); clothes.setColour(part, b.dataset.color); needsRender = true; renderClothes(); } });
 renderClothes();
 
 /* ---------- aging: how the ink looks after some years (view only, not saved) ---------- */
@@ -3904,256 +3941,71 @@ $('#spotChoices').innerHTML = SPOTS.map((s) => `<button class="btn" type="button
 $('#spotChoices').addEventListener('click', (e) => { const b = e.target.closest('[data-spot]'); if (b) spotPlace(b.dataset.spot); });
 $('#spotSide').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b) return; spotSide = b.dataset.side; renderSpots(); const s = SPOTS.find((x) => x.id === spotId); if (s && !s.mid) spotPlace(spotId); });
 $('#bSpots').addEventListener('click', () => { cancelGesture(); toggle('#newPop', false); toggle('#lightPop', false); toggle('#agePop', false); toggle('#posePop', false); toggle('#bodyPop', false); toggle('#clothesPop', false); const t = sel(); if (t) spotSide = t.pos[0] >= 0 ? 'L' : 'R'; spotId = null; toggle('#spotPop'); renderSpots(); });
-/* ---------- Match a photo of me: fit the body sliders to a full-length photo ---------- */
-// The photo is read on this device and dropped when the panel closes; only the body settings
-// it leads to are kept, and only when Keep this body is tapped. Undo puts the old body back.
-const bm = { before: null, busy: false, token: 0, batch: 0, result: null, ink: null, files: [], faceFile: null, faceSize: 0, last: null, lastBase: null, frontShape: null };
+/* ---------- Match photos of me (src/photo-me.js) ---------- */
+// The body takes your shape from photos of you, and the tattoos you circle on them go on it. All on this
+// device; the photos are dropped when the screen closes. The whole visit is one undo step, and Cancel
+// puts everything back as it was.
+const visit = { base: null, undo: null, redo: null, theta: 0 };
 function bmShape() { return { figure: state.figure, muscle: state.muscle ?? 0.5, weight: state.weight ?? 0.5, fit: { ...(state.fit || {}) } }; }
-function bmSetShape(p) {
-  const a = anchorsNow();
-  state.weight = p.weight; state.fit = { ...p.fit };
-  for (const k of Object.keys(state.fit)) if (!state.fit[k]) delete state.fit[k];
-  applyShape(); applyAnchors(a); syncDecals(); renderBody(); needsRender = true;
+// spots: other places on the skin ({ pos, normal }) that have to stay on the same skin too
+function bmSetShape(p, spots = []) {
+  const real = state.tattoos; let a; state.tattoos = [...real, ...spots];
+  try {
+    a = anchorsNow(); state.weight = p.weight; if (p.muscle != null) state.muscle = p.muscle; state.fit = { ...p.fit };
+    for (const k of Object.keys(state.fit)) if (!state.fit[k]) delete state.fit[k];
+    applyShape(); applyAnchors(a);
+  } finally { state.tattoos = real; }
+  syncDecals(); renderBody(); save(); needsRender = true;
 }
-function bmText(msg) { $('#bmText').textContent = msg; }
-function bmButtons(fitted) {
-  $('#bmKeep').hidden = !fitted; $('#bmBack').hidden = !fitted;
-  // the same photos can show the tattoos on you, and a close one can give the body your face
-  $('#bmOnPhoto').hidden = !bm.files.length || !state.tattoos.some((t) => !t.hidden && decals[t.id] && decals[t.id].tex);
-  $('#bmOnPhoto').textContent = bm.files.length > 1 ? 'See my tattoos on these photos' : 'See my tattoos on this photo';
-  $('#bmFace').hidden = !bm.faceFile || face.busy;
-  // which way the last photo faces, as read, with a tap to read it the other way
-  $('#bmView').hidden = !bm.last || bm.busy;
-  const v = bm.last && bm.last.view;
-  $('#bmView').querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+// The way a spot on the skin faces, straight along its arm or leg with the top towards the body.
+function bmSpot(p, tri) {
+  const N = bodyGeo.attributes.normal.array, I = bodyGeo.index.array, n = [0, 1, 2].map((k) => N[I[tri * 3] * 3 + k] + N[I[tri * 3 + 1] * 3 + k] + N[I[tri * 3 + 2] * 3 + k]), l = Math.hypot(...n) || 1, t = { pos: [...p], normal: n.map((x) => x / l), rot: 0, width: 0.02, aspect: 1 };
+  const h = skinHit(t.pos, t.normal); if (h) { t.pos = h.point.toArray(); t.normal = h.normal.clone().normalize().toArray(); }
+  const L = limbLine(t.pos, POSE_BONES, poseView.restRig().joints); if (L) t.rot = turnAlong(frameOf(t).up.toArray(), L.along, t.normal);
+  const k = decalLimb(startTriangle(t)), w = k && wrapInfo(t);
+  return { pos: t.pos, normal: t.normal, rot: t.rot, limb: k ? k.key : 'body', girth: w ? girthHere(t, w) : null };
 }
-// move the body into the space beside the panel, seen from the front
-function bmFrame() {
-  fullBody(0);
-  const b = canvas.getBoundingClientRect(), r = $('#bodyMatch').getBoundingClientRect();
-  if (r.right < b.right - 200) { const wpp = 2 * goal.r * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / b.height; goal.tx = -((r.right + 12 - b.left) / 2) * wpp; }
-}
-function bmDraw(res) {
-  const c = $('#bmPic'); c.width = res.w; c.height = res.h; const g = c.getContext('2d', { willReadFrequently: true }); // read back for each photo shown (QA batch 63)
-  g.drawImage(res.canvas, 0, 0);
-  // what was read: the outline lightly, then the joints and the widths measured
-  const img = g.getImageData(0, 0, res.w, res.h), d = img.data;
-  for (let i = 0; i < res.w * res.h; i++) if (res.mask[i] < 0.5) { d[i * 4] *= 0.45; d[i * 4 + 1] *= 0.45; d[i * 4 + 2] *= 0.45; }
-  g.putImageData(img, 0, 0);
-  const P = (i) => [res.lm[i].x * res.w, res.lm[i].y * res.h], lw = Math.max(2, res.w / 220);
-  g.strokeStyle = '#ffd36b'; g.fillStyle = '#ffd36b'; g.lineWidth = lw;
-  // only the joints the photo really shows
-  const seen = (i) => { const p = res.lm[i]; return p && (p.visibility ?? 1) >= 0.5 && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1; };
-  for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26], [25, 27], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16]]) { if (!seen(a) || !seen(b)) continue; g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke(); }
-  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { if (!seen(i)) continue; g.beginPath(); g.arc(...P(i), lw * 2, 0, Math.PI * 2); g.fill(); }
-  if (bm.ink) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); bm.ink.drawn = k; }
-  bmDrawInk();
-}
-// The tattoos found in the photo: a numbered box round each, solid when it will be added
-function bmDrawInk() {
-  const ink = bm.ink; if (!ink) return;
-  const c = $('#bmPic'), g = c.getContext('2d'), lw = Math.max(2, c.width / 200);
-  g.font = `700 ${Math.round(lw * 9)}px system-ui, sans-serif`; g.textBaseline = 'top';
-  ink.pieces.forEach((p, i) => {
-    const on = ink.on.has(i), m = lw * 3;
-    g.setLineDash(on ? [] : [lw * 3, lw * 3]); g.lineWidth = lw * 1.5; g.strokeStyle = on ? '#7ee0b0' : '#ffffff99';
-    g.strokeRect(p.x0 - m, p.y0 - m, p.x1 - p.x0 + 2 * m, p.y1 - p.y0 + 2 * m);
-    g.setLineDash([]); g.fillStyle = on ? '#7ee0b0' : '#ffffffaa';
-    g.fillText(String(i + 1), p.x0 - m, Math.max(0, p.y0 - m - lw * 10));
-  });
-}
-function bmInkRender() {
-  const ink = bm.ink; $('#bmInk').hidden = !ink;
-  if (!ink) return;
-  const n = ink.on.size, all = ink.pieces.length;
-  $('#bmInkText').textContent = (all === 1 ? 'I see a tattoo in this photo.' : `I see ${all} tattoos in this photo.`) + (all > 1 ? ' Tap one in the picture to leave it out.' : ' Tap it in the picture to leave it out.');
-  $('#bmMirror').hidden = ink.view === 'back'; $('#bmMirror').setAttribute('aria-pressed', String(!!ink.mirror));
-  $('#bmInkAdd').disabled = !n || bm.busy;
-  $('#bmInkAdd').textContent = n ? `Add ${n === 1 ? 'it' : n} to the body as on my skin` : 'Nothing picked';
-}
-function bmClearInk() {
-  if (bm.ink?.drawn) bm.ink.drawn.width = bm.ink.drawn.height = 0;
-  bm.ink = null;
-}
-// Keep the boxes and picks for this photo when its direction changes. A side
-// view measures depth only. The mirror switch belongs to a front view.
-async function bmFindInk(res) {
-  if (res.view === 'side') return null;
-  if (!res.detectedInk) {
-    const { findInk } = await import('./photo-ink.js');
-    const s = res.lm[11], t = res.lm[12];
-    if (!s || !t || (s.visibility ?? 1) < 0.5 || (t.visibility ?? 1) < 0.5) return null;
-    const px = res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data;
-    const found = findInk(px, res.mask, res.w, res.h, res.lm);
-    if (!found.pieces.length) return null;
-    res.detectedInk = { ...found, px, lm: res.lm, w: res.w, h: res.h, on: new Set(found.pieces.map((_, i) => i)) };
+// A spot moved along the skin by metres right and up of its own way round, turning with the skin.
+function bmSlide(c, right, up) {
+  const t = { pos: [...c.pos], normal: [...c.normal], rot: c.rot || 0 }, n = Math.min(400, Math.ceil(Math.hypot(right, up) / 0.004));
+  for (let i = 0; i < n; i++) {
+    const f = frameOf(t), was = f.up.toArray(), d = f.right.clone().multiplyScalar(right / n).add(f.up.clone().multiplyScalar(up / n));
+    const h = surfaceAt(new V3(...t.pos).add(d).addScaledVector(f.n, 0.02), f.n.clone().negate()); if (!h) break;
+    t.pos = h.pos; t.normal = h.normal; t.rot = turnAlong(frameOf({ ...t, rot: 0 }).up.toArray(), was, t.normal);
   }
-  return { ...res.detectedInk, view: res.view, mirror: false };
+  return t;
 }
-// The 3D body's joints, flat, for the photo's landmark numbers
-function bmJoints() {
-  const J = poseView.restRig().joints, at = (name, end = 'head') => { const b = POSE_BONES.find((x) => x.name === name); return [J[b[end] * 3], J[b[end] * 3 + 1]]; };
-  return { 11: at('upperarm01.L'), 12: at('upperarm01.R'), 13: at('lowerarm01.L'), 14: at('lowerarm01.R'), 15: at('wrist.L'), 16: at('wrist.R'), 23: at('upperleg01.L'), 24: at('upperleg01.R'), 25: at('lowerleg01.L'), 26: at('lowerleg01.R'), 27: at('lowerleg02.L', 'tail'), 28: at('lowerleg02.R', 'tail') };
-}
-// Put the picked tattoos on the body where the photo shows them, as already on me. Keeps the
-// body the photo made too, all as one undo step.
-async function bmInkAdd() {
-  const ink = bm.ink; if (!ink || !ink.on.size || bm.busy) return;
-  bm.busy = true; bmInkRender();
-  try {
-    const { cutPiece, inkMapper, mirrorLandmarks, mirrorArt, MIRROR_PAIRS } = await import('./photo-ink.js');
-    if (bm.result) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); } else snapshot();
-    const back = ink.view === 'back', added = [];
-    const lm = ink.mirror ? mirrorLandmarks(ink.lm) : ink.lm.slice();
-    // If the detector labelled the shoulders the other way round, swap the
-    // joint names for this direction without flipping the artwork or photo.
-    if ((lm[11].x < lm[12].x) !== back) {
-      for (const [a, b] of MIRROR_PAIRS) [lm[a], lm[b]] = [lm[b], lm[a]];
-    }
-    const map = inkMapper(lm, ink.w, ink.h, bmJoints(), ink.view);
-    let n = state.tattoos.filter((t) => /^From photo \d+$/.test(t.name || '')).length;
-    for (const i of [...ink.on].sort((a, b) => a - b)) {
-      let art = cutPiece(ink.px, ink.w, ink.h, ink.pieces[i], ink.ref, ink.sw);
-      let cx = art.x0 + art.w / 2; const cy = art.y0 + art.h / 2;
-      if (ink.mirror) { art = mirrorArt(art); cx = ink.w - cx; }
-      const m = map && map(cx, cy); if (!m) continue;
-      const k = body.scale.x || 1;
-      const o = body.localToWorld(new V3(m.x, m.y, back ? -3 : 3)), hit = surfaceAt(o, new V3(0, 0, back ? 1 : -1));
-      if (!hit) continue;
-      const c = document.createElement('canvas'); c.width = art.w; c.height = art.h; c.getContext('2d').putImageData(new ImageData(art.pixels, art.w, art.h), 0, 0);
-      const rot = back ? Math.atan2(m.up[0], m.up[1]) : Math.atan2(-m.up[0], m.up[1]);
-      const t = await addImage(c.toDataURL('image/png'), `From photo ${++n}`, { ...hit, width: art.w * m.k * k, rot, opacity: 1 });
-      if (!t) continue;
-      t.status = 'existing'; t.locked = true; added.push(t);
-    }
-    if (!added.length) { undoStack.pop(); refreshUndo(); bmInkRender(); bmText('Those tattoos are off the edge of the body. Try a photo that shows more of you.'); return; }
-    commit(); markTried('photo-ink');
-    bm.result = null; bm.before = null;
-    closeBodyMatch(true);
-    Object.assign(goal, { theta: back ? Math.PI : 0 }); glide = true; needsRender = true;
-    toast(added.length === 1 ? 'Added the tattoo from your photo, marked On my skin. Undo takes it off.' : `Added ${added.length} tattoos from your photo, marked On my skin. Undo takes them off.`, 'Undo', undo);
-  } catch (e) { console.error('photo ink', e); bmText('Those tattoos could not be added. Try another photo.'); } finally { bm.busy = false; if (bm.ink) bmInkRender(); }
-}
-async function bmRun(file) {
-  const token = ++bm.token; bm.busy = true; bm.tone = null; bmClearInk(); bmInkRender(); bmButtons(false); bmText('Finding you in the photo...');
-  let url = null;
-  try {
-    url = URL.createObjectURL(file);
-    const img = new Image(); img.src = url; await img.decode();
-    const res = await readBodyPhotoLazy(img, { frontShape: bm.frontShape ?? undefined }); if (token !== bm.token) return;
-    bm.last = res; bm.lastBase = bm.result || bm.before;
-    if (!bm.files.includes(file)) bm.files.push(file);
-    // a face big enough in the photo to put on the body (straight on, both ears seen)
-    const eL = res.lm[7], eR = res.lm[8], fs = eL && eR && (eL.visibility ?? 1) > 0.5 && (eR.visibility ?? 1) > 0.5 && res.view === 'front' ? Math.abs(eL.x - eR.x) * res.w / Math.max(res.w, res.h) : 0;
-    if (fs > 0.06 && fs > bm.faceSize) { bm.faceFile = file; bm.faceSize = fs; }
-    const ink = await bmFindInk(res).catch(() => null); if (token !== bm.token) return;
-    bm.ink = ink;
-    bmDraw(res); bmInkRender();
-    bm.ratios = res.ratios; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.lm = res.lm;
-    if (res.view !== 'side' && Number.isFinite(res.shape) && bm.frontShape == null) bm.frontShape = res.shape;
-    if (res.problems.length) { bmText(res.problems.join(' ')); return; }
-    bmText('Shaping the body to match...');
-    await new Promise((r) => setTimeout(r, 30));
-    const { fitToPhoto } = await import('./body-match.js');
-    // a second photo builds on the first: it starts from the body the first one made
-    const fit = fitToPhoto(res, bm.result || bm.before); if (token !== bm.token) return;
-    bmSetShape(fit.params); bm.result = fit.params; bmButtons(true); markTried('body-photo'); if (res.view === 'side' || bm.files.length > 1) markTried('bodyPhotos');
-    if (res.ref !== 'height') markTried('body-photo-part');
-    bmText(bmSaid(res));
-    // a bare back also shows the skin tone: offer it when it differs a lot from the body's
-    if (res.view === 'back' && res.canvas) {
-      const { backTone } = await import('./body-photo.js');
-      const raw = backTone(res.canvas.getContext('2d').getImageData(0, 0, res.w, res.h).data, res.mask, res.w, res.h, res.lm);
-      if (raw && !skinCheck(raw)) {
-        const n = nearestTone(raw), tone = toneColour(n.depth, n.warmth), [a, b] = [hexToRgb(tone), hexToRgb(skinColor())];
-        bm.tone = tone;
-        if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 30) toast('Your back shows your skin tone too. Use it on the body?', 'Use tone', () => { snapshot(); state.skinHex = tone; skinOwnOpen = true; skinMat.color.set(state.skinHex); needsRender = true; renderBody(); save(); refreshUndo(); markTried('body-photo-part'); });
-      }
-    }
-  } catch (e) {
-    if (token === bm.token) bmText(plainWhy(e, 'That photo could not be read. Try another one.'));
-  } finally { if (url) URL.revokeObjectURL(url); if (token === bm.token) { bm.busy = false; bmInkRender(); bmButtons(!!bm.result); } }
-}
-// What a photo matched, in plain words: "Matched your shoulders, chest and waist from your back."
-function bmSaid(res) {
-  const names = res.parts.map((k) => PART_NAMES[k]);
-  const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
-  const whole = res.ref === 'height' && res.view !== 'side';
-  if (res.view === 'side') return `Matched how deep your body is from the side: your ${list}.` + (res.notes.length ? ' ' + res.notes.join(' ') : '') + ' Keep it, or add a photo straight on for your widths.';
-  let msg = whole ? `Matched your whole body${res.view === 'back' ? ', from the back' : ''}.` : `Matched your ${list}${res.view === 'back' ? ', from your back' : ''}. The rest is as it was.`;
-  if (res.notes.length) msg += ' ' + res.notes.join(' ');
-  return msg + (whole ? ' Keep it, or put the old one back.' : ' Add another photo to fill in more, or keep this.');
-}
-async function readBodyPhotoLazy(img, opts) { const { readBodyPhoto } = await import('./body-match.js'); return readBodyPhoto(img, opts); }
-// the person says which way the last photo faces: it is read again that way, from the body the
-// photos before it made
-async function bmSetView(v) {
-  const was = bm.last; if (!was || bm.busy || was.view === v) return;
-  const token = bm.token;
-  const { measurePhoto } = await import('./body-photo.js'), { fitToPhoto } = await import('./body-match.js');
-  const res = { ...was, ...measurePhoto(was.lm, was.mask, was.w, was.h, { view: v }) };
-  const ink = await bmFindInk(res).catch(() => null);
-  if (bm.token !== token || bm.last !== was || bm.busy) return;
-  if (ink || bm.ink) markTried('photoDirection');
-  bmClearInk();
-  bm.ink = ink;
-  bm.last = res; bm.read = { ref: res.ref, parts: res.parts, view: res.view, why: res.why }; bm.ratios = res.ratios;
-  bmDraw(res); bmInkRender();
-  if (res.problems.length) { bmSetShape(bm.lastBase); bm.result = bm.lastBase === bm.before ? null : bm.lastBase; bmButtons(!!bm.result); bmText(res.problems.join(' ')); return; }
-  const fit = fitToPhoto(res, bm.lastBase);
-  bmSetShape(fit.params); bm.result = fit.params; bmButtons(true); if (v === 'side') markTried('bodyPhotos');
-  bmText(bmSaid(res));
-}
-function openBodyMatch(file) {
-  cancelGesture(); closePanels(); toggle('#spotPop', false);
-  bm.before = bmShape(); bm.result = null; bm.files = []; bm.faceFile = null; bm.faceSize = 0; bm.last = null; bm.lastBase = null; bm.frontShape = null;
-  toggle('#bodyMatch', true); bmFrame();
-  const c = $('#bmPic'); c.width = 1; c.height = 1; bmButtons(false); bmText('');
-  return bmRun(file);
-}
-// several photos picked at once: each builds on the ones before it, front, side or back
-async function bmFiles(list) {
-  const files = [...list].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name || ''));
-  if (!files.length) return;
-  const batch = ++bm.batch;
-  if ($('#bodyMatch').hidden) await openBodyMatch(files[0]); else await bmRun(files[0]);
-  for (const f of files.slice(1)) { if ($('#bodyMatch').hidden || bm.batch !== batch) return; await bmRun(f); }
-  if (files.length > 1 && !$('#bodyMatch').hidden && bm.batch === batch && bm.result) bmText(`Read ${files.length} photos. ` + $('#bmText').textContent);
-}
-function closeBodyMatch(keep) {
-  if ($('#bodyMatch').hidden) return;
-  bm.token++;
-  if (bm.result && !keep) bmSetShape(bm.before);
-  if (bm.result && keep) { bmSetShape(bm.before); snapshot(); bmSetShape(bm.result); commit(); toast('Body matched to your photo. Undo puts the old one back.'); }
-  bmClearInk();
-  bm.result = null; bm.before = null; bm.files = []; bm.faceFile = null; bm.faceSize = 0; bm.last = null; bm.lastBase = null; bm.frontShape = null; bm.batch++;
-  const c = $('#bmPic'); c.width = 1; c.height = 1; $('#bodyPhotoFile').value = ''; // drop the photo
-  toggle('#bodyMatch', false); fullBody(0);
-  import('./body-match.js').then((m) => m.releasePoseFinder()).catch(() => {}); // its model goes a little later
-}
-$('#bodyPhotoBtn').addEventListener('click', () => { const f = $('#bodyPhotoFile'); f.value = ''; f.click(); });
-$('#bodyPhotoFile').addEventListener('change', (e) => { const f = e.target.files; if (f && f.length) bmFiles([...f]); });
-$('#bmAgain').addEventListener('click', () => { const f = $('#bodyPhotoFile'); f.value = ''; f.click(); }); // adds to what the earlier photos matched
-$('#bmKeep').addEventListener('click', () => closeBodyMatch(true));
-$('#bmBack').addEventListener('click', () => { if (bm.result) { bmSetShape(bm.before); bm.result = null; } bmButtons(false); bmText('Put back. Try another photo, or tap Done.'); });
-$('#bmClose').addEventListener('click', () => closeBodyMatch(true)); // Done keeps what is showing
-// keep the body these photos made, then show the tattoos on the same photos
-$('#bmOnPhoto').addEventListener('click', () => { if (bm.busy) return; const files = bm.files.slice(); closeBodyMatch(true); if (files.length) onPhoto.openWith(files); });
-$('#bmFace').addEventListener('click', () => { const f = bm.faceFile; if (!f || bm.busy) return; bm.faceFile = null; bmButtons(!!bm.result); faceFromFile(f); });
-$('#bmInkAdd').addEventListener('click', () => bmInkAdd());
-$('#bmView').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) bmSetView(b.dataset.v); });
-$('#bmMirror').addEventListener('click', () => { if (!bm.ink) return; bm.ink.mirror = !bm.ink.mirror; bmInkRender(); });
-// tap a found tattoo in the picture to leave it out or put it back
-$('#bmPic').addEventListener('click', (e) => {
-  const ink = bm.ink; if (!ink || bm.busy) return;
-  const c = $('#bmPic'), r = c.getBoundingClientRect(), x = (e.clientX - r.left) * c.width / r.width, y = (e.clientY - r.top) * c.height / r.height;
-  const slack = 22 * c.width / r.width; // a finger's worth round each box
-  let best = -1, bd = Infinity;
-  ink.pieces.forEach((p, i) => { const d = Math.hypot(Math.max(0, p.x0 - x, x - p.x1), Math.max(0, p.y0 - y, y - p.y1)); if (d <= slack && d < bd) { bd = d; best = i; } });
-  if (best < 0) return;
-  if (ink.on.has(best)) ink.on.delete(best); else ink.on.add(best);
-  const g = c.getContext('2d'); g.drawImage(ink.drawn, 0, 0); bmDrawInk(); bmInkRender();
+const photoMe = createPhotoMe({
+  shape: bmShape, setShape: bmSetShape, head: photoHead, positions: () => bodyGeo.attributes.position.array,
+  measured: () => !!(state.measured && Object.keys(state.measured).length),
+  decal: (c) => { const g = decalGeometry(c), out = { uv: g.attributes.uv.array, supports: g.userData.supports }; g.dispose(); return out; },
+  spot: bmSpot, slide: bmSlide,
+  tattoo: (id) => state.tattoos.find((t) => t.id === id) || null,
+  remove: (id) => { state.tattoos = state.tattoos.filter((t) => t.id !== id); if (selectedId === id) selectedId = null; },
+  name: (spot) => { let a = null; try { a = areaOfTattoo(spot); } catch { /* named plainly */ } const base = a ? `${a} tattoo` : 'My tattoo', used = new Set(state.tattoos.map((t) => t.name)); let n = base, i = 2; while (used.has(n)) n = `${base} ${i++}`; return n; },
+  // on my skin from the start, and free to be dragged until Done
+  add: async (url, name, place) => { const t = await addImage(url, name, { ...place, opacity: 1 }); if (t) { t.status = 'existing'; t.locked = false; } return t; },
+  step: () => snapshot(), commit: () => commit(),
+  show: (t) => { if (selectedId !== t.id) select(t.id, false); else renderUI(); if (!viewLocked) aimView(t.pos, t.normal, Math.max(0.5, t.width * 4)); },
+  hasTattoos: () => state.tattoos.some((t) => !t.hidden), tried: (k) => markTried(k),
+  onPhotos: (files) => onPhoto.openWith(files), face: (f) => faceFromFile(f),
+  begin: () => {
+    closePanels(); toggle('#spotPop', false); if (poseView.active) poseView.choose('neutral'); if (clothesLabel()) setClothes({ top: 'none', bottom: 'none' }); soloIds = null; kindOff.planned = kindOff.existing = false; // everything on the body shows, so a new one is never hidden
+    selectedId = null; liftInline(state); visit.base = JSON.stringify(state); visit.undo = undoStack.splice(0); visit.redo = redoStack.splice(0); refreshUndo(); syncDecals(); renderUI();
+  },
+  panel: (on) => { toggle('#bodyMatch', on); if (!viewLocked) fullBody(0); },
+  end: (keep, ids, shaped) => {
+    const { base, undo: was, redo: later } = visit; visit.base = visit.undo = visit.redo = null;
+    if (!keep) { undoStack.length = 0; undoStack.push(...was); redoStack.length = 0; redoStack.push(...later); selectedId = null; restore(base); refreshUndo(); return; }
+    let n = 0; for (const t of state.tattoos) if (ids.has(t.id)) { t.locked = true; n++; }
+    selectedId = null; liftInline(state); const same = JSON.stringify(state) === base;
+    undoStack.length = 0; undoStack.push(...was); redoStack.length = 0; if (same) redoStack.push(...later); else { undoStack.push(base); if (undoStack.length > 40) undoStack.shift(); }
+    commit(); refreshUndo(); if (same) return;
+    const put = n ? `${n === 1 ? 'Your tattoo is' : `Your ${n} tattoos are`} on the body, locked in place as on my skin` : '';
+    toast(shaped ? (n ? `The body has your shape. ${put}. Undo takes it all back.` : 'The body has your shape. Undo puts the old one back.') : n ? `${put}. Undo takes ${n === 1 ? 'it' : 'them'} off.` : 'Kept. Undo puts it back.');
+  },
 });
+$('#bodyPhotoBtn').addEventListener('click', () => photoMe.open());
 
 /* ---------- My face: a selfie on the 3D head, kept on this device only ---------- */
 // The photo (cut to the face, 512px) and its face points live in localStorage 'ia-face', never in
@@ -4413,7 +4265,7 @@ function needTattoo() {
 var infoQuietUntil = 0, infoByShow = false; // More controls opened by a Show me: pointed at, not tried
 const SHOW = {
   fileNames: () => { toggle('#share', true); return ['#cView', 'Tap Picture of this view, then Save or share. The file is named for this project and what it is, with a number that goes up by one each time, like View 1, View 2. Every file you save from Ink It Through is named this way.']; },
-  bodyPhotos: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Tap Match photos of me and pick a few photos of you at once: straight on, side on and your back.']; },
+  bodyPhotos: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Tap Match photos of me and choose a few photos at once: front, back and both sides, with your arms a little out.']; },
   onPhoto: () => { showLook(true); return ['#onPhotoBtn', 'Tap On a photo of me and pick a photo of you where your shoulders and hips show. Your planned tattoos land on your skin in it.']; },
   wrapGrab: () => { const t = sel() || state.tattoos.find((x) => !x.hidden && isWrap(x)) || state.tattoos.find((x) => !x.hidden && wrapInfo(x)); if (!t) return [null, 'Put a long piece on an arm or leg, tap Wrap it around under its name, then drag it anywhere on it: sideways turns it around, up or down slides it along.']; if (sel() !== t) select(t.id, true); else revealTattoo(t); renderSheet(); return $('#wrapRow').hidden ? [null, 'Move the tattoo onto an arm or leg: Wrap it around shows under its name. Then drag it anywhere on it, even around the back.'] : [$('#wrapFit').hidden ? '#wrapRow' : '#wrapFit', $('#wrapFit').hidden ? 'It goes all the way around. Drag it anywhere on it: sideways turns it around the limb, up or down slides it along.' : 'Tap Wrap it around: the long side goes around the limb with the ends meeting at the back. Then drag it anywhere on it, sideways to turn it, up or down to slide it.']; },
   layersOnly: () => { layersDock.setOpen(true, true); return ['#ldAdds', 'Every tattoo is in Layers now, and the strip along the bottom is gone. The + adds a tattoo and the pencil opens Procreate. Fold the panel to its slim rail with the arrow and both stay at the top of it.']; },
@@ -4439,6 +4291,7 @@ const SHOW = {
   saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
   tryDesigns: () => { layersDock.setOpen(true, true); setTimeout(() => { if ($('#addMenu').hidden) openAdd($('#add')); }, 0); return ['#add', 'Tap the plus, then Try designs here, and paint the spot you are thinking about.']; },
+  armBends: () => { toggle('#posePop', true); renderPose(); return ['#poseList [data-pose=doubleBiceps]', 'Tap Double biceps, Boxing guard or Side reach. The biceps rounds out, a bent elbow folds smoothly and a raised shoulder keeps its size, with your tattoos on the same skin. Standing puts you back.']; },
   stencilSheet: () => { toggle('#share', true); return ['#cStencilSheet', 'Stencil sheet lays a tattoo on your printer\'s paper at real size, beside your body. It is on the Stencil for your artist screen too.']; },
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
@@ -4481,6 +4334,8 @@ const SHOW = {
   simpleScreen: () => { toggle('#planMenu', true); return ['#simpleCard', 'On, the screen shows only what you need to add a tattoo, place it, compare and share, and More holds the rest. Off, every tool is on the screen.']; },
   guide: () => { toggle('#planMenu', true); return ['#openGuide', 'Tap this for the four-tap start that new people see. Your tattoos stay where they are.']; },
   report: () => { toggle('#planMenu', true); return ['#openReport', 'Say what you think, then Open the email. It shows every line that goes with it, and none of your tattoos or photos do.']; },
+  realClothes: () => { toggle('#clothesPop', true); return ['#clothesTop [data-top=tee]', 'Tap a piece to put it on. Tap None to take it off.']; },
+  clothesColors: () => { toggle('#clothesPop', true); if (clothes.choice.top === 'none') setClothes({ top: 'tee' }); return ['#clothesTopColors', 'The colors of what is on. Tap a dot to change it.']; },
   inkColors: () => ['#shareBtn', 'One main button, in ink. Red is kept for the sliders and the outline on the skin.'],
   hideFirst: () => { if (!needTattoo()) return null; return ['#bHide', 'Hide takes this tattoo off the body for now. Show, in the same place, brings it back.']; },
   cleanPanel: () => { if (!needTattoo()) return null; return ['#rSize', 'Size is right here now. Drag it, or drag the square on the tattoo.']; },
@@ -4610,8 +4465,8 @@ const SHOW = {
   gap: () => { const t = needTattoo(); if (!t) return null; renderGap(); return ['#gap', state.tattoos.filter((x) => !x.hidden).length > 1 ? 'This line says how far the tattoo is from the nearest other one.' : 'Add a second tattoo and this line says how far apart they are.']; },
   skinDetail: () => { toggle('#bodyPop', true); viewFace(); return ['#faceBtn', 'Eyebrows and fine skin texture now show on every body. Zoom in close to see them. Add my face puts your own face on.']; },
   face: () => { toggle('#bodyPop', true); return ['#faceBtn', 'Pick a clear photo of your face, looking straight at the camera.']; },
-  bodyPhoto: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Pick a full-length photo of yourself, taken straight on. The body takes your shape.']; },
-  photoInk: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Pick a photo that shows one of your tattoos on bare skin. I find it and put it on the body.']; },
+  photoInk: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Choose a photo that shows one of your tattoos, then draw around it with a finger. It goes on the body where you have it.']; },
+  photoLimb: () => { toggle('#bodyPop', true); return ['#bodyPhotoBtn', 'Choose a close photo of an arm or a leg, say which part it is, and tap its two ends.']; },
   definition: () => { toggle('#bodyPop', true); return ['#rMuscle', 'Slide Muscle up, or Weight down, to see more muscle definition.']; },
   skinTone: () => { toggle('#bodyPop', true); return ['#skinOwnBtn', 'Tap + to make your own skin tone, or match a photo of your skin.']; },
   light: () => { showLook(true); return ['#lightBtn', 'Tap Light, then pick the light you will see it in most.']; },
@@ -5717,7 +5572,7 @@ function makeWash(name, skip = isEye, alpha = false) {
   const m = new THREE.Mesh(g, mat); m.name = name; m.visible = false; m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.notBody = true;
   // before each draw: the body's current skin (standing, reshaped or posed) and triangles
   const copy = () => {
-    const geo = body.geometry, I = geo.index.array;
+    const geo = body.geometry.userData.plain || body.geometry, I = geo.index.array;
     if (idxOf !== I || keyOf !== shapeKey) { const keep = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (a < PAIN_N && b < PAIN_N && c < PAIN_N && !skip(a) && !skip(b) && !skip(c) && !isEye(a) && !isEye(b) && !isEye(c)) keep.push(a, b, c); } g.setIndex(keep); idxOf = I; keyOf = shapeKey; }
     g.attributes.position.array.set(geo.attributes.position.array.subarray(0, PAIN_N * 3)); g.attributes.position.needsUpdate = true;
   };
@@ -6326,7 +6181,7 @@ let outfitCover = null;
 function outfitList() {
   if (!outfitCover || outfitCover.key !== shapeKey) {
     const P = bodyGeo.attributes.position.array, J = poseView.restRig().joints;
-    outfitCover = { key: shapeKey, list: OUTFITS.map((o) => { const c = clothesCoverage(P, J, o.top, o.bottom, 'none'); return (v) => (c.top[v] > 0) || (c.bottom[v] > 0); }) };
+    outfitCover = { key: shapeKey, list: OUTFITS.map((o) => { const c = clothesCoverage(P, J, o.top, o.bottom); return (v) => (c.top[v] > 0) || (c.bottom[v] > 0); }) };
   }
   return outfitCover.list;
 }
@@ -6340,8 +6195,8 @@ function sitWearOf(t) {
   const d = t && !t.hidden && decals[t.id], sup = d && d.mesh.geometry.userData.supports; if (!sup || !sup.length) return '';
   if (!wearCover || wearCover.key !== shapeKey) {
     const P = bodyGeo.attributes.position.array, J = poseView.restRig().joints, top = {}, bottom = {};
-    for (const k of ['tank', 'tee', 'long']) { const c = clothesCoverage(P, J, k, 'none', 'none').top; top[k] = (v) => c[v] > 0; }
-    for (const k of ['swim', 'shorts', 'pants']) { const c = clothesCoverage(P, J, 'none', k, 'none').bottom; bottom[k] = (v) => c[v] > 0; }
+    for (const k of ['tank', 'tee', 'long']) { const c = clothesCoverage(P, J, k, 'none').top; top[k] = (v) => c[v] > 0; }
+    for (const k of ['swim', 'shorts', 'pants']) { const c = clothesCoverage(P, J, 'none', k).bottom; bottom[k] = (v) => c[v] > 0; }
     wearCover = { key: shapeKey, top, bottom };
   }
   const share = (f) => { let n = 0; for (const v of sup) if (f(v)) n++; return n / sup.length; };
@@ -6600,7 +6455,7 @@ function showLook(open) {
 function renderLook() {
   const on = [];
   if ($('#baBtn').getAttribute('aria-pressed') === 'true') on.push('Before / after');
-  for (const id of ['#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn']) { const t = $(id).textContent, i = t.indexOf(': '); $(id).classList.toggle('on', i > 0); if (i > 0) on.push(t.slice(i + 2)); }
+  for (const id of ['#poseBtn', '#clothesBtn', '#ageBtn', '#lightBtn']) { const t = $(id).textContent, i = t.indexOf(': '); $(id).classList.toggle('on', i > 0); if (i > 0) on.push(id === '#clothesBtn' && t.includes(' + ') ? 'Clothes' : t.slice(i + 2)); } // a whole outfit is one word up here, so the button never cuts its name off
   lookLabel = on.length ? 'Preview: ' + on.join(', ') : 'Preview';
   $('#lookBtn').classList.toggle('active', on.length > 0);
   if (simple) simple.refresh(state, kindOff.planned || kindOff.existing, selectedId);
@@ -6651,7 +6506,8 @@ $('#add').addEventListener('click', () => openAdd($('#add')));
 $('#addFile').addEventListener('click', () => { closeAdd(); $('#file').click(); });
 $('#addIdeas').addEventListener('click', () => {
   closePanels();
-  if (!commentOnly && !skinDraw) startPaint(true);
+  if (commentOnly || skinDraw) return;
+  startPaint(true); if (paint && clothesLabel()) setClothes({ top: 'none', bottom: 'none' }); // the spot is on the skin, and so are the designs
 });
 $('#addPaste').addEventListener('click', () => { closeAdd(); $('#pasteArt').click(); markTried('plusMenu'); });
 for (const kind of ['pointerdown', 'click']) document.addEventListener(kind, (e) => { if (!$('#addMenu').hidden && !e.target.closest('#addMenu,#add,#emptyAdd')) closeAdd(); }, true);
@@ -6711,7 +6567,7 @@ $('#pasteArt').addEventListener('click', oneAtATime(async () => {
   const got = await fromClipboard(navigator.clipboard?.read ? () => navigator.clipboard.read() : null);
   await pasteArt(got);
 }));
-function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (simple && (id === '#bodyPop' || id === '#share')) simple.panelClosed(id); if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') renderClothes(); }
+function toggle(id, show) { const n = $(id); n.hidden = show == null ? !n.hidden : !show; if (id === '#agePop' && typeof renderAging === 'function') renderAging(); if (id === '#lightPop' && typeof renderLight === 'function') renderLight(); if (id === '#newPop' && typeof renderNew === 'function') renderNew(); if (id === '#bodyPop') { updateInset(); if (!n.hidden && typeof refreshMeasures === 'function') refreshMeasures(true); if (n.hidden && typeof closePad === 'function') closePad(); } if (simple && (id === '#bodyPop' || id === '#share')) simple.panelClosed(id); if (id === '#posePop') renderPose(); if (id === '#clothesPop' && typeof renderClothes === 'function') { renderClothes(); updateDrop(); } }
 $('#bodyBtn').addEventListener('click', () => { const kept = measuredFor && measuredFor.key === shapeSig(state) + '|' + (state.heightCm || 175) && measuredFor.so === scanOffsets(state); showLook(false); toggle('#bodyPop'); if (kept && !$('#bodyPop').hidden) markTried('bodyQuick'); });
 // Height sets the real-world size of everything. Tattoos keep their real size (a 3 in piece stays
 // 3 in), so they take up a little less of a taller body. One undo step a drag.
@@ -7469,7 +7325,7 @@ $('#openPlanning').addEventListener('click',oneAtATime(async()=>{
 $('#openProjects').addEventListener('click', oneAtATime(async () => {
  cancelGesture();toggle('#planMenu',false);
  try {
-  const result = await openShelf({ current: async () => ({state,images:await usedData()}), currentName:state.projectName || 'My tattoos' });
+  const result = await openShelf({ current: async () => ({state,images:await usedData()}), currentName:state.projectName || 'My tattoos', mayAdd: paywall ? () => paywall.mayAdd() : null });
   if (!result) return;
   snapshot();
   if (result.action === 'new') { state = freshState(); state.projectName='New project'; selectedId=null; }
@@ -7513,7 +7369,7 @@ function escapeStepsDown(e) {
   if (sel() && shown($('#bDone'))) { e.preventDefault(); $('#bDone').click(); markTried('escSteps'); return true; }
   return false;
 }
-document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (shown($('#findPop'))) { openFind(false); return; } /* Find is a quick look over any panel: Escape closes only it (QA batch 66) */ if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); closeBodyMatch(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); toggle('#refs', false); toggle('#scanHow', false); if (shown($('#measureMe'))) closeMeasureMe(); if (!(e.target && e.target.closest && e.target.closest('#answers textarea'))) toggle('#answers', false); } });
+document.addEventListener('keydown', (e) => { if (modalUp()) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (e.key === 'Escape') { if (shown($('#findPop'))) { openFind(false); return; } /* Find is a quick look over any panel: Escape closes only it (QA batch 66) */ if (escapeStepsDown(e)) return; if (!$('#skinPick').hidden) closeSkinPick(); if (!$('#tryOn').hidden) closeTryOn(); showRealSize(false); cancelGesture(); showLook(false); toggle('#posePop', false); renderPose(); toggle('#clothesPop', false); toggle('#agePop', false); toggle('#lightPop', false); toggle('#spotPop', false); if (photoMe.isOpen && !photoMe.hasWork) photoMe.close(false); toggle('#newPop', false); toggle('#findPop', false); endCoach(); toggle('#planMenu', false); toggle('#pcMenu', false); toggle('#share', false); toggle('#preview', false); toggle('#recover', false); toggle('#bodyPop', false); toggle('#refs', false); toggle('#scanHow', false); if (shown($('#measureMe'))) closeMeasureMe(); if (!(e.target && e.target.closest && e.target.closest('#answers textarea'))) toggle('#answers', false); } });
 
 /* ---------- export (share sheet / download → src/share.js) ---------- */
 function shot(hideInk) {
@@ -9573,6 +9429,21 @@ function startSimple(opened) {
     },
   });
 }
+/* ---------- the paid plan (src/paywall.js) ---------- */
+// Switched off in vite.config.js, and then none of it is in the built app. The preview copy can show
+// it with ?paywall=try, with a pretend account and no payment.
+let paywall = null;
+if (__PAYWALL__ || __PAYWALL_TRY__) {
+  const trying = __PAYWALL_TRY__ && new URLSearchParams(location.search).get('paywall') === 'try';
+  if (trying || (__PAYWALL__ && cloudConfigured)) (async () => {
+    const { startPaywall } = await import('./paywall.js');
+    const door = trying ? (await import('./plan-demo.js')).demoDoor(() => paywall) : null;
+    // projects with work in them: the one on screen, and the saved ones that aren't copies the app kept by itself
+    const projects = async () => { const shelf = await openProjectShelf(); try { return (looksBlank(state) ? 0 : 1) + (await shelf.list()).filter((r) => (r.real || r.waiting) && !/^Before /.test(r.name)).length; } finally { shelf.close(); } };
+    paywall = startPaywall({ account: () => (trying ? { plan: door } : account), toast: (...a) => toast(...a), saveNow: () => save(), projects });
+    window.__ink.paywall = () => paywall.state(); // for the checks
+  })().catch((e) => console.warn('paywall', e));
+}
 /* ---------- your account (src/account.js, src/cloud.js) ---------- */
 // The project on screen stays on this device first; the account keeps a second copy in step.
 function startAccount() {
@@ -9633,7 +9504,7 @@ function startAccount() {
     looking: () => selectedId, view: myView, follow: followPeer, point: myPoint, typing: myTyping, tattooName: (id) => (state.tattoos.find((x) => x.id === id) || {}).name || '',
     setCommentOnly, showChange, inches: (w) => w * state.heightCm / 175 * 100 / 2.54,
     // in the middle of moving something or typing: changes from elsewhere wait a moment
-    holding: () => !!suggesting || !!spotPeek,
+    holding: () => !!suggesting || !!spotPeek || photoMe.isOpen,
     // settings from the account (prefs.js): write them here and show them, quietly
     applyPrefs(p) {
       const changed = writePrefs(p); if (!changed.length) return [];
@@ -9651,6 +9522,8 @@ function startAccount() {
       toast(`Your ${list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0]} came over from your account.`);
       return changed;
     },
+    // the paid plan's part of Your account, only in a build with it switched on (src/paywall.js)
+    ...(__PAYWALL__ ? { planUser: () => { if (paywall) paywall.signedIn(); }, planFull: () => !paywall || paywall.full(), planMayAdd: () => !paywall || paywall.mayAdd(), planNeeded: (why) => { if (paywall) paywall.needed(why); }, planRow: () => (paywall ? paywall.accountRow() : null) } : {}),
     busy: () => !!suggesting || !!spotPeek || !!gest || pts.size > 0 || (!!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && !document.getElementById('account')?.contains(document.activeElement)),
   });
   account.start();
@@ -9743,7 +9616,7 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
   sitShown: () => $('#sitBox').hidden ? null : [...$('#sitList').children].map((li) => li.textContent),
   planLine: () => $('#planLine').hidden ? '' : $('#planLine').textContent,
   gap: () => { const t = sel(); return t ? nearestGap(t) : null; }, gapPts: () => state.tattoos.map((t) => (inkPoints(t) || []).length / 3), gapText: () => $('#gap').hidden ? '' : $('#gap').textContent,
-  bodyMatch: () => ({ open: !$('#bodyMatch').hidden, busy: bm.busy, fitted: !!bm.result, ratios: bm.ratios || null, read: bm.read || null, tone: bm.tone || null, skin: skinColor(), ink: bm.ink ? { pieces: bm.ink.pieces.map((p) => [p.x0, p.y0, p.x1, p.y1]), stats: bm.ink.pieces.map((p) => [+p.sharp.toFixed(3), +p.dark.toFixed(3), +p.mid.toFixed(3), +p.fill.toFixed(2), +p.cloth.toFixed(3), +p.out.toFixed(3), Math.round(p.area), Math.round(bm.ink.sw)]), on: [...bm.ink.on], view: bm.ink.view, mirror: bm.ink.mirror } : null }), bodyMatchLm: () => bm.lm || null,
+  bodyMatch: () => photoMe.state(), photoMe,
   beforeAfter: () => ({ on: beforeAfter.on, split: beforeAfter.split }), hair: () => ({ ...hair }), beard: () => beard, setBeard: (s) => setBeard(s), beardStrands: () => ({ visible: beardStrands.mesh.visible, tucked: beardStrands.tucked, strands: beardStrands.mesh.userData.strands || 0, probe: beardStrands.probe(poseView.active ? poseView.geometry : null) }), beardCovers: (p) => beardStrands.covers(p), beardField: () => bodyGeo.attributes.beard && bodyGeo.attributes.beard.array, bodyHair: () => bodyHair, setBodyHair: (l) => setBodyHair(l), bodyHairField: () => bodyGeo.attributes.bhair && bodyGeo.attributes.bhair.array, bringBackPainted, bringBack, paintToTattoos, paintShown: () => !!(paintSkin && paintSkin.mesh.visible), paintAt: () => paintSkin ? { v: paintSkin.from[0], drawn: Array.from(paintSkin.mesh.geometry.attributes.position.array.slice(0, 3)) } : null, hairStrands: () => ({ visible: hairStrands.mesh.visible, tucked: hairStrands.tucked, strands: hairStrands.mesh.userData.strands || 0, probe: hairStrands.probe(poseView.active ? poseView.geometry : null) }), hairReading: (r) => applyHairReading(r), hairLast: () => hairLast, eyes: () => ({ pick: eyes, hex: skinIrisHex() }),
   hairProbe: () => {
     // brightness of a few spots on the head, looked at straight on, with this hair and with none
@@ -9765,8 +9638,9 @@ releaseDecoded: () => releaseDecoded(true), decodeFreed: () => decodeFreed,
     const r = {}; for (const k of Object.keys(spots)) { r[k] = withHair[k]; r[k + 'Plain'] = plain[k]; } return r;
   }, compareLast: () => compareLast, agingLast: () => agingLast, posesLast: () => posesLast,
   aging: () => agingYears, setAging: (y) => setAging(y),
-  clothes: () => ({ ...clothes.choice, report: clothesReport(), meshes: clothes.meshes().map((m) => ({ visible: m.visible, tris: m.geometry.index ? m.geometry.index.count / 3 : 0 })) }), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version); const [top, bottom, hair] = clothes.meshes().map((m) => { const g = m.geometry; if (!g.index) return null; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom, hair }; },
+  clothes: () => ({ ...clothes.choice, report: clothesReport(), busy: clothes.busy(), meshes: clothes.meshes().map((m) => ({ visible: !!m && m.visible, tris: m ? m.geometry.index.count / 3 : 0 })) }), clothesReady: () => !clothes.busy(), clothesFetching: () => clothes.fetching, clothColour: (slot, id) => { clothes.setColour(slot, id); needsRender = true; }, clothesWorn: () => clothes.worn(), clothesMeshes: () => clothes.meshes(), setClothes: (next) => setClothes(next), clothesBounds: () => { clothes.sync(shapeKey, poseView.version, Infinity); const [top, bottom] = clothes.meshes().map((m) => { if (!m) return null; const g = m.geometry; const P = g.attributes.position.array, I = g.index.array, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const v of I) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], P[v * 3 + k]); max[k] = Math.max(max[k], P[v * 3 + k]); } return { min, max }; }); return { top, bottom }; },
   pose: () => ({ active: poseView.active, key: poseView.key, settled: poseView.settled(), ...poseView.motion }), setPose: (k) => { poseView.choose(k); renderPose(); }, setPoseRotations: (r) => { poseView.setCustom(r, { animate: false }); renderPose(); }, scrubMotion: (kind, phase) => { poseView.scrub(phase, kind); renderPose(); }, viewSpot: (id) => viewSpot(state.tattoos.find((t) => t.id === id)), hitBody: (x, y) => { const h = hitBody(x, y); return h && { point: h.point.toArray(), normal: h.normal.toArray(), faceIndex: h.faceIndex, bary: h.barycoord ? h.barycoord.toArray() : null }; }, findFace: async (url) => { const { findFace } = await import('./face.js'); const img = new Image(); img.src = url; await img.decode(); const lm = await findFace(img); return lm && lm.map((p) => [p.x, p.y, p.z]); }, posedGeometry: () => poseView.geometry, setBeforeAfterSplit: (v) => beforeAfter.setSplit(v),
+  stage3d: () => ({ scene, renderer, camera, canvas }), // for tools/clothes/thumbs.mjs
   glInfo: () => { const v = renderer.getSize(new THREE.Vector2()); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lines: renderer.info.render.lines, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: renderer.getPixelRatio(), w: v.x, h: v.y, objs: (() => { let n = 0; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isLine || o.isPoints)) n++; }); return n; })() }; },
   freeArea: () => freeArea(), inkReads: () => ({ gap: gapReads, art: artInkReads, pairs: gapPairs, geo: geoBuilds, rays: startTriRays, limbs: limbPrepStats.builds, warmed: inkWarmDone, pts: inkPtBuilds, gaps: gapRuns, measures: measureAllRuns }), decalGeo: (id) => { const d = decals[id], g = d && d.mesh.geometry; return g ? { p: Array.from(g.attributes.position.array), uv: Array.from(g.attributes.uv.array) } : null; }, rebuildFresh: (w = 3) => { if (w & 1) startTriCache.clear(); if (w & 2) limbPrepReset(); shapeKey++; syncDecals(); }, inkPts: (id) => { const t = state.tattoos.find((q) => q.id === id), a = t && inkPoints(t); return a ? [...a] : null; }, pixelAt: (x, y) => { drawFrame(); const gl = renderer.getContext(), r = renderer.getPixelRatio(), out = new Uint8Array(4); gl.readPixels(Math.round(x * r), Math.round(canvas.height - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }, updateReady: onUpdateReady, updatePending: () => updateReady, awayForUpdate: (ms) => { awayForUpdate = ms; }, settled: () => booted && !camMoving && Math.abs(goalInset - curInset) <= 0.5 && ['phi','r','tx','ty','tz'].every((k) => Math.abs(goal[k] - cur[k]) < 1e-3) && Math.abs(wrapAngle(goal.theta - cur.theta)) < 1e-3 && Math.abs(wrapAngle((goal.roll || 0) - (cur.roll || 0))) < 1e-3, inkIdsAt, selected:()=>selectedId, cur, goal, importBackup, importPainted, tapPlace:()=>tapPlaceId, liveGuides:()=>liveGuidePlan?{...structuredClone(liveGuidePlan),snapped:guideSnapApplied}:null, cameraUp:()=>camera.up.toArray(), cameraQuaternion:()=>camera.quaternion.toArray(), projectPoint:p=>screenOf(new V3(...p)),surfaceHit:(o,d)=>surfaceAt(new V3(...o),new V3(...d)),painting:()=>paint?paint.tris.size:0,
   setShape: (patch) => { reshape(() => { Object.assign(state, patch); }); commit(); },
