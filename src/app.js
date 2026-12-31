@@ -3113,17 +3113,22 @@ function renderProcreateBar() {
 // drawing comes back as a new tattoo.
 let paint = null, drawGuideUrl = null, paintTake = false, paintK = 1, paintSoft = true;
 const paintMat = new THREE.MeshBasicMaterial({ color: STENCIL, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-function startPaint() {
+function startPaint(forIdeas = false) {
+  if (paint) { paint.forIdeas = forIdeas; renderPaint(); return; }
   markTried('draw-new'); openFind(false);
   if (poseView.active) { poseFirst('Turn off the pose first, then paint the area.'); return; }
   cancelGesture(); select(null); showLook(false); tapPlaceId = null;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', bodyGeo.attributes.position); geo.setIndex([]);
   const mesh = new THREE.Mesh(geo, paintMat); mesh.renderOrder = 3; mesh.frustumCulled = false; scene.add(mesh);
-  paint = { tris: new Set(), mesh }; paintTake = false; renderPaint(); renderProcreateBar();
+  paint = { tris: new Set(), mesh, forIdeas }; paintTake = false; renderPaint(); renderProcreateBar();
 }
 function endPaint() { if (!paint) return; scene.remove(paint.mesh); paint.mesh.geometry.dispose(); paint = null; renderPaint(); renderProcreateBar(); needsRender = true; }
 function renderPaint() {
   $('#paintBar').hidden = !paint; document.body.classList.toggle('painting', !!paint);
+  const ideas = !!paint?.forIdeas;
+  $('#paintIdeas').hidden = !ideas; $('#paintIdeas').disabled = !paint?.tris.size;
+  $('#paintHere').hidden = $('#paintGo').hidden = ideas;
+  $('#paintBar p b').textContent = ideas ? 'Paint the spot to try designs.' : 'Paint the area you want to draw on.';
   if (!paint) return; $('#paintGo').disabled = !paint.tris.size; $('#paintClear').disabled = !paint.tris.size; $('#paintHere').disabled = !paint.tris.size;
   for (const b of document.querySelectorAll('#paintMode [data-pmode]')) b.setAttribute('aria-pressed', String((b.dataset.pmode === 'take') === paintTake));
   for (const b of document.querySelectorAll('#paintSize [data-psize]')) b.setAttribute('aria-pressed', String(+b.dataset.psize === paintK));
@@ -3180,7 +3185,7 @@ function paintedPatch() {
   patch.sx = sx >= 0 ? 1 : -1; patch.sy = sy >= 0 ? 1 : -1;
   return { patch, geo, frame: f };
 }
-function makeDrawGuide() {
+function makeDrawGuide(forIdeas = false) {
   const { patch, geo, frame } = paintedPatch();
   try {
     const uvs = Float32Array.from(geo.attributes.uv.array, (v) => (v - UV_MARGIN) / (1 - 2 * UV_MARGIN));
@@ -3189,8 +3194,24 @@ function makeDrawGuide() {
     const I = bodyGeo.index.array, P = bodyGeo.attributes.position.array, c0 = new V3(...patch.pos), q = new V3(), hl = [];
     const toUv = (v) => { q.fromArray(P, v * 3).sub(c0); return [0.5 + patch.sx * q.dot(frame.right) / patch.width, 0.5 + patch.sy * q.dot(frame.up) / patch.width]; };
     for (const t of paint.tris) hl.push([...toUv(I[t * 3]), ...toUv(I[t * 3 + 1]), ...toUv(I[t * 3 + 2])]);
-    const near = state.tattoos.filter((t) => !t.hidden).map((t) => decals[t.id]).filter((d) => d && d.tex).map((d) => ({ geometry: d.mesh.geometry, texture: d.tex }));
-    const ink = makePatchReference(geo, near, UV_MARGIN, GUIDE_SIZE, true);
+    const near = state.tattoos.filter((t) => !t.hidden && (!forIdeas || viewShows(t))).map((t) => decals[t.id]).filter((d) => d && d.tex).map((d) => ({ geometry: d.mesh.geometry, texture: d.tex }));
+    const size = forIdeas ? 1024 : GUIDE_SIZE;
+    const ink = makePatchReference(geo, near, UV_MARGIN, size, true);
+    if (forIdeas) {
+      const widthCm = patch.width * 100 * (state.heightCm || 175) / 175;
+      const flipX = patch.sx < 0, flipY = patch.sy > 0;
+      const allowed = areaMask(null, paint.tris, size, size, size / (widthCm * 10), geo, ink);
+      if (!allowed) throw new Error('Paint more open skin and try again.');
+      // Turn the alpha mask, and the ink already there, exactly as drawGuide turns the patch, including on the back.
+      const turned = (from, n) => {
+        const out = document.createElement('canvas'), ctx = out.getContext('2d', { willReadFrequently: true }); out.width = out.height = n;
+        ctx.translate(flipX ? n : 0, flipY ? n : 0); ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1); if (from) ctx.drawImage(from, 0, 0, n, n); return out;
+      };
+      const upright = turned(allowed, size), there = turned(ink, 256); allowed.width = allowed.height = 0;
+      const guide = drawGuide({ size, mask, skin: skinColor(), ink, label: null, flipX, flipY });
+      if (ink) ink.width = ink.height = 0;
+      return { patch, guide, mask: upright, there, widthCm };
+    }
     // the patch's own picture runs u along sx·right and v along sy·up; show it upright
     const guide = drawGuide({ mask, highlight: hl, skin: skinColor(), ink, label: 'New tattoo', widthCm: patch.width * 100 * state.heightCm / 175, flipX: patch.sx < 0, flipY: patch.sy > 0 });
     return { patch, url: guide.toDataURL('image/png') };
@@ -3242,6 +3263,48 @@ $('#ppSplit').addEventListener('click', () => { toggle('#paintPop', false); pain
 $('#ppRemove').addEventListener('click', () => { if (!state.paint) return; snapshot(); delete state.paint; toggle('#paintPop', false); commit(); renderPcMenu(); toast('Paint removed: the plain body is back with your tattoos. Undo brings the paint back.'); });
 $('#pmPaintRemove').addEventListener('click', () => { if (!state.paint) return; snapshot(); delete state.paint; commit(); renderPcMenu(); toast('Paint removed. Undo brings it back.'); });
 $('#paintCancel').addEventListener('click', endPaint);
+// Paint bar > Try designs (idea-studio.js): designs tried on the painted spot, compared and remixed. The project
+// changes only when one is added, as one new planned tattoo and one undo step. Leaving comes back to the paint.
+$('#paintIdeas').addEventListener('click', oneAtATime(async () => {
+  const session = paint, project = state, shape = shapeKey;
+  const valid = () => paint === session && !!session && session.tris.size > 0 && state === project && shapeKey === shape && !skinDraw && !poseView.active && !commentOnly;
+  if (!valid()) return;
+  let made = null, added = false;
+  try {
+    const [{ openIdeaStudio }, { ideaProvider }] = await Promise.all([import('./idea-studio.js'), import('./idea-provider.js')]);
+    if (!valid() || !session.forIdeas) return;
+    made = makeDrawGuide(true);
+    let area = null, mm = false; try { area = areaOfTattoo({ pos: made.patch.pos }); mm = localStorage.getItem('ia-units') === 'mm'; } catch { /* named without it */ }
+    markTried('tryDesigns');
+    await openIdeaStudio({
+      guide: made.guide, mask: made.mask, widthCm: made.widthCm, mm, provider: ideaProvider(), there: made.there, spot: area ? area.toLowerCase() : '',
+      onCommit: async ({ canvas, name }) => { if (added || !valid()) return false; added = !!(await bringBackNewDrawing(await canvasPng(canvas), made.patch, { name, valid })); return added; },
+      onBody: async (c) => (valid() ? ideaOnBody(c, made.patch, valid) : null),
+      save: async (c, name) => shareOrDownload(name, await canvasPng(c)),
+    });
+  } catch (e) { toast(couldNot('open Try designs', e)); }
+  finally {
+    if (made) for (const c of [made.guide, made.mask, made.there]) c.width = c.height = 0;
+    if (session === paint && (added || project !== state || shapeKey !== shape)) endPaint(); else if (session && session === paint) $('#paintIdeas').focus();
+  }
+}));
+const canvasPng = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be made.'))), 'image/png'));
+// Where a drawing on the square guide goes on the body: its middle on the same plane, then onto the skin.
+function drawingSpot(box, p) {
+  const f = frameOf({ normal: p.normal, rot: 0 }), n = new V3(...p.normal).normalize(), ox = (box.x + box.w / 2 - 0.5) * p.width, oy = -(box.y + box.h / 2 - 0.5) * p.width;
+  const at = new V3(...p.pos).addScaledVector(f.right, ox).addScaledVector(f.up, oy), hit = surfaceAt(at.clone().addScaledVector(n, 0.3), n.clone().negate());
+  return { pos: hit ? hit.pos : at.toArray(), normal: p.normal, width: p.width * box.w };
+}
+// A close look at a design on the body before it is added: laid there for one picture and taken off again
+// in the same turn, so nothing is saved, undone or listed.
+async function ideaOnBody(c, p, valid) {
+  const box = inkBox(c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, c.width, c.height); if (!box) return null;
+  const cut = document.createElement('canvas'); [cut.width, cut.height] = [box.px[2], box.px[3]]; cut.getContext('2d').drawImage(c, -box.px[0], -box.px[1]);
+  const im = new Image(); im.src = cut.toDataURL('image/png'); const aspect = cut.width / cut.height; cut.width = cut.height = 0; await im.decode(); if (!valid()) return null;
+  const t = { id: 'idea-look', name: '', img: 'idea-look', imageTopDown: true, aspect, ...drawingSpot(box, p), rot: 0, opacity: 0.92, flip: false, locked: false, hidden: false, status: 'planned' };
+  const tint = paint && paint.mesh; imgEls[t.img] = im; state.tattoos.push(t); if (tint) tint.visible = false;
+  try { return shopShots(t).near; } finally { state.tattoos.splice(state.tattoos.indexOf(t), 1); syncDecals(); delete imgEls[t.img]; decalWasSleeve.delete(t.id); if (tint) tint.visible = true; needsRender = true; }
+}
 $('#paintMode').addEventListener('click', (e) => { const b = e.target.closest('[data-pmode]'); if (!b) return; paintTake = b.dataset.pmode === 'take'; renderPaint(); });
 $('#paintSize').addEventListener('click', (e) => { const b = e.target.closest('[data-psize]'); if (!b) return; paintK = +b.dataset.psize || 1; renderPaint(); });
 $('#paintSoft').addEventListener('click', () => { paintSoft = !paintSoft; renderPaint(); });
@@ -3274,8 +3337,8 @@ function freeSketchName() { const names = new Set(state.tattoos.map((t) => t.nam
 function blankArt(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const url = c.toDataURL('image/png'); c.width = c.height = 0; return url; }
 // The chosen skin in the new layer's own pixels: its decal triangles over the chosen body triangles,
 // filled, small gaps between them closed, and the edge softened.
-function areaMask(t, keep, W, H, pxPerMm) {
-  const d = decals[t.id], geo = d && d.mesh.geometry; if (!geo || !geo.userData.tris || !geo.attributes.uv) return null;
+function areaMask(t, keep, W, H, pxPerMm, patchGeo = null, nearbyInk = null) {
+  const geo = patchGeo || decals[t.id]?.mesh.geometry; if (!geo || !geo.userData.tris || !geo.attributes.uv) return null;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
   const UV = geo.attributes.uv.array, tris = geo.userData.tris, span = 1 - 2 * UV_MARGIN; let n = 0;
   g.fillStyle = STENCIL; g.strokeStyle = STENCIL; g.lineWidth = 1.5; g.lineJoin = 'round';
@@ -3290,6 +3353,17 @@ function areaMask(t, keep, W, H, pxPerMm) {
   for (let i = 0; i < A.length; i++) A[i] = img.data[i * 4 + 3];
   const shut = closeGaps(A, W, H, Math.max(1, Math.round(0.5 * pxPerMm))), soft = softenMask(shut, W, H, Math.min(16, Math.max(1, Math.round((paintSoft ? 0.9 : 0.15) * pxPerMm))));
   for (let i = 0; i < A.length; i++) { const o = i * 4; img.data[o] = 0x84; img.data[o + 1] = 0x74; img.data[o + 2] = 0xff; img.data[o + 3] = soft[i]; }
+  if (patchGeo) {
+    // makePatchReference removes white paper. Only ink with visible coverage is protected.
+    // Keep the feather inside the painted triangles, even when a gap closes.
+    const rgba = nearbyInk?.getContext('2d').getImageData(0, 0, W, H).data;
+    let any = false;
+    for (let i = 0, o = 3; i < A.length; i++, o += 4) {
+      const a = rgba && rgba[o] >= 8 ? 0 : Math.min(A[i], soft[i]);
+      img.data[o] = a; if (a >= 8) any = true;
+    }
+    if (!any) { c.width = c.height = 0; return null; }
+  }
   g.putImageData(img, 0, 0); return c;
 }
 // Paint bar > Draw here: a new layer on the painted skin.
@@ -3505,7 +3579,7 @@ document.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault(); e.stopImmediatePropagation(); renderDrawBar();
 }, true);
-async function bringBackNewDrawing(blob, p) {
+async function bringBackNewDrawing(blob, p, idea = null) {
   const url = URL.createObjectURL(blob);
   let im; try { im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That picture could not be opened.')); i.src = url; }); } finally { URL.revokeObjectURL(url); }
   const w = im.naturalWidth, h = im.naturalHeight;
@@ -3518,15 +3592,26 @@ async function bringBackNewDrawing(blob, p) {
   const cut = document.createElement('canvas'); cut.width = box.px[2]; cut.height = box.px[3]; cut.getContext('2d').drawImage(c, box.px[0], box.px[1], box.px[2], box.px[3], 0, 0, box.px[2], box.px[3]);
   // The guide shows the body upright (x to the right, y down), like any picture you upload, so
   // the drawing goes on like an upload: its middle on the same plane, then onto the skin.
-  const f = frameOf({ normal: p.normal, rot: 0 }), n = new V3(...p.normal).normalize();
-  const ox = (box.x + box.w / 2 - 0.5) * p.width, oy = -(box.y + box.h / 2 - 0.5) * p.width;
-  const at = new V3(...p.pos).addScaledVector(f.right, ox).addScaledVector(f.up, oy);
-  const hit = surfaceAt(at.clone().addScaledVector(n, 0.3), n.clone().negate());
+  const spot = drawingSpot(box, p);
+  if (idea && !idea.valid()) return false;
+  const src = cut.toDataURL('image/png');
+  const beforeUndo = undoStack.slice(), beforeRedo = redoStack.slice();
   cancelGesture(); snapshot();
-  const t = await addImage(cut.toDataURL('image/png'), 'New tattoo', { pos: hit ? hit.pos : at.toArray(), normal: p.normal, width: p.width * box.w });
-  if (!t) { toast('That drawing could not be added. Nothing changed.'); return; }
-  t.status = 'planned'; writePending(null); drawGuideUrl = null; selectedId = t.id; commit();
-  toast('Your drawing is on the body as a new tattoo, where you painted.', 'Undo', undo);
+  let t;
+  try {
+    t = await addImage(src, idea?.name || 'New tattoo', spot);
+  } finally {
+    if (!t) {
+      undoStack.splice(0, undoStack.length, ...beforeUndo);
+      redoStack.splice(0, redoStack.length, ...beforeRedo); refreshUndo();
+    }
+  }
+  if (!t) { toast('That drawing could not be added. Nothing changed.'); return false; }
+  t.status = 'planned';
+  if (!idea) { writePending(null); drawGuideUrl = null; }
+  selectedId = t.id; commit();
+  toast(idea ? `${t.name} is on your body as a planned tattoo.` : 'Your drawing is on the body as a new tattoo, where you painted.', 'Undo', undo);
+  return true;
 }
 async function bringBackFromProcreate(blob) {
   const now = procreatePending();
@@ -3560,6 +3645,7 @@ $('#procreateFile').addEventListener('change', (e) => { const f = e.target.files
 $('#pcCancel').addEventListener('click', () => { writePending(null); renderProcreateBar(); });
 // a keyboard paste works too while a tattoo is out in Procreate
 document.addEventListener('paste', (e) => {
+  if (paint?.forIdeas && modalUp()) return;
   if (e.defaultPrevented || e.target.closest?.('input,textarea,[contenteditable]')) return;
   if (procreatePending()) {
     const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
@@ -4352,6 +4438,7 @@ const SHOW = {
   painWord: () => { showLook(true); return ['#painBtn', 'Tap Pain map, then a spot that reads about 8 out of 10. It now says very high, like every other 8.']; },
   saveTimes: () => { toggle('#share', true); return ['#cRecover', 'Tap Find my saves. A save from yesterday now says Yesterday, and one from another year shows its year.']; },
   changesSize: () => (account && account.configured ? (account.showTogether(), ['#acctChanges', 'On a project you work on together, a small size change now reads like 3.05 to 3.15 in, not 3.1 to 3.1 in.']) : [null, 'Accounts are not switched on in this copy of Ink It Through yet.']),
+  tryDesigns: () => { layersDock.setOpen(true, true); setTimeout(() => { if ($('#addMenu').hidden) openAdd($('#add')); }, 0); return ['#add', 'Tap the plus, then Try designs here, and paint the spot you are thinking about.']; },
   stencilSheet: () => { toggle('#share', true); return ['#cStencilSheet', 'Stencil sheet lays a tattoo on your printer\'s paper at real size, beside your body. It is on the Stencil for your artist screen too.']; },
   onePlant: () => { toggle('#planMenu', true); return ['#openWrap', 'Tap Measured wrap and save a design with one plant. It now says 1 plant, not 1 plants.']; },
   tenInches: () => { showLook(true); return ['#tapeBtn', 'Measure about ten inches with Tape measure. Just under ten now reads 10 in, not 10.0 in.']; },
@@ -6562,6 +6649,10 @@ function openAdd(btn) {
 }
 $('#add').addEventListener('click', () => openAdd($('#add')));
 $('#addFile').addEventListener('click', () => { closeAdd(); $('#file').click(); });
+$('#addIdeas').addEventListener('click', () => {
+  closePanels();
+  if (!commentOnly && !skinDraw) startPaint(true);
+});
 $('#addPaste').addEventListener('click', () => { closeAdd(); $('#pasteArt').click(); markTried('plusMenu'); });
 for (const kind of ['pointerdown', 'click']) document.addEventListener(kind, (e) => { if (!$('#addMenu').hidden && !e.target.closest('#addMenu,#add,#emptyAdd')) closeAdd(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#addMenu').hidden) { e.stopImmediatePropagation(); e.preventDefault(); const b = document.querySelector('[aria-controls=addMenu][aria-expanded=true]'); closeAdd(); if (b) b.focus(); } }, true);

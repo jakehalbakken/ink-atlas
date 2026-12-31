@@ -68,6 +68,10 @@ Jake, 2026-11-19: "the entire cleanup, tattoo, toolbars, and function are so bet
 - Sliders that change the picture (Light shades kept, Background range, every Adjust slider and the curve, Refine edge) show as you slide and are one undo step. Buttons that do the same thing apply at the slider's value.
 - It opens on the tool the picture needs: Background for art on paper, Cut out for a photo, Erase otherwise. Keys stay inside it.
 
+## Try designs
+
+2026-12-31, a full-screen workspace like Clean up, reached from Add tattoo once a spot is painted. Top bar: where the spot is, Cancel, Add to plan (the one primary button). The picture is the biggest thing on the screen, with where to see it (Skin, On you, On white, photos) right under it, then the name with previous, next and a heart, then Compare. Everything else is behind three tabs: Designs, Remix, Ideas. Size and position is folded. A column at the right on a wide screen, under the picture on an iPad upright, one scrolling page on a phone. Questions and messages show in the panel, never in a browser box.
+
 ## The Body panel
 
 Figure (Male, Neutral, Female) and Reset to plain body stay at the top. Then sections: **Shape** (muscle, weight, height), **From your photos** (match a photo of me, add my face), **Skin**, **Hair** (style and colour, then Beard and Body hair under their own small labels, then match my hair from a photo), **Eyes**, **Fine-tune each part** (with Reset body shape).

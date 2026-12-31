@@ -55,6 +55,7 @@ export function drawGuide({ size = GUIDE_SIZE, mask, highlight = [], skin = '#e0
   const o = document.createElement('canvas'); o.width = o.height = size; g = o.getContext('2d');
   g.save(); g.translate(flipX ? size : 0, flipY ? size : 0); g.scale(flipX ? -1 : 1, flipY ? -1 : 1); g.drawImage(c, 0, 0); g.restore();
   c.width = c.height = 0;
+  if (label === null) return o; // clean, upright reference for in-app previews
   const f = size / 768;
   g.fillStyle = 'rgba(30,30,34,.82)'; g.font = `600 ${Math.round(16 * f)}px system-ui, sans-serif`;
   g.fillText(`${label}${widthCm > 0 ? `  ·  this square is ${(widthCm / 2.54).toFixed(1)} in (${widthCm.toFixed(1)} cm) wide` : ''}`, 18 * f, 30 * f, size - 36 * f);
