@@ -1,0 +1,14 @@
+{
+  // How Cloudflare serves inkitthrough.com: the files in site/, as they are, with no code of its own.
+  // The domain is attached in the Cloudflare dashboard, not here, so sending files never opens or
+  // moves an address. The extra workers.dev and preview addresses stay off, because saves belong to
+  // one address and a second one would split them.
+  "name": "inkitthrough",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}
