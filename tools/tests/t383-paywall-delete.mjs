@@ -24,7 +24,7 @@ export default async function (p) {
   try {
     await ready(); await p.evaluate(() => { window.__ink.state().tattoos[0].name = 'Kept here'; window.__ink.commitTest(); }); await wait(500);
     await join('pat@example.com'); await p.evaluate(() => document.querySelector('#account .acct-close').click());
-    await tap('cUsdz'); await until(() => document.querySelector('#planBuy'), 'offer'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page'); await tap('pay');
+    await tap('cUsdz'); await until(() => document.querySelector('#planAgree'), 'offer'); await tap('planAgree'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page'); await tap('pay');
     await ready(); check('paid', await until(() => window.__ink.paywall().state === 'full', 'full')); await until(() => document.querySelector('#planDone'), 'welcome'); await tap('planDone');
     const live = () => [...S.stripe.db.subscriptions.values()].filter((s) => s.status === 'active').length; check('one plan is running', live() === 1);
     S.stripe.setDown(true); const says = await remove(); check('it says the plan goes too', /Your paid plan if you have one/.test(says));

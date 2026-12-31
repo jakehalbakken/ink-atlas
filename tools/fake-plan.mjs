@@ -12,6 +12,7 @@ export async function startFakePlan({ port = 0, app = 'http://127.0.0.1/ink-atla
   const env = { SUPABASE_URL: fake.url, SUPABASE_SERVICE_ROLE_KEY: fake.serviceKey, SUPABASE_ANON_KEY: fake.anonKey, STRIPE_SECRET_KEY: stripe.key, STRIPE_API_BASE: stripe.url, APP_URLS: app, ...extraEnv };
   fns.plan = createPlan((k) => env[k]);
   const sql = async (q, a) => (await fake.pool.query(q, a)).rows;
+  await sql('select public.plan_live(true)');
   await sql('select public.plan_switch($1)', [on]);
   return { ...fake, stripe, env, sql, async stop() { await fake.stop(); await stripe.stop(); } };
 }

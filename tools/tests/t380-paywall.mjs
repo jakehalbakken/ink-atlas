@@ -56,10 +56,13 @@ export default async function (p) {
     await type('#account input[autocomplete=name]', 'Pat'); await type('#account input[type=email]', 'pat@example.com'); await type('#account input[type=password]', 'tattoos1');
     await btn('Create account'); await until(() => window.__ink.account().view === 'move', 'move'); await wait(600); check('the sheet waits its turn', !(await pw()).open);
     await btn('Add to my account'); check('then comes back where it was', await sheet('offer') && (await pw()).every === 'month' && (await words()).includes('Procreate is part of'));
-    await tap('planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && !!document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink It Through Pro, $9.99 per month');
+    await tap('planBuy'); await wait(600); check('no payment page without the box ticked', !/\/pay\//.test(p.url()) && /Tick the box first/.test(await words()) && !(await p.$eval('#planAgree', (e) => e.checked)));
+    check('the box says the price, that it renews and how to stop', /I agree to pay \$9\.99 today and every month until I cancel, and to the terms of sale\. I can cancel any time in Your account/.test(await words()));
+    await tap('planAgree'); await tap('planPick-year'); check('changing the plan clears the box', !(await p.$eval('#planAgree', (e) => e.checked)) && /\$59\.99 today and every year/.test(await words())); await tap('planPick-month');
+    await tap('planAgree'); await wait(200); await p.screenshot({ path: 'shots/t380-agree.png' }); await tap('planBuy'); check('off to the payment page', await until(() => /\/pay\//.test(location.pathname) && !!document.querySelector('#pay'), 'payment page') && (await p.$eval('#what', (e) => e.textContent)) === 'Ink It Through Pro, $9.99 per month');
     await tap('back'); await ready(); await wait(1500);
     check('going back without paying changes nothing', (await pw()).state === 'free' && !(await pw()).open && !/plan=/.test(p.url()));
-    await tap('cUsdz'); await sheet('offer'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page again'); await tap('pay');
+    await tap('cUsdz'); await sheet('offer'); await tap('planAgree'); await tap('planBuy'); await until(() => !!document.querySelector('#pay'), 'payment page again'); await tap('pay');
     await ready(); check('back from paying with everything open', await sheet('welcome') && (await pw()).state === 'full'); await p.screenshot({ path: 'shots/t380-welcome.png' });
     check('the work is still on screen', await p.evaluate(() => window.__ink.state().tattoos[0].name === 'My rose'));
     await tap('planDone'); await stub(); await tap('cUsdz'); check('the same button works now', await until(() => !document.querySelector('#preview').hidden || window.saved.length > 0, 'export', null, p, 30000) && !(await pw()).open); await p.evaluate(() => { document.querySelector('#preview').hidden = true; });
@@ -80,7 +83,7 @@ export default async function (p) {
     /* cancel, keep, cancel */
     await tap('accountBtn'); await until(() => document.querySelector('#acctPlan'), 'home'); await tap('acctPlan'); await sheet('manage'); t = await words(); check('manage says plan, price and next payment', t.includes('Monthly') && t.includes('$9.99 a month') && t.includes('Next payment'), t); await wait(500); await p.screenshot({ path: 'shots/t380-manage.png' });
     await tap('planCancel'); check('cancelling says what happens', await sheet('cancel') && /keep everything until/.test(await words()) && /still opens and saves/.test(await words())); await wait(500); await p.screenshot({ path: 'shots/t380-cancel.png' });
-    await tap('planCancelYes'); check('cancelled in two taps', await until(() => window.__ink.paywall().view === 'manage' && /Cancelled\. You keep everything until/.test(document.querySelector('#plan').textContent), 'cancelled') && (await pw()).state === 'full');
+    await tap('planCancelYes'); check('cancelled in two taps', await until(() => window.__ink.paywall().view === 'manage' && /Canceled\. You keep everything until/.test(document.querySelector('#plan').textContent), 'cancelled') && (await pw()).state === 'full');
     check('Stripe has it', [...S.stripe.db.subscriptions.values()].every((s) => s.cancel_at_period_end));
     await tap('planKeep'); check('and can be kept', await until(() => /Next payment/.test(document.querySelector('#plan').textContent), 'kept'));
     // the payment service not answering is said plainly and changes nothing

@@ -4,14 +4,15 @@
 // Run: PGHOST=/var/run/postgresql PGUSER=postgres node tools/tests/plan-server-unit.mjs
 import assert from 'node:assert/strict';
 import { startFakePlan } from '../fake-plan.mjs';
-import { PRICES, PRODUCT, readSubscription, bestSubscription, signedByStripe, form } from '../../supabase/functions/plan/index.ts';
+import { startFakeStripe } from '../fake-stripe.mjs';
+import { PRICES, PRODUCT, SALE_TERMS, readSubscription, bestSubscription, signedByStripe, form } from '../../supabase/functions/plan/index.ts';
 
 const APP = 'http://127.0.0.1/ink-atlas/', S = await startFakePlan({ app: APP, on: false });
 const quiet = console.error; const errors = []; console.error = (...a) => errors.push(a.join(' '));
 try {
   const post = async (path, body, token, headers = {}) => { const r = await fetch(S.url + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
   const join = async (email) => { const r = await post('/auth/v1/signup', { email, password: 'tattoos1' }); return { id: r.body.user.id, token: r.body.access_token, email }; };
-  const plan = (who, b) => post('/functions/v1/plan', b, who && who.token);
+  const plan = (who, b) => post('/functions/v1/plan', b.do === 'checkout' ? { agree: SALE_TERMS, ...b } : b, who && who.token);
   const mine = async (who) => (await post('/rest/v1/rpc/my_plan', {}, who && who.token)).body;
   const q = (who, sql, args) => S.as(who ? who.id : null, (c) => c.query(sql, args)).then((r) => r.rows);
   const refused = async (who, sql, args, code, what) => { let e = null; try { await q(who, sql, args); } catch (x) { e = x; } assert.ok(e, what + ' should be refused'); assert.equal(e.code, code, what + ': ' + e.message); };
@@ -60,7 +61,7 @@ try {
     }
     await refused(who, `insert into public.plans (user_id, status, period_end) values ($1, 'active', now() + interval '1 year')`, [A.id], '42501', 'writing a paid row');
     await refused(who, `insert into public.plan_gifts (email) values ('a@example.com')`, [], '42501', 'writing a gift');
-    for (const f of [`plan_switch(false)`, `plan_give('a@example.com')`, `plan_give_everyone()`, `plan_take('a@example.com')`, `plan_link('${A.id}', 'cus_x')`, `plan_record('x', now(), 's', 'active', 'year', 1, 'usd', now(), null)`, `plan_full('${A.id}')`]) await refused(who, `select public.${f}`, [], '42501', f);
+    for (const f of [`plan_switch(false)`, `plan_give('a@example.com')`, `plan_give_everyone()`, `plan_take('a@example.com')`, `plan_live(true)`, `plan_pretend('a@example.com')`, `plan_link('${A.id}', 'cus_x')`, `plan_record('x', now(), 's', 'active', 'year', 1, 'usd', now(), null)`, `plan_full('${A.id}')`]) await refused(who, `select public.${f}`, [], '42501', f);
   }
   assert.equal((await mine({ token: 'made.up.token' })).full, false);
   await fetch(S.url + '/auth/v1/user', { method: 'PUT', headers: { Authorization: 'Bearer ' + A.token }, body: JSON.stringify({ data: { full: true, plan: 'paid' } }) });
@@ -85,6 +86,8 @@ try {
   assert.equal((await plan(A, { do: 'checkout', every: 'constructor', back: APP })).status, 400);
   assert.equal((await plan(A, { do: 'checkout', every: 'year', back: 'https://evil.example/ink-atlas/' })).status, 400, 'only ever sent back to the app');
   assert.equal((await plan(A, { do: 'toString' })).status, 400);
+  for (const agree of [null, true, '2020-01-01']) { const x = await plan(A, { do: 'checkout', every: 'year', back: APP, agree }); assert.equal(x.status, 400, 'nobody pays without ticking the terms as they are now'); assert.match(x.body.error, /tick the box/); }
+  assert.equal(S.stripe.db.customers.size, 0, 'and nothing was started at Stripe');
   let r = await plan(A, { do: 'checkout', every: 'year', back: APP + '?x=1#y' }); assert.equal(r.status, 200, JSON.stringify(r)); assert.ok(r.body.url.startsWith(S.stripe.url + '/pay/'));
   assert.equal(S.stripe.db.products.get('pro_plan').name, PRODUCT);
   assert.deepEqual([...S.stripe.db.prices.values()].map((x) => [x.lookup_key, x.unit_amount, x.recurring.interval]), [['pro_year', PRICES.year.amount, 'year']]);
@@ -92,7 +95,9 @@ try {
   const s1 = r.body.url.split('/').pop(); assert.equal(S.stripe.db.sessions.get(s1).success_url, APP + '?plan=done');
   r = await plan(A, { do: 'checkout', every: 'month', back: APP }); const s2 = r.body.url.split('/').pop();
   assert.equal(S.stripe.db.sessions.get(s1).status, 'expired', 'the first payment page stops working'); assert.equal(S.stripe.db.customers.size, 1, 'one customer a person'); assert.equal(S.stripe.db.webhooks.size, 1);
+  assert.match(S.stripe.db.sessions.get(s2).words, /Renews at \$9\.99 every month until you cancel\. Cancel any time .* 14 days .*terms\.html#pro/, 'the payment page says it renews, how to stop it and where the terms are');
   const sub = await S.stripe.pay(s2);
+  assert.equal(sub.metadata.agreed_to, 'Terms of sale ' + SALE_TERMS); assert.equal(sub.metadata.agreed_price, '$9.99 every month until canceled'); assert.ok(Math.abs(Date.parse(sub.metadata.agreed_at) - Date.now()) < 60000, 'proof of what was agreed, and when');
   assert.ok(S.stripe.sent.length >= 3 && S.stripe.sent.every((x) => x.status === 200), 'webhooks taken: ' + JSON.stringify(S.stripe.sent.map((x) => x.status)));
   p = await mine(A); assert.equal(p.full, true); assert.equal(p.why, 'paid'); assert.equal(p.every, 'month'); assert.equal(p.amount, PRICES.month.amount); assert.equal(p.ends_at, null);
   assert.equal((await mine(B)).full, false, 'and only for the one who paid');
@@ -126,7 +131,7 @@ try {
   await S.sql(`update public.plans set period_end = now() - interval '4 days' where user_id = $1`, [A.id]); assert.equal((await mine(A)).full, false);
   await plan(A, { do: 'refresh' }); assert.equal((await mine(A)).full, true); S.stripe.setMute(false);
   // Stripe not answering changes nothing
-  S.stripe.setDown(true); r = await plan(A, { do: 'cancel' }); assert.equal(r.status, 502); assert.ok(!/sk_test|Stripe 5/.test(JSON.stringify(r.body)), 'no insides shown'); assert.equal((await mine(A)).full, true); S.stripe.setDown(false);
+  S.stripe.setDown(true); r = await plan(A, { do: 'cancel' }); assert.equal(r.status, 502); assert.ok(!/sk_live|Stripe 5/.test(JSON.stringify(r.body)), 'no insides shown'); assert.equal((await mine(A)).full, true); S.stripe.setDown(false);
   await S.stripe.giveUp(sub.id); p = await mine(A); assert.equal(p.full, false); assert.equal(p.status, 'canceled');
   assert.equal((await q(A, 'select id from public.projects')).length, 4, 'after it ends every project still opens');
   assert.equal((await q(A, `update public.projects set state = '{"tattoos":[9]}' where id = $1 returning id`, [three])).length, 1, 'and still saves');
@@ -140,8 +145,23 @@ try {
   await S.sql('delete from auth.users where id = $1', [A.id]); assert.equal((await S.sql('select 1 from public.plans where user_id = $1', [A.id])).length, 0);
   await S.sql('delete from auth.users where id = $1', [C.id]); // someone who never paid just goes
 
+  /* ---------- pretend payments first, then real ones ---------- */
+  const P = await join('pretend@example.com'), Q = await join('stranger@example.com');
+  await assert.rejects((async () => { await plan(P, { do: 'checkout', every: 'month', back: APP }); const u = (await plan(P, { do: 'checkout', every: 'month', back: APP })).body.url; await S.stripe.pay(u.split('/').pop()); await S.sql('select public.plan_live(false)'); })(), /People are paying/, "it can't go back to pretend while someone is paying");
+  await plan(P, { do: 'cancel', now: true }); await S.sql('select public.plan_live(false)'); assert.equal((await S.sql('select 1 from public.plans')).length, 0, 'customers of one kind mean nothing to the other');
+  const { createPlan } = await import('../../supabase/functions/plan/index.ts');
+  const T = await startFakeStripe({ key: 'sk_test_standin' }), both = { ...S.env, STRIPE_API_BASE: T.url, STRIPE_TEST_KEY: 'sk_test_standin' }; S.functions.plan = createPlan((k) => both[k]);
+  r = await plan(P, { do: 'checkout', every: 'month', back: APP }); assert.equal(r.status, 503, 'nobody is named yet'); assert.equal(r.body.error, "Payments aren't open yet.");
+  await S.sql(`select public.plan_pretend(' Pretend@example.com, other@example.com ')`);
+  assert.equal((await plan(Q, { do: 'checkout', every: 'month', back: APP })).status, 503, 'a stranger never lands on a pretend payment page'); assert.equal(T.db.customers.size, 0);
+  r = await plan(P, { do: 'checkout', every: 'month', back: APP }); assert.ok(r.body.url, JSON.stringify(r)); await T.pay(r.body.url.split('/').pop()); assert.equal((await mine(P)).why, 'paid', 'the person named can go all the way');
+  S.functions.plan = createPlan((k) => (k === 'STRIPE_TEST_KEY' ? 'sk_live_wrong_place' : both[k])); assert.equal((await plan(Q, { do: 'refresh' })).status, 200); assert.equal((await plan(P, { do: 'refresh' })).body.error, "Payments aren't set up yet.", 'a real key in the pretend place is never used');
+  S.functions.plan = createPlan((k) => both[k]); assert.match((await S.sql('select public.plan_live(true) as t'))[0].t, /real from now on/); assert.equal((await mine(P)).full, false, 'pretend payments buy nothing once they are real'); assert.equal((await S.sql('select 1 from public.plans')).length, 0);
+  const late = T.sent.length; const old2 = [...T.db.subscriptions.values()][0]; await T.renew(old2.id); assert.ok(T.sent.length > late && T.sent.slice(late).every((x) => x.status === 200), 'a late pretend message is taken'); assert.equal((await S.sql('select 1 from public.plans')).length, 0, 'and changes nothing');
+  await T.stop(); S.functions.plan = createPlan((k) => S.env[k]);
+
   /* ---------- no key yet ---------- */
-  const { createPlan } = await import('../../supabase/functions/plan/index.ts'); S.functions.plan = createPlan((k) => (k === 'STRIPE_SECRET_KEY' ? '' : S.env[k]));
+  S.functions.plan = createPlan((k) => (k === 'STRIPE_SECRET_KEY' ? '' : S.env[k]));
   r = await plan(B, { do: 'checkout', every: 'year', back: APP }); assert.equal(r.status, 503); assert.equal(r.body.error, "Payments aren't set up yet.");
   /* ---------- the newer kind of server key ---------- */
   S.functions.plan = createPlan((k) => (k === 'SUPABASE_SECRET_KEYS' ? JSON.stringify({ default: 'sb_secret_x' }) : S.env[k]));

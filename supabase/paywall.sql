@@ -6,7 +6,8 @@
 --   plans           one row per person who ever started paying, written only by the server function
 --                   (supabase/functions/plan) from what Stripe says. Nobody signed in can write or read it.
 --   plan_gifts      the emails with full access and nothing to pay (testers).
---   plan_settings   one row: whether the free limit is applied, and how many projects are free.
+--   plan_settings   one row: whether the free limit is applied, how many projects are free, and
+--                   whether payments are real.
 --   plan_private    what the server function keeps for itself. Nobody signed in can read it.
 --   my_plan()       what the app asks: does the person signed in have full access, and why.
 --
@@ -21,8 +22,10 @@ create table if not exists public.plan_settings (
   enforce boolean not null default false,
   free_projects integer not null default 1 check (free_projects >= 1),
   -- a project changed on two devices is kept twice; those second copies are allowed past the limit
-  safety_copies integer not null default 5 check (safety_copies >= 0)
+  safety_copies integer not null default 5 check (safety_copies >= 0),
+  live boolean not null default false     -- false: pretend payments only, for the people in plan_pretend()
 );
+alter table public.plan_settings add column if not exists live boolean not null default false;
 insert into public.plan_settings (one) values (true) on conflict (one) do nothing;
 
 create table if not exists public.plans (
@@ -183,6 +186,8 @@ end $$;
 --   select public.plan_give_everyone();                                 everyone who has an account today
 --   select public.plan_switch(true);                                    start applying the free limit
 --   select public.plan_switch(false);                                   everything is open to everyone again
+--   select public.plan_pretend('me@example.com');                       who can try a pretend payment (commas between several)
+--   select public.plan_live(true);                                      real payments from now on; pretend ones are forgotten
 create or replace function public.plan_give(p_email text, p_until timestamptz default null, p_note text default null) returns text
 language plpgsql security definer set search_path = public as $$
 declare e text := lower(trim(p_email)); uid uuid;
@@ -211,11 +216,35 @@ end $$;
 create or replace function public.plan_switch(p_on boolean) returns text
 language plpgsql security definer set search_path = public as $$
 begin
-  update public.plan_settings set enforce = coalesce(p_on, false);
+  update public.plan_settings set enforce = coalesce(p_on, false) where one;
   return case when p_on then 'The free limit is on.' else 'The free limit is off. Everyone has everything.' end;
 end $$;
 
-revoke all on function public.plan_paid(public.plans), public.plan_gifted(uuid), public.plan_full(uuid), public.my_plan(),
+create or replace function public.plan_pretend(p_emails text) returns text
+language plpgsql security definer set search_path = public as $$
+declare e text := lower(regexp_replace(coalesce(p_emails, ''), '\s', '', 'g'));
+begin
+  insert into public.plan_private (k, v) values ('pretend', e) on conflict (k) do update set v = excluded.v;
+  return case when e = '' then 'Nobody can open the pretend payment page.' else e || ' can open the pretend payment page.' end;
+end $$;
+-- A customer of the pretend kind means nothing to the real one, so those rows go when real payments
+-- start. It can't be turned back while anyone's real plan is still going.
+create or replace function public.plan_live(p_on boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare was boolean; now_ boolean := coalesce(p_on, false);
+begin
+  select live into was from public.plan_settings for update;
+  if was = now_ then return case when was then 'Payments are already real.' else 'Payments are already pretend.' end; end if;
+  if was and exists (select 1 from public.plans p where public.plan_paid(p) or p.status in ('unpaid', 'paused')) then
+    raise exception 'People are paying, so payments stay real. plan_switch(false) opens everything to everyone instead.';
+  end if;
+  update public.plans set subscription_id = null, status = null where true;
+  delete from public.plans where true;
+  update public.plan_settings set live = now_ where one;
+  return case when now_ then 'Payments are real from now on.' else 'Payments are pretend from now on.' end;
+end $$;
+
+revoke all on function public.plan_pretend(text), public.plan_live(boolean), public.plan_paid(public.plans), public.plan_gifted(uuid), public.plan_full(uuid), public.my_plan(),
   public.plan_link(uuid, text), public.plan_record(text, timestamptz, text, text, text, integer, text, timestamptz, timestamptz),
   public.plan_give(text, timestamptz, text), public.plan_take(text), public.plan_give_everyone(timestamptz), public.plan_switch(boolean),
   public.projects_plan_guard(), public.sharing_plan_guard(), public.plans_gone() from public, anon, authenticated;

@@ -17,7 +17,7 @@ export function unform(text) {
   return out;
 }
 
-export async function startFakeStripe({ key = 'sk_test_standin', port = 0 } = {}) {
+export async function startFakeStripe({ key = 'sk_live_standin', port = 0 } = {}) {
   const db = { customers: new Map(), products: new Map(), prices: new Map(), sessions: new Map(), subscriptions: new Map(), webhooks: new Map(), configs: new Map(), portals: new Map() };
   const log = [], sent = [], once = new Map(); let down = false, mute = false;
   const list = (m, f = () => true) => ({ object: 'list', data: [...m.values()].filter(f).reverse(), has_more: false });
@@ -71,7 +71,7 @@ export async function startFakeStripe({ key = 'sk_test_standin', port = 0 } = {}
     ['POST', /^checkout\/sessions$/, (_, b) => {
       const li = b.line_items && b.line_items[0];
       if (b.mode !== 'subscription' || !li || !db.prices.has(li.price) || li.quantity !== '1' || !db.customers.has(b.customer) || !b.success_url || !b.cancel_url) throw bad(400, 'Bad checkout session');
-      const s = { id: id('cs'), object: 'checkout.session', status: 'open', customer: b.customer, client_reference_id: b.client_reference_id, price: li.price, success_url: b.success_url, cancel_url: b.cancel_url, subMeta: (b.subscription_data && b.subscription_data.metadata) || {} };
+      const s = { id: id('cs'), object: 'checkout.session', status: 'open', customer: b.customer, client_reference_id: b.client_reference_id, price: li.price, success_url: b.success_url, cancel_url: b.cancel_url, subMeta: (b.subscription_data && b.subscription_data.metadata) || {}, words: (b.custom_text && b.custom_text.submit && b.custom_text.submit.message) || '' };
       s.url = url + '/pay/' + s.id; db.sessions.set(s.id, s); return s;
     }],
     ['GET', /^webhook_endpoints$/, () => list(db.webhooks)],

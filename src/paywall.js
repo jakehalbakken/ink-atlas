@@ -6,7 +6,7 @@
 // backing up or bringing back a project (src/plan.js names every paid control). The browser runs this
 // code, so it can be got round by someone who sets out to; what can't be is on the server
 // (supabase/paywall.sql): who has paid, more projects in the account, links and invites.
-import { APP_NAME, PRO, PRICES, FREE_PROJECTS } from './plan-config.js';
+import { APP_NAME, PRO, PRICES, FREE_PROJECTS, REFUND_DAYS, SALE_TERMS } from './plan-config.js';
 import { GATES, gateOf, remember, standing, savedUser, money, yearSaves, dayText } from './plan.js';
 
 const KEPT = 'ia-plan', PICK = 'ia-plan-pick';
@@ -49,6 +49,8 @@ const CSS = `
 #plan .pw-go{width:100%;min-height:52px;font-size:17px;border-radius:16px;white-space:normal}
 #plan .pw-col{display:flex;flex-direction:column;gap:10px}
 #plan .pw-fine{color:var(--muted);font-size:13px;text-align:center}
+#plan .pw-agree{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;min-height:44px;font-size:15px;line-height:1.35;color:var(--text);cursor:pointer}#plan .pw-agree.told{display:block;min-height:0;text-align:center;cursor:auto}
+#plan .pw-agree input{width:24px;height:24px;margin:0;accent-color:var(--accent-fill)}#plan .pw-agree a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 #plan .pw-link{align-self:center;min-height:44px;padding:0 12px;border:0;background:none;color:var(--stencil);font:600 15px/1.2 var(--body)}
 #plan .pw-say{color:var(--danger);font-weight:600;text-align:center;font-size:15px}#plan .pw-say:empty{display:none}
 #plan .pw-group{background:var(--fill-soft);border-radius:var(--r-md);overflow:hidden}#plan .pw-line{display:flex;justify-content:space-between;gap:16px;padding:13px 16px;min-height:48px;align-items:center}#plan .pw-line+.pw-line{border-top:1px solid var(--line)}#plan .pw-line span{color:var(--muted);text-align:right}
@@ -142,26 +144,42 @@ export function startPaywall(api) {
   const go = (url) => { api.saveNow(); const u = new URL(url); if (u.protocol !== 'https:' && u.hostname !== '127.0.0.1') throw new Error('That page could not be opened.'); location.assign(u.href); };
   const here = () => location.origin + location.pathname;
 
-  const terms = () => (every === 'year' ? `${money(PRICES.year)} now, then every year until you cancel.` : `${money(PRICES.month)} now, then every month until you cancel.`) + ' Cancel any time in Your account. You keep everything until the time you paid for ends.';
+  // What is agreed to, said in full right above the button that pays: the price, that it renews until it is
+  // canceled, and how to cancel. Signed in, it is a box the person ticks themselves, never ticked for them,
+  // and changing between yearly and monthly clears it. The server refuses a payment without it.
+  let agreed = false;
+  const price = () => money(PRICES[every]);
+  const saleLink = () => el('a', { href: import.meta.env.BASE_URL + 'terms.html#pro', target: '_blank', rel: 'noopener', id: 'planSaleTerms', text: 'terms of sale' });
+  function agreeRow(box) {
+    if (!now().signedIn) return el('p', { class: 'pw-agree told', id: 'planTerms' }, `${price()} today, then every ${every} until you cancel. Cancel any time in Your account. `, el('span', {}, 'Read the ', saleLink(), '.'));
+    return el('label', { class: 'pw-agree', id: 'planTerms' }, box, el('span', {}, `I agree to pay ${price()} today and every ${every} until I cancel, and to the `, saleLink(), '. I can cancel any time in Your account.'));
+  }
   function offer() {
     const s = now(), order = reason !== 'plain' ? [reason, ...Object.keys(PARTS).filter((k) => k !== reason)] : Object.keys(PARTS);
-    const buy = el('button', { class: 'btn primary pw-go', type: 'button', id: 'planBuy', onclick: () => (now().signedIn ? run(checkout) : signIn('create')) }), fine = el('p', { class: 'pw-fine', id: 'planTerms' });
-    const pick = (k, title, price, under) => el('button', { class: 'pw-pick', type: 'button', role: 'radio', id: 'planPick-' + k, onclick: () => { every = k; write(PICK, k); paint(); } }, el('b', { text: title }), el('strong', { text: price }), el('small', { text: under }), el('i', { 'aria-hidden': 'true' }));
+    const buy = el('button', { class: 'btn primary pw-go', type: 'button', id: 'planBuy', onclick: () => {
+      if (!now().signedIn) { signIn('create'); return; }
+      if (!agreed) { say.textContent = 'Tick the box first, so you know what you are agreeing to.'; box.focus(); return; }
+      run(checkout);
+    } }), box = el('input', { type: 'checkbox', id: 'planAgree', onchange: () => { agreed = box.checked; if (agreed) say.textContent = ''; } });
+    agreed = false; let row = agreeRow(box);
+    const pick = (k, title, price, under) => el('button', { class: 'pw-pick', type: 'button', role: 'radio', id: 'planPick-' + k, onclick: () => { if (every !== k) agreed = false; every = k; write(PICK, k); paint(); } }, el('b', { text: title }), el('strong', { text: price }), el('small', { text: under }), el('i', { 'aria-hidden': 'true' }));
     const picks = [pick('year', 'Yearly', money(PRICES.year), `Saves ${yearSaves()}%`), pick('month', 'Monthly', money(PRICES.month), 'Billed each month')];
-    const paint = () => { picks.forEach((p) => { const on = p.id === 'planPick-' + every; p.setAttribute('aria-checked', String(on)); p.tabIndex = on ? 0 : -1; }); buy.textContent = `Get Pro for ${every === 'year' ? money(PRICES.year) + ' a year' : money(PRICES.month) + ' a month'}`; fine.textContent = terms(); };
+    const paint = () => { picks.forEach((p) => { const on = p.id === 'planPick-' + every; p.setAttribute('aria-checked', String(on)); p.tabIndex = on ? 0 : -1; }); buy.textContent = `Get Pro for ${every === 'year' ? money(PRICES.year) + ' a year' : money(PRICES.month) + ' a month'}`; box.checked = agreed; const next = agreeRow(box); row.replaceWith(next); row = next; };
     paint();
     // something may have changed since the account was last asked, like full access being given
     if (s.signedIn && Date.now() - askedAt > 3e3) { const at = shown; ask().then((p) => { if (p && p.full && at === shown && !busy) { close(); api.toast(`${PRO} is on. Tap it again.`); } }); }
-    const group = el('div', { class: 'pw-picks', role: 'radiogroup', 'aria-label': 'How to pay', onkeydown: (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); every = every === 'year' ? 'month' : 'year'; write(PICK, every); paint(); picks.find((p) => p.tabIndex === 0).focus(); } }, picks);
+    const group = el('div', { class: 'pw-picks', role: 'radiogroup', 'aria-label': 'How to pay', onkeydown: (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); every = every === 'year' ? 'month' : 'year'; agreed = false; write(PICK, every); paint(); picks.find((p) => p.tabIndex === 0).focus(); } }, picks);
     return [head(PRO, LEAD[reason]),
       el('ul', { class: 'pw-list' }, order.map((k) => el('li', {}, el('div', { html: PARTS[k].glyph }), el('div', {}, el('b', { text: PARTS[k].title }), el('span', { text: PARTS[k].text }))))),
-      group, el('div', { class: 'pw-col' }, buy, say, fine),
-      el('p', { class: 'pw-fine', text: 'On the free plan, everything you’ve made still opens, saves and backs up.' }),
+      group, el('div', { class: 'pw-col' }, row, say, buy),
+      el('p', { class: 'pw-fine', text: `Not for you? Ask within ${REFUND_DAYS} days and you get all of it back. On the free plan, everything you’ve made still opens, saves and backs up.` }),
       s.signedIn ? null : el('button', { class: 'pw-link', type: 'button', id: 'planSignIn', text: `Already have ${PRO}? Sign in`, onclick: () => signIn('signin') })];
   }
   async function checkout() {
     const d = door(); if (!d) throw new Error('Your account is still starting. Try again in a moment.');
-    const r = await d.call({ do: 'checkout', every, back: here() });
+    // the older address is not where it is sold, and a plan belongs to the account, not the address
+    if (/\.github\.io$/.test(location.hostname)) throw new Error(`${PRO} is sold at inkitthrough.com. Open that, sign in with this same account and get it there. It then works here too.`);
+    const r = await d.call({ do: 'checkout', every, back: here(), agree: agreed ? SALE_TERMS : null });
     if (r.already) { const p = take(r.plan); busy = false; show(p && p.full && !p.late ? 'welcome' : 'manage'); return; }
     go(r.url);
   }

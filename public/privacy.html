@@ -21,7 +21,10 @@ picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{pad
 <picture><source srcset="logo-on-dark.svg" media="(prefers-color-scheme:dark)"><img src="logo-on-light.svg" alt="Ink It Through" height="68"></picture>
 <main>
 <h1>Privacy policy</h1>
-<p class="draft">Draft, 28 December 2026. This is how the app works today. The final version will also say which country the server is in.</p>
+<!--pro-off--><p class="draft">Draft, 28 December 2026. This is how the app works today. The final version will also say which country the server is in.</p><!--/pro-off-->
+<!--pro-on
+<p class="draft">Last changed December 31, 2026. This is how the app works today. The server is in the United States.</p>
+pro-on-->
 <p>Ink It Through is a tattoo planner. You put pictures of tattoos on a 3D body, and sometimes pictures of your own body beside them. This page says what is kept, where it is kept and who can see it.</p>
 <p>Ink It Through is run by Jacob Halbakken, who is the "we" on this page. Write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a> with any question, or to ask for your information or have it deleted.</p>
 
@@ -58,6 +61,17 @@ picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{pad
 </ul>
 <p>We use these only to sign you in, keep your work and show it to the people you choose. We do not send marketing email.</p>
 
+<!--pro-on
+<h2>If you buy Ink It Through Pro</h2>
+<ul>
+<li>You pay on a page run by Stripe, the payment company. Your card number goes to Stripe and never to us.</li>
+<li>We give Stripe your email address and the number of your account, so the payment can be matched to you.</li>
+<li>Stripe shows us your name, email, country and postcode, the kind of card and its last four digits, and what you paid and when. In your account we keep which plan you have, its price, and when it renews or ends.</li>
+<li>We keep what you agreed to when you bought it and when, for three years, or for one year after your plan ends if that is later. The law asks for that. It and the payment records are kept even if you delete your account.</li>
+<li>Stripe emails you receipts and reminders about your plan for us. They are not marketing.</li>
+</ul>
+
+pro-on-->
 <h2>Who can see your work</h2>
 <ul>
 <li><b>Only you</b>, until you share it.</li>
@@ -73,6 +87,9 @@ picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{pad
 <h2>Companies that help run it</h2>
 <ul>
 <li>Supabase stores accounts, projects and pictures.</li>
+<!--pro-on
+<li>Stripe takes payments for Ink It Through Pro and keeps the records of them. It also uses what it sees to stop fraud. Its own policy is at <a href="https://stripe.com/privacy" target="_blank" rel="noopener">stripe.com/privacy</a>.</li>
+pro-on-->
 <li>Cloudflare passes on email sent to hello@inkitthrough.com, and Google holds the mailbox it arrives in.</li>
 <li>Cloudflare delivers the app at inkitthrough.com, and GitHub delivers it at its older github.io address. Like any website, they see your internet address when you open it.</li>
 </ul>
@@ -90,6 +107,9 @@ picture{display:block;max-width:680px;margin:0 auto;padding:28px 20px 0}main{pad
 <ul>
 <li>your email address and scrambled password on the list of sign-ins, and pictures in projects you invited people to, which nobody can open in the app any more. The app cannot remove these by itself yet, so write to <a href="mailto:hello@inkitthrough.com">hello@inkitthrough.com</a> and we will.</li>
 <li>the copy on your own device</li>
+<!--pro-on
+<li>if you bought Pro, the payment records and what you agreed to, as said above. Your plan is canceled first, so you are not charged again.</li>
+pro-on-->
 <li>comments you made on someone else's project</li>
 <li>copies that other people already saved from a link you sent</li>
 <li>safety copies that our server company may hold for a while</li>

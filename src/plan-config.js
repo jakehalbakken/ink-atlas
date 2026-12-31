@@ -8,3 +8,8 @@ export const PRICES = { month: 999, year: 5999 };
 export const FREE_PROJECTS = 1;
 // With no internet, someone who pays keeps everything for this long after the last time the account answered.
 export const OFFLINE_DAYS = 30;
+// Someone who isn't happy gets all of it back this long after their first payment or a yearly renewal.
+export const REFUND_DAYS = 14;
+// Which version of the terms of sale (public/terms.html, the part about Pro) the buyer ticks. It is kept
+// with their plan at Stripe as proof of what they agreed to, so change it whenever that wording changes.
+export const SALE_TERMS = '2026-12-31';

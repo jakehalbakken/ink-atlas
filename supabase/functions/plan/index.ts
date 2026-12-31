@@ -3,12 +3,18 @@
 // thing that writes who has paid (supabase/paywall.sql). The app never says "I paid": it can only
 // ask this function to look, and this function asks Stripe.
 //
-// It needs one secret, STRIPE_SECRET_KEY, and "Verify JWT" switched off (Stripe's own messages carry
-// no sign-in; people's requests are checked here). It sets up the rest in Stripe by itself the first
-// time it is used: the product, the two prices, the page to change a card, and the webhook.
+// It needs two secrets, typed into the Supabase dashboard by the owner in one sitting and never seen by
+// anyone else: STRIPE_TEST_KEY (sk_test_..., pretend payments) and STRIPE_SECRET_KEY (sk_live_..., or a
+// restricted rk_live_... one). Which is used is the database's word: pretend ones until
+// plan_live(true) is run (supabase/paywall.sql), and then only the live one. While payments are pretend
+// only the emails in plan_pretend() can open the payment page, so a stranger never lands on one.
+// "Verify JWT" is switched off (Stripe's own messages carry no sign-in; people's requests are checked
+// here). It sets up the rest in Stripe by itself the first time it is used: the product, the two
+// prices, the page to change a card, and the webhook.
 //
 // Signed in, POST { do }:
-//   checkout { every: 'month' | 'year', back }  -> { url } Stripe's own payment page
+//   checkout { every: 'month' | 'year', back, agree }  -> { url } Stripe's own payment page. agree: the terms
+//                                   of sale the person ticked, kept with the plan at Stripe as proof
 //   portal   { back }                           -> { url } change the card, see receipts
 //   cancel   { now? }                           -> { plan } stops at the end of what was paid for (now: at once, for deleting an account)
 //   resume                                      -> { plan } takes a cancel back before that day
@@ -20,6 +26,10 @@
 export const PRODUCT = 'Ink It Through Pro';
 export const PRICES = { month: { key: 'pro_month', amount: 999 }, year: { key: 'pro_year', amount: 5999 } };
 export const CURRENCY = 'usd';
+// The same as in src/plan-config.js, checked by plan-unit too: the terms ticked, and how long someone has to ask for their money back.
+export const SALE_TERMS = '2026-12-31';
+export const REFUND_DAYS = 14;
+const HELP = 'hello@inkitthrough.com';
 // Where the app lives: people are only ever sent back to one of these after paying.
 export const HOMES = ['https://inkitthrough.com/'];
 
@@ -69,12 +79,10 @@ export async function signedByStripe(body, header, secret, now = Date.now()) {
 
 export function createPlan(env) {
   const get = (k) => (env(k) || '').trim();
-  const base = get('SUPABASE_URL').replace(/\/+$/, ''), stripeKey = get('STRIPE_SECRET_KEY'), stripeApi = get('STRIPE_API_BASE') || 'https://api.stripe.com';
+  const base = get('SUPABASE_URL').replace(/\/+$/, ''), stripeApi = get('STRIPE_API_BASE') || 'https://api.stripe.com';
   let secret = ''; try { secret = JSON.parse(get('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch (e) { secret = ''; }
   secret = secret || get('SUPABASE_SERVICE_ROLE_KEY');
   const homes = [...HOMES, ...get('APP_URLS').split(',').map((s) => s.trim()).filter(Boolean)];
-  // test and live keys keep their own webhook and card page, so switching from one to the other just works
-  const mode = /_live_/.test(stripeKey) ? 'live' : 'test';
   // the newer secret keys go in apikey alone; the older service_role key is also a bearer token
   const serverHeaders = () => ({ apikey: secret, 'Content-Type': 'application/json', ...(secret.startsWith('eyJ') ? { Authorization: 'Bearer ' + secret } : {}) });
 
@@ -88,6 +96,10 @@ export function createPlan(env) {
   const recall = async (k) => { const r = await db('plan_private?select=v&k=eq.' + encodeURIComponent(k)); return r && r[0] ? r[0].v : null; };
   const keep = (k, v) => db('plan_private?on_conflict=k', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ k, v }) });
 
+  // Everything that talks to Stripe, for one kind of payment: 'test' (pretend) or 'live'. Each keeps its own
+  // webhook and card page. A key of the wrong kind in either place is never used.
+  function desk(mode) {
+  const typed = get(mode === 'live' ? 'STRIPE_SECRET_KEY' : 'STRIPE_TEST_KEY'), stripeKey = typed.includes(`k_${mode}_`) ? typed : '';
   async function stripe(method, path, params, once) {
     if (!stripeKey) throw new Say("Payments aren't set up yet.", 503);
     const q = params ? form(params).toString() : '';
@@ -161,14 +173,17 @@ export function createPlan(env) {
   const actions = {
     async checkout(me, b) {
       if (!Object.hasOwn(PRICES, b.every)) throw new Say('Pick monthly or yearly.');
+      if (b.agree !== SALE_TERMS) throw new Say('Please close this and open it again, then tick the box to agree to the price and the terms.');
+      if (mode === 'test' && !((await recall('pretend')) || '').split(',').includes(me.email.trim().toLowerCase())) throw new Say("Payments aren't open yet.", 503);
       const back = home(b.back), customer = await customerOf(me);
       // someone already paying is never sold a second one
       if ((await sync(customer)).some((s) => LIVE.includes(s.status))) return { plan: await planOf(me), already: true };
       await webhook();
-      const price = await priceFor(b.every); await sameName();
+      const price = await priceFor(b.every), P = '$' + (PRICES[b.every].amount / 100).toFixed(2); await sameName();
       // a payment page left open in another tab stops working, so nobody pays twice
       for (const s of (await stripe('GET', 'checkout/sessions', { customer, status: 'open', limit: 20 })).data) await stripe('POST', `checkout/sessions/${s.id}/expire`).catch(() => null);
-      const s = await stripe('POST', 'checkout/sessions', { mode: 'subscription', customer, client_reference_id: me.id, line_items: [{ price, quantity: 1 }], success_url: back + '?plan=done', cancel_url: back + '?plan=back', subscription_data: { metadata: { user_id: me.id } } });
+      const s = await stripe('POST', 'checkout/sessions', { mode: 'subscription', customer, client_reference_id: me.id, line_items: [{ price, quantity: 1 }], success_url: back + '?plan=done', cancel_url: back + '?plan=back', subscription_data: { metadata: { user_id: me.id, agreed_to: `Terms of sale ${SALE_TERMS}`, agreed_price: `${P} every ${b.every} until canceled`, agreed_at: new Date().toISOString() } },
+        custom_text: { submit: { message: `Renews at ${P} every ${b.every} until you cancel. Cancel any time in Ink It Through: Your account, then Cancel plan. Ask within ${REFUND_DAYS} days for a full refund: ${HELP}. [Terms of sale](${back}terms.html#pro)` } } });
       return { url: s.url };
     },
     async portal(me, b) {
@@ -197,9 +212,7 @@ export function createPlan(env) {
     async refresh(me) { const row = await rowOf(me); if (row && row.customer_id) await sync(row.customer_id); return { plan: await planOf(me) }; },
   };
 
-  async function fromStripe(req) {
-    const body = await req.text();
-    if (!(await signedByStripe(body, req.headers.get('stripe-signature'), await recall('webhook:' + mode)))) return json(400, { error: 'Not from Stripe.' });
+  async function fromStripe(body) {
     const e = JSON.parse(body), o = (e.data && e.data.object) || {}, customer = typeof o.customer === 'string' ? o.customer : o.customer && o.customer.id;
     // the message only says who to look up: what is kept is what Stripe answers now, so messages that
     // arrive twice or out of order change nothing
@@ -207,14 +220,27 @@ export function createPlan(env) {
     return json(200, { ok: true });
   }
 
+  return { actions, fromStripe };
+  }
+
+  const isLive = async () => { const r = await db('plan_settings?select=live'); return !!(r && r[0] && r[0].live); };
+  const desks = { live: desk('live'), test: desk('test') };
+  // a message from the kind of payment that isn't in use (pretend ones after going live) is genuine but changes nothing
+  async function message(req) {
+    const body = await req.text(), sig = req.headers.get('stripe-signature'), now = (await isLive()) ? 'live' : 'test';
+    for (const m of [now, now === 'live' ? 'test' : 'live']) if (await signedByStripe(body, sig, await recall('webhook:' + m))) return m === now ? desks[m].fromStripe(body) : json(200, { ok: true, ignored: true });
+    return json(400, { error: 'Not from Stripe.' });
+  }
+
   return async function handle(req) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'POST') return json(405, { error: 'POST only.' });
     try {
-      if (req.headers.get('stripe-signature')) return await fromStripe(req);
+      if (req.headers.get('stripe-signature')) return await message(req);
       const b = await req.json().catch(() => null);
-      if (!b || typeof b !== 'object' || !Object.hasOwn(actions, b.do)) return json(400, { error: 'Unknown request.' });
-      return json(200, await actions[b.do](await person(req), b));
+      if (!b || typeof b !== 'object' || typeof b.do !== 'string' || !Object.hasOwn(desks.live.actions, b.do)) return json(400, { error: 'Unknown request.' });
+      const me = await person(req);
+      return json(200, await desks[(await isLive()) ? 'live' : 'test'].actions[b.do](me, b));
     } catch (e) {
       if (e instanceof Say) return json(e.status, { error: e.message });
       console.error('plan:', e.message);

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { resolve, basename } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 // MediaPipe's runtime (automatic cutout) is served from this site, never a CDN.
@@ -81,6 +81,16 @@ const PREVIEW = process.env.VITE_PREVIEW === '1';
 const PAYWALL_ON = false;
 const PAYWALL = PAYWALL_ON || process.env.VITE_PAYWALL === '1';
 const VISION_CACHE = (PREVIEW ? 'ink-atlas-preview-vision-' : 'ink-atlas-vision-') + visionVersion();
+// The terms and the privacy policy say what is true of the build they are in: <!--pro-on ... pro-on--> is
+// shown only while the paid plan is on, and <!--pro-off-->...<!--/pro-off--> only while it is off. Done
+// before the service worker lists the files, so it keeps the finished pages.
+export const proPages = (html, on) => (on
+  ? html.replace(/<!--pro-off-->[\s\S]*?<!--\/pro-off-->\n?/g, '').replace(/<!--pro-on\n([\s\S]*?)\npro-on-->/g, '$1')
+  : html.replace(/<!--pro-on\n[\s\S]*?\npro-on-->\n?/g, '').replace(/<!--\/?pro-off-->/g, ''));
+function smallPrint() {
+  let out = '';
+  return { name: 'small-print', configResolved(c) { out = resolve(c.root, c.build.outDir); }, writeBundle() { for (const f of ['terms.html', 'privacy.html']) { const p = resolve(out, f); if (existsSync(p)) writeFileSync(p, proPages(readFileSync(p, 'utf8'), PAYWALL)); } } };
+}
 export default defineConfig({
   root: 'src',
   base: '/ink-atlas/',
@@ -107,6 +117,7 @@ export default defineConfig({
     textScale(),
     visionRuntime(),
     licences(),
+    smallPrint(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

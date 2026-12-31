@@ -10,7 +10,7 @@ const DAY = 864e5;
 // bringing drawings back from Procreate, and reading answers an artist sent.
 export const GATES = {
   procreate: ['bProcreate', 'pmSpot', 'paintGo', 'pmSleeveSend', 'pm3dSend', 'pm3dLayers', 'cSketch', 'cBlank', 'cPsd', 'cUsdz', 'cUsdzLayers', 'cSwatches', 'cObjBaked', 'cGlb', 'cObj', 'wsMakePkg', 'wsSendPkg', 'wqMake', 'wqSend'],
-  stencil: ['bStencil', 'spStencil', 'wsMakePrint', 'wsSendPrint'],
+  stencil: ['bStencil', 'spStencil', 'cStencilSheet', 'stSheet', 'wsMakePrint', 'wsSendPrint'],
   artist: ['cLink', 'cApprove', 'cMessage', 'cShop', 'cPacket', 'cSheet', 'cLabels', 'cPrint', 'acctInvite', 'acctInviteEdit', 'acctInviteComment'],
   projects: ['acctNew', 'acctCopy'],
 };
